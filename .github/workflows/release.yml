@@ -1,0 +1,129 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Validar etiqueta y secreto
+        id: release_info
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+          SAMARUC_RELEASE_TOKEN: ${{ secrets.SAMARUC_RELEASE_TOKEN }}
+        run: |
+          $match = [regex]::Match($env:TAG, '^v(\d+\.\d+\.\d+)$')
+          if (-not $match.Success) {
+            throw "La etiqueta '$($env:TAG)' no tiene formato vX.Y.Z. Usa por ejemplo v1.3.6."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:SAMARUC_RELEASE_TOKEN)) {
+            throw "Falta el secreto SAMARUC_RELEASE_TOKEN. Crea un token con permisos de escritura sobre ginjol83/samaruc-releases y añádelo en Settings > Secrets and variables > Actions de este repositorio. Consulta RELEASES.md."
+          }
+          "version=$($match.Groups[1].Value)" >> $env:GITHUB_OUTPUT
+          "tag=$($env:TAG)" >> $env:GITHUB_OUTPUT
+
+      - name: Tests
+        shell: pwsh
+        run: mvn -q test
+
+      - name: Instalar WiX 3
+        shell: pwsh
+        run: |
+          choco install wixtoolset --version=3.11.2 --no-progress -y
+          $wixBin = $null
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\WiX Toolset v3.11\bin",
+            "${env:ProgramFiles}\WiX Toolset v3.11\bin",
+            "$env:WIX\bin"
+          )
+          foreach ($candidate in $candidates) {
+            if ($candidate -and (Test-Path -LiteralPath (Join-Path $candidate 'candle.exe'))) {
+              $wixBin = $candidate
+              break
+            }
+          }
+          if (-not $wixBin) {
+            throw "No se encontró WiX 3 (candle.exe). El script build-release.ps1 necesita WiX 3, no WiX 4."
+          }
+          "WIX_BIN=$wixBin" >> $env:GITHUB_ENV
+          "$wixBin" >> $env:GITHUB_PATH
+
+      - name: Generar artefactos
+        shell: pwsh
+        run: ./build-release.ps1 -InstallerType both -KeepTarget
+
+      - name: Preparar publicación
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.release_info.outputs.version }}
+        run: ./scripts/prepare-release.ps1 -Version $env:VERSION
+
+      - name: Publicar release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.SAMARUC_RELEASE_TOKEN }}
+          TAG: ${{ steps.release_info.outputs.tag }}
+          VERSION: ${{ steps.release_info.outputs.version }}
+          TARGET_REPO: ginjol83/samaruc-releases
+        run: |
+          $assets = @(
+            Get-ChildItem -LiteralPath "release/publish" -File |
+              Where-Object { $_.Name -ne 'RELEASE_NOTES.md' } |
+              ForEach-Object { $_.FullName }
+          )
+          & gh release view $env:TAG --repo $env:TARGET_REPO --json tagName 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            & gh release edit $env:TAG --repo $env:TARGET_REPO --title "Samaruc $($env:VERSION)" --notes-file 'release/publish/RELEASE_NOTES.md'
+            if ($LASTEXITCODE -ne 0) {
+              throw "No se pudieron actualizar las notas de $($env:TAG)."
+            }
+            $uploadArgs = @(
+              'release', 'upload', $env:TAG,
+              '--repo', $env:TARGET_REPO,
+              '--clobber'
+            ) + $assets
+            & gh @uploadArgs
+            if ($LASTEXITCODE -ne 0) {
+              throw "No se pudieron actualizar los binarios de $($env:TAG)."
+            }
+          } else {
+            $ghArgs = @(
+              'release', 'create', $env:TAG,
+              '--repo', $env:TARGET_REPO,
+              '--title', "Samaruc $($env:VERSION)",
+              '--notes-file', 'release/publish/RELEASE_NOTES.md'
+            ) + $assets
+            & gh @ghArgs
+            if ($LASTEXITCODE -ne 0) {
+              throw "No se pudo crear la release $($env:TAG) en $($env:TARGET_REPO). Comprueba que el repositorio existe y que el token tiene permisos de escritura."
+            }
+          }
+
+      - name: Publicar web de descargas
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.SAMARUC_RELEASE_TOKEN }}
+          external_repository: ginjol83/samaruc-releases
+          publish_branch: gh-pages
+          publish_dir: ./site
+          user_name: github-actions[bot]
+          user_email: 41898282+github-actions[bot]@users.noreply.github.com

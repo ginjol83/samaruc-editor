@@ -1,0 +1,107 @@
+# Releases públicas de Samaruc
+
+Este documento describe la separación entre el repositorio de desarrollo y la distribución pública.
+
+## Arquitectura
+
+- **Desarrollo:** `ginjol83/samaruc-editor`. Puede pasar a privado sin afectar a las descargas.
+- **Distribución:** `ginjol83/samaruc-releases`. Público, contiene solo releases, binarios, notas y la web de descargas.
+- **Origen de datos de la web:** la API pública de GitHub Releases de `ginjol83/samaruc-releases`.
+
+El código Java, los FXML, los bundles y el histórico de commits no se copian al repositorio de releases. El workflow solo publica los artefactos de `release/publish/` y el contenido de `site/`.
+
+## Configuración inicial en GitHub
+
+Estos pasos son manuales y solo se hacen una vez.
+
+1. Crear el repositorio público `ginjol83/samaruc-releases` con un `README.md` inicial en la rama `main`. No subir código del editor.
+2. Habilitar GitHub Pages en ese repositorio:
+   - `Settings` → `Pages` → `Build and deployment`.
+   - `Source`: `Deploy from a branch`.
+   - `Branch`: `gh-pages` → `/ (root)`.
+   - Si `gh-pages` no existe todavía, dejar este paso para después del primer workflow: `peaceiris/actions-gh-pages` crea y actualiza esa rama automáticamente.
+3. Crear un token de acceso con permisos **solo** sobre `ginjol83/samaruc-releases`:
+   - Fine-grained token: `Repository permissions` → `Contents: Read and write`.
+   - Classic token: seleccionar únicamente ese repositorio y el ámbito `repo`.
+   - No incluir permisos sobre `samaruc-editor` ni sobre otros repositorios.
+4. En `ginjol83/samaruc-editor`, añadir el token como secreto de Actions:
+   - `Settings` → `Secrets and variables` → `Actions` → `New repository secret`.
+   - Nombre exacto: `SAMARUC_RELEASE_TOKEN`.
+   - Valor: el token del paso anterior.
+
+Si el secreto falta, el workflow se detiene antes de compilar y muestra un mensaje explicando cómo crearlo. Nunca poner el token en archivos, logs ni artefactos.
+
+## Publicar una versión
+
+1. Sincronizar la versión en los cuatro lugares que la contienen:
+   - `pom.xml` → `<version>X.Y.Z</version>`
+   - `VERSION.txt` → `X.Y.Z`
+   - `build-release.ps1` → `$MainJar = 'samaruc-X.Y.Z.jar'` y `--app-version 'X.Y.Z'`
+   - `CHANGELOG.md` → sección `## X.Y.Z - fecha`
+2. Commitear y hacer push de esos cambios.
+3. Crear y subir la etiqueta:
+
+   ```powershell
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
+   ```
+
+La etiqueta dispara `.github/workflows/release.yml` en `windows-latest`. El workflow:
+
+- Valida que la etiqueta tenga formato `vX.Y.Z` y que exista `SAMARUC_RELEASE_TOKEN`.
+- Comprueba que las cuatro versiones coinciden.
+- Ejecuta `mvn -q test`.
+- Instala WiX 3.11.2 (necesario para MSI; WiX 4 no sirve a `jpackage` en Windows).
+- Ejecuta `build-release.ps1 -InstallerType both -KeepTarget`.
+- Prepara `release/publish/` con `scripts/prepare-release.ps1`.
+- Crea la release `vX.Y.Z` en `ginjol83/samaruc-releases` con las notas de `CHANGELOG.md` y adjunta los binarios.
+- Publica `site/` en la rama `gh-pages` del repositorio de releases.
+
+## Artefactos publicados
+
+| Archivo | Origen | Descripción |
+| --- | --- | --- |
+| `samaruc-X.Y.Z.jar` | `release/input/` | Fat JAR ejecutable con Java 17+. |
+| `Samaruc-Setup-X.Y.Z.exe` | `release/` | Instalador/ejecutable de Windows generado por `jpackage`. |
+| `Samaruc-Setup-X.Y.Z.msi` | `release/` | Instalador MSI generado con WiX 3. |
+
+No se publica ZIP porque `build-release.ps1` no genera ZIP. Tampoco se publican `original-samaruc-*.jar`, `dependency-reduced-pom.xml`, fuentes ni logs.
+
+## Web de descargas
+
+El contenido está en `site/` y se publica tal cual en `gh-pages`:
+
+- `index.html`: estructura accesible con cabecera, última versión, requisitos, historial y enlaces.
+- `styles.css`: identidad visual réplica de RETROCUEVA (`#05060f`, `#0b0e1d`, neon `#39ff14`, cian `#00f0ff`, magenta `#ff2e97`, rejilla y scanlines).
+- `app.js`: consulta `https://api.github.com/repos/ginjol83/samaruc-releases/releases`, filtra releases estables y dibuja versiones, fechas, notas y botones de descarga.
+- `assets/logo.png`: logo reutilizado de `src/main/resources/icons/favicon.png`.
+- `.nojekyll`: evita que GitHub Pages procese los archivos con Jekyll.
+
+La página no mantiene una lista manual de versiones: muestra lo que haya en la API pública. Si el repo de releases no existe o no tiene releases, muestra un mensaje de error claro.
+
+## Pasar el repositorio de desarrollo a privado
+
+Una vez comprobada la primera publicación:
+
+1. En `ginjol83/samaruc-editor`: `Settings` → `General` → `Change repository visibility` → `Private`.
+2. Verificar que `ginjol83/samaruc-releases` sigue público.
+3. Verificar que `https://ginjol83.github.io/samaruc-releases/` carga las descargas.
+4. Comprobar que los enlaces `releases/latest` y los botones de descarga apuntan a `samaruc-releases`, no a `samaruc-editor`.
+
+El secreto del workflow sigue guardado en el repositorio privado. Publicar una versión nueva sigue siendo solo crear la etiqueta `vX.Y.Z`.
+
+## Resolución de problemas
+
+- **`Falta el secreto SAMARUC_RELEASE_TOKEN`**: crear el token con acceso exclusivo a `samaruc-releases` y añadirlo como secreto de Actions en `samaruc-editor`.
+- **`La etiqueta ... no tiene formato vX.Y.Z`**: usar `v1.3.6`, no `1.3.6`, `v1.3` ni `release-1.3.6`.
+- **`Version incoherente`**: actualizar las cuatro ubicaciones indicadas arriba y volver a crear la etiqueta.
+- **`No se encontró WiX 3`**: el workflow instala la versión 3.11.2; no sustituirla por WiX 4.
+- **`No se pudo crear la release`**: comprobar que `samaruc-releases` existe y que el token tiene `Contents: write`. Si la etiqueta ya tiene release, borrarla o usar una versión nueva.
+- **La web no muestra versiones**: comprobar que Pages usa la rama `gh-pages` y que la release en `samaruc-releases` no está marcada como draft o prerelease.
+
+## Seguridad
+
+- El principio de menor privilegio se aplica al token: solo `samaruc-releases`.
+- Rotar el token periódicamente y actualizar el secreto cuando caduque.
+- El workflow no hace checkout del repositorio de releases ni copia `src/`, `libs/`, `docs/` ni `target/` completos al repositorio público.
+- Las notas se leen de `CHANGELOG.md` y se adjuntan como texto; no se interpreta HTML procedente de la API.
