@@ -48,22 +48,37 @@ jobs:
       - name: Instalar WiX 3
         shell: pwsh
         run: |
-          choco install wixtoolset --version=3.11.2 --no-progress -y
-          $wixBin = $null
-          $candidates = @(
-            "${env:ProgramFiles(x86)}\WiX Toolset v3.11\bin",
-            "${env:ProgramFiles}\WiX Toolset v3.11\bin",
-            "$env:WIX\bin"
-          )
-          foreach ($candidate in $candidates) {
-            if ($candidate -and (Test-Path -LiteralPath (Join-Path $candidate 'candle.exe'))) {
-              $wixBin = $candidate
-              break
+          # windows-latest ya trae WiX 3.x preinstalado (3.14 a fecha de 2026-12);
+          # fijar una versión concreta con choco falla porque no hace downgrade.
+          # Se reutiliza cualquier WiX 3 instalado y solo se instala si falta.
+          function Find-Wix3Bin {
+            $candidates = New-Object System.Collections.Generic.List[string]
+            if ($env:WIX) { $candidates.Add((Join-Path $env:WIX 'bin')) }
+            foreach ($root in @(${env:ProgramFiles(x86)}, $env:ProgramFiles)) {
+              if (-not $root) { continue }
+              Get-ChildItem -LiteralPath $root -Directory -Filter 'WiX Toolset v3*' -ErrorAction SilentlyContinue |
+                Sort-Object Name -Descending |
+                ForEach-Object { $candidates.Add((Join-Path $_.FullName 'bin')) }
             }
+            foreach ($candidate in $candidates) {
+              if ((Test-Path -LiteralPath (Join-Path $candidate 'candle.exe')) -and
+                  (Test-Path -LiteralPath (Join-Path $candidate 'light.exe'))) {
+                return $candidate
+              }
+            }
+            return $null
+          }
+
+          $wixBin = Find-Wix3Bin
+          if (-not $wixBin) {
+            choco install wixtoolset --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw "choco no pudo instalar wixtoolset (exit $LASTEXITCODE)." }
+            $wixBin = Find-Wix3Bin
           }
           if (-not $wixBin) {
             throw "No se encontró WiX 3 (candle.exe). El script build-release.ps1 necesita WiX 3, no WiX 4."
           }
+          Write-Host "Usando WiX 3 en: $wixBin"
           "WIX_BIN=$wixBin" >> $env:GITHUB_ENV
           "$wixBin" >> $env:GITHUB_PATH
 
