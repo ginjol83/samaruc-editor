@@ -85,6 +85,7 @@ class GitServiceTest {
         GitCli cli = new GitCli();
         cli.execute(dir, "config", "user.email", "test@samaruc.local");
         cli.execute(dir, "config", "user.name", "Samaruc Test");
+        cli.execute(dir, "config", "core.autocrlf", "false");
 
         Files.write(dir.resolve("src.c"), "int main(void) {\n    return 0;\n}\n".getBytes());
         service.addAll(dir);
@@ -111,6 +112,7 @@ class GitServiceTest {
         GitCli cli = new GitCli();
         cli.execute(dir, "config", "user.email", "test@samaruc.local");
         cli.execute(dir, "config", "user.name", "Samaruc Test");
+        cli.execute(dir, "config", "core.autocrlf", "false");
 
         Files.write(dir.resolve("src.c"), "int main(void) {\n    return 0;\n}\n".getBytes());
         service.addAll(dir);
@@ -142,6 +144,7 @@ class GitServiceTest {
         GitCli cli = new GitCli();
         cli.execute(dir, "config", "user.email", "test@samaruc.local");
         cli.execute(dir, "config", "user.name", "Samaruc Test");
+        cli.execute(dir, "config", "core.autocrlf", "false");
 
         Files.write(dir.resolve("src.c"), "int main(void) {\n    return 0;\n}\n".getBytes());
         service.addAll(dir);
@@ -223,15 +226,16 @@ class GitServiceTest {
         GitCli cli = new GitCli();
         cli.execute(dir, "config", "user.email", "test@samaruc.local");
         cli.execute(dir, "config", "user.name", "Samaruc Test");
+        cli.execute(dir, "config", "core.autocrlf", "false");
 
         Files.write(dir.resolve("src.c"), "int main(void) { return 0; }\n".getBytes());
         Files.createDirectory(dir.resolve("sub"));
-        Files.write(dir.resolve("sub").resolve("aux.c"), "int aux = 1;\n".getBytes());
+        Files.write(dir.resolve("sub").resolve("helper.c"), "int helper = 1;\n".getBytes());
 
         // Status con cambios sin trackear (untracked)
         Set<String> dirtyBefore = service.dirtyPaths(dir);
         assertTrue(dirtyBefore.contains("src.c"));
-        assertTrue(dirtyBefore.contains("sub/aux.c"));
+        assertTrue(dirtyBefore.contains("sub/helper.c"));
 
         service.addAll(dir);
         service.commit(dir, "Primer commit");
@@ -330,6 +334,7 @@ class GitServiceTest {
         GitCli cli = new GitCli();
         cli.execute(work, "config", "user.email", "test@samaruc.local");
         cli.execute(work, "config", "user.name", "Samaruc Test");
+        cli.execute(work, "config", "core.autocrlf", "false");
 
         Files.write(work.resolve("a.txt"), "hola\n".getBytes());
         service.addAll(work);
@@ -363,6 +368,7 @@ class GitServiceTest {
         // un commit más en el clon y push
         cli.execute(cloned, "config", "user.email", "test@samaruc.local");
         cli.execute(cloned, "config", "user.name", "Samaruc Test");
+        cli.execute(cloned, "config", "core.autocrlf", "false");
         Files.write(cloned.resolve("a.txt"), "hola desde clon\n".getBytes());
         service.addAll(cloned);
         service.commit(cloned, "commit desde clon");
@@ -414,6 +420,7 @@ class GitServiceTest {
         GitCli cli = new GitCli();
         cli.execute(dir, "config", "user.email", "test@samaruc.local");
         cli.execute(dir, "config", "user.name", "Samaruc Test");
+        cli.execute(dir, "config", "core.autocrlf", "false");
 
         Files.write(dir.resolve("a.txt"), "hola\n".getBytes());
         service.addAll(dir);
@@ -464,6 +471,7 @@ class GitServiceTest {
         GitCli cli = new GitCli();
         cli.execute(dir, "config", "user.email", "test@samaruc.local");
         cli.execute(dir, "config", "user.name", "Samaruc Test");
+        cli.execute(dir, "config", "core.autocrlf", "false");
 
         Files.write(dir.resolve("src.c"), "v1\n".getBytes());
         service.addAll(dir);
@@ -490,6 +498,7 @@ class GitServiceTest {
         GitCli cli = new GitCli();
         cli.execute(dir, "config", "user.email", "test@samaruc.local");
         cli.execute(dir, "config", "user.name", "Samaruc Test");
+        cli.execute(dir, "config", "core.autocrlf", "false");
 
         Files.write(dir.resolve("src.c"), "v1\n".getBytes());
         service.addAll(dir);
