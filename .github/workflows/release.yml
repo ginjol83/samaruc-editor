@@ -138,7 +138,9 @@ jobs:
       - name: Publicar web de descargas
         uses: peaceiris/actions-gh-pages@v4
         with:
-          github_token: ${{ secrets.SAMARUC_RELEASE_TOKEN }}
+          # Con external_repository la accion exige personal_token: rechaza github_token
+          # aunque contenga un PAT ("does not support to push to an external repository").
+          personal_token: ${{ secrets.SAMARUC_RELEASE_TOKEN }}
           external_repository: ginjol83/samaruc-releases
           publish_branch: gh-pages
           publish_dir: ./site
