@@ -280,9 +280,13 @@ class OpenCodeProviderStreamTest {
             server.setExecutor(executor);
             server.createContext("/event", exchange -> {
                 OutputStream out = exchange.getResponseBody();
+                // Marcar la suscripcion ANTES de enviar las cabeceras: el cliente se considera
+                // suscrito en cuanto las recibe y puede lanzar el prompt, que otro hilo del
+                // servidor atiende quiza antes de que este siga tras sendResponseHeaders. En el
+                // orden inverso el test fallaba de forma intermitente en CI.
+                subscribed.countDown();
                 // Sin longitud declarada la respuesta es chunked: es un SSE que no termina.
                 exchange.sendResponseHeaders(200, 0);
-                subscribed.countDown();
                 try {
                     while (!finished) {
                         String chunk = outbox.poll(100, TimeUnit.MILLISECONDS);
