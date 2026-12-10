@@ -12,7 +12,14 @@ param(
     [string]$InstallerType = 'none',
     [switch]$SkipMvn,
     [switch]$SkipJPackage,
-    [switch]$KeepTarget
+    [switch]$KeepTarget,
+    # Carpeta base corta para el directorio de trabajo de jpackage (--temp). WiX (light.exe)
+    # falla con LGHT0103 si la ruta de algun fichero de libs/ supera MAX_PATH (260), y el
+    # temporal por defecto (%TEMP%\jdk.jpackageNNN\images\win-msi.image\...) deja muy poco
+    # margen. Vacio = temporal por defecto de jpackage.
+    [string]$JPackageTempRoot = '',
+    # Pasa --verbose a jpackage para ver la salida completa de candle/light si fallan.
+    [switch]$VerboseJPackage
 )
 
 Set-StrictMode -Version Latest
@@ -113,7 +120,20 @@ function New-WindowsInstaller {
         '--win-menu-group', $Name
     )
 
-    & $JPackageExe @jpackageArgs
+    if (-not [string]::IsNullOrWhiteSpace($JPackageTempRoot)) {
+        # jpackage exige que --temp no exista o este vacio: un subdirectorio por tipo.
+        $jpackageTemp = Join-Path $JPackageTempRoot "jp-$Type"
+        Remove-DirectoryIfExists -PathToRemove $jpackageTemp
+        Write-Host "[build-release] Temporal de jpackage: $jpackageTemp"
+        $jpackageArgs += @('--temp', $jpackageTemp)
+    }
+    if ($VerboseJPackage) {
+        $jpackageArgs += '--verbose'
+    }
+
+    # Out-Host: la salida de jpackage va a consola y no se mezcla con el valor de retorno
+    # de la funcion (la ruta del instalador), sobre todo con --verbose.
+    & $JPackageExe @jpackageArgs | Out-Host
     if ($LASTEXITCODE -ne 0) {
         throw "jpackage $Type termino con codigo $LASTEXITCODE"
     }

@@ -84,7 +84,9 @@ jobs:
 
       - name: Generar artefactos
         shell: pwsh
-        run: ./build-release.ps1 -InstallerType both -KeepTarget
+        # RUNNER_TEMP (D:\a\_temp) es mucho mas corto que %TEMP% (C:\Users\runneradmin\...):
+        # sin el, rutas largas de libs/ superan MAX_PATH y light.exe falla con LGHT0103.
+        run: ./build-release.ps1 -InstallerType both -KeepTarget -JPackageTempRoot $env:RUNNER_TEMP -VerboseJPackage
 
       - name: Preparar publicación
         shell: pwsh
