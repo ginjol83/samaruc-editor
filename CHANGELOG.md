@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.3.7 - 2026-12-10
+
+### Añadido
+- **Panel Git completo en la barra lateral**: staging y desstaging por archivo (`GitService.addFile` / `unstageFile`) con vistas separadas de cambios en el índice y sin añadir, diff de archivos sin seguimiento (`GitService.diffUntracked`) y aviso al intentar un commit sin nada en el índice. La rama de la barra de estado abre el panel Git.
+- **Pull en el explorador de repositorios de GitHub**: acción "Actualizar" sobre un repositorio ya clonado.
+- **Zoom del editor** con `Ctrl+=`, `Ctrl+-` y `Ctrl+0`, desde el menú Ver y configurable en Ajustes → Apariencia.
+- **Vistas del editor configurables**: ajuste de líneas al ancho del editor (menú Ver y Ajustes) y opción para mostrar u ocultar el minimapa.
+- **Menú contextual en las pestañas del editor**: cerrar, cerrar otras, cerrar a la derecha, copiar ruta y revelar en el explorador.
+- **Atajo `Ctrl+Shift+F`** para buscar en el proyecto, además de `Ctrl+H`.
+- **La vista de estructura sigue al cursor**: selecciona el símbolo en el que está el cursor según el rango de líneas de cada función.
+- **Pipeline de release pública**: workflow de GitHub Actions disparado por tags `vX.Y.Z` que ejecuta los tests, genera los instaladores EXE/MSI y el JAR y los publica, junto con una web de descargas (`site/`). Documentado en `RELEASES.md`.
+
+### Corregido
+- **Resaltado de la línea actual** (`EditorLineHighlight`): se mueve sin perder los estilos de diagnóstico de compilación.
+- **Tests de Git dependientes de Windows**: los repositorios temporales fijan `core.autocrlf=false` y ya no se usa el nombre reservado `aux.c`. Estos fallos bloqueaban el workflow de release en `windows-latest`.
+- Textos alternativos traducidos cuando el manual, los atajos o las licencias no están disponibles.
+
+### Eliminado
+- Fichero vacío `0` añadido por error en la raíz del repositorio.
+
 ## 1.3.6 - 2026-11-20
 
 ### Añadido
