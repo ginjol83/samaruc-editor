@@ -25,9 +25,10 @@ import java.util.function.IntConsumer;
 import com.retroeditor.controller.terminal.TerminalController;
 import com.retroeditor.emulator.EmulatorLauncher;
 import com.retroeditor.model.ConfigModel;
-import com.retroeditor.service.NativeGccBuildService;
 import com.retroeditor.service.UserActionMonitor;
 import com.retroeditor.service.build.BuildArtifactService;
+import com.retroeditor.service.build.CompileCommandService;
+import com.retroeditor.service.build.CompilePlan;
 import com.retroeditor.service.build.CpcDiskImageService;
 import com.retroeditor.service.build.ToolchainLocator;
 import com.retroeditor.service.atari.AtariBasicExportService;
@@ -60,7 +61,6 @@ public class BuildController {
 
     private static final String COMPILER_GBDK = "GBDK";
     private static final String COMPILER_Z88DK = "z88dk";
-    private static final String COMPILER_GCC = "gcc";
     private static final String COMPILER_CC65 = "cc65";
     private static final String COMPILER_MAKEFILE = "Makefile";
     private static final String LEGACY_SPECTRUM = "Spectrum";
@@ -69,18 +69,6 @@ public class BuildController {
     private static final String Z88DK_PROFILE_SMS = "sms";
     private static final String Z88DK_PROFILE_GAME_GEAR = "gg";
     private static final String Z88DK_PROFILE_MSX = "msx";
-    /**
-     * Target zcc del Master System. El Game Gear comparte toolchain y se
-     * distingue con {@code -subtype=gamegear}: z88dk no tiene target {@code +gg}.
-     */
-    private static final String Z88DK_TARGET_SMS = "+sms";
-    /**
-     * Fuente de apoyo del target CPC. La copia integrada de cpc_clib.lib no
-     * incluye el modulo fcntl/writebyte.c que invoca stdio/fputc_callee.c, asi
-     * que cualquier llamada a printf falla al enlazar con
-     * "undefined symbol: writebyte".
-     */
-    private static final String Z88DK_CPC_SUPPORT_SOURCE = "libsrc/target/cpc/fcntl/writebyte.c";
     private static final String EMULATOR_EMULICIOUS = "Emulicious";
     private static final String EMULATOR_JSPECCY    = "JSpeccy";
     private static final String EMULATOR_CAP32 = "Cap32";
@@ -111,10 +99,10 @@ public class BuildController {
     TerminalController terminalController = new TerminalController();
     private TerminalController embeddedTerminalController;
     private final CompilerArgs compilerArgs = new CompilerArgs();
-    private final NativeGccBuildService nativeGccBuildService = new NativeGccBuildService();
     private final BuildArtifactService buildArtifactService = new BuildArtifactService();
     private final CpcDiskImageService cpcDiskImageService = new CpcDiskImageService();
     private final ToolchainLocator toolchains = new ToolchainLocator();
+    private final CompileCommandService compileCommandService = new CompileCommandService(toolchains);
     private final AtomicReference<Process> activeCompilationProcess = new AtomicReference<>();
     private final AtomicReference<Thread> activeCompilationThread = new AtomicReference<>();
     private final BooleanProperty compilationRunning = new SimpleBooleanProperty(false);
@@ -229,295 +217,111 @@ public class BuildController {
 
         UserActionMonitor.compilationStarted(selectedCompiler, file.getName());
 
-        String   sourceFileName   = file.getName();
-        String   sourceFilePath   = file.getAbsolutePath();
-        int      dotIndex         = sourceFileName.lastIndexOf('.');
-        String   outputBaseName   = dotIndex >= 0 ? sourceFileName.substring(0, dotIndex) : sourceFileName;
-        File     outputDir        = resolveOutputDirectory(file, projectRootDir);
-        File     workingDirectory = file.getParentFile();
-        String[] cmd;
-
+        File outputDir = compileCommandService.outputDirectory(file, projectRootDir);
         if (!ensureOutputDirectory(outputDir, consoleOutputArea)) {
             return;
         }
 
-        if (isSpectrumCompiler(selectedCompiler)) {
-            String z88dkProfile = buildArtifactService.normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
-            boolean cpcProfile = Z88DK_PROFILE_CPC.equalsIgnoreCase(z88dkProfile);
-            boolean spectrumAssembly = Z88DK_PROFILE_SPECTRUM.equalsIgnoreCase(z88dkProfile) && isAssemblySource(file);
-            String z88dkBin = toolchains.effectiveZ88dkBin(configModel, selectedCompiler);
+        CompilePlan plan = compileCommandService.plan(file, projectRootDir, configModel, selectedCompiler);
+        if (plan instanceof CompilePlan.Failed failed) {
+            reportCompileProblem(failed, consoleOutputArea);
+            return;
+        }
 
-            if (z88dkBin == null || z88dkBin.isBlank()) {
-                String profileLabel = profileLabel(z88dkProfile);
-                Alert alert = new Alert(AlertType.ERROR);
+        CompilePlan.Ready ready = (CompilePlan.Ready) plan;
+        logCompilePlan(ready, consoleOutputArea);
 
-                alert.setTitle      ("Error de compilación");
-                alert.setHeaderText ("No se ha configurado la ruta de Z88DK para " + profileLabel);
-                alert.setContentText("No se ha configurado la ruta del bin de Z88DK para " + profileLabel + " y no se encuentra la copia integrada en libs/devkits/z88dk.");
-                alert.showAndWait   ();
+        List<String[]> commands = new ArrayList<>();
+        for (List<String> command : ready.commands()) {
+            commands.add(command.toArray(new String[0]));
+        }
+        startCompilationStepsInBackground(
+            file,
+            commands,
+            ready.workingDirectory(),
+            selectedCompiler,
+            configModel,
+            consoleOutputArea,
+            compilerOutputListener,
+            null,
+            null
+        );
+    }
 
-                terminalController.appendConsoleOutput(
-                    "ERROR: No se ha configurado la ruta del bin de Z88DK para " + profileLabel + ".",
-                    consoleOutputArea
-                );
+    /** Escribe en la consola qué se va a compilar y dónde, igual que antes de extraer el servicio. */
+    private void logCompilePlan(CompilePlan.Ready ready, StyleClassedTextArea consoleOutputArea) {
+        File workingDirectory = ready.workingDirectory();
+        File outputDir = ready.outputDirectory();
 
-                return;
-            }
-
-            String compiler = toolchains.compilerExecutable(z88dkBin, "zcc");
-            String spectrumOutputBase = new File(
-                outputDir,
-                cpcProfile ? cpcDiskImageService.resolveOutputBaseName(sourceFileName) : outputBaseName
-            ).getAbsolutePath();
-            String z88dkTarget = normalizeZ88dkTarget(configModel.getConfigProperty(
-                z88dkProfileKey(z88dkProfile, "target"),
-                z88dkDefaultTarget(z88dkProfile)
-            ));
-            String z88dkExtraArgs = configModel.getConfigProperty(z88dkProfileKey(z88dkProfile, "extra_args"), "");
-
-            List<String> spectrumCmd = new ArrayList<>();
-            spectrumCmd.add(compiler);
-            spectrumCmd.add(z88dkTarget);
-
-            if (spectrumAssembly) {
-                // Ensamblador Z80 puro: z88dk enlaza contra su CRT, llama a _main y
-                // appmake genera un .tap arrancable con -create-app.
-                spectrumCmd.add("-startup=0");
-                compilerArgs.addMacroFlags(spectrumCmd, configModel.getConfigProperty(z88dkProfileKey(z88dkProfile, "defines"), ""));
-                compilerArgs.addIncludeFlags(spectrumCmd, configModel.getConfigProperty(z88dkProfileKey(z88dkProfile, "includes"), ""));
-                compilerArgs.addExtraArgs(spectrumCmd, z88dkExtraArgs);
-                spectrumCmd.add("-o");
-                spectrumCmd.add(spectrumOutputBase);
-                spectrumCmd.add(sourceFilePath);
-                spectrumCmd.add("-create-app");
-            } else {
-                String clibOption = configModel.getConfigProperty(
-                    z88dkProfileKey(z88dkProfile, "clib_option"),
-                    z88dkDefaultClib(z88dkProfile)
-                );
-                if (!Z88DK_PROFILE_SPECTRUM.equals(z88dkProfile)
-                        && (clibOption == null || ConfigModel.Z88DK_CLIB_NEW.equalsIgnoreCase(clibOption.trim()))) {
-                    clibOption = ConfigModel.Z88DK_CLIB_DEFAULT;
-                }
-                boolean useCrtOrgCode = Boolean.parseBoolean(configModel.getConfigProperty(
-                    z88dkProfileKey(z88dkProfile, "use_pragma_crt_org_code_32768"),
-                    Z88DK_PROFILE_SPECTRUM.equals(z88dkProfile) ? "true" : "false"
-                ));
-                boolean useCreateApp = Boolean.parseBoolean(configModel.getConfigProperty(
-                    z88dkProfileKey(z88dkProfile, "create_app"),
-                    "true"
-                ));
-                String subtype = buildArtifactService.z88dkDefaultSubtype(z88dkProfile);
-
-                if (subtype != null && !containsSubtypeArgument(z88dkExtraArgs)) {
-                    spectrumCmd.add("-subtype=" + subtype);
-                }
-                String clibArgument = resolveZ88dkClibArgument(clibOption);
-                if (clibArgument != null) spectrumCmd.add(clibArgument);
-                if (useCrtOrgCode) spectrumCmd.add("-pragma-define:CRT_ORG_CODE=32768");
-                compilerArgs.addMacroFlags(spectrumCmd, configModel.getConfigProperty(z88dkProfileKey(z88dkProfile, "defines"), ""));
-                compilerArgs.addIncludeFlags(spectrumCmd, configModel.getConfigProperty(z88dkProfileKey(z88dkProfile, "includes"), ""));
-                compilerArgs.addExtraArgs(spectrumCmd, z88dkExtraArgs);
-                spectrumCmd.add("-o");
-                spectrumCmd.add(spectrumOutputBase);
-                spectrumCmd.addAll(z88dkSupportSources(z88dkProfile, compiler));
-                spectrumCmd.add(sourceFilePath);
-                if (useCreateApp) spectrumCmd.add("-create-app");
-            }
-            cmd = spectrumCmd.toArray(new String[0]);
-
-        } else if (isGccCompiler(selectedCompiler)) {
-            String gccBin = configModel.getConfigProperty("gcc_bin", "");
-            String compiler;
-            if (gccBin == null || gccBin.isBlank()) {
-                if (!toolchains.isCommandAvailable("gcc")) {
-                    Alert alert = new Alert(AlertType.ERROR);
-                    alert.setTitle      ("Error de compilación");
-                    alert.setHeaderText ("No se encontró el compilador GCC");
-                    alert.setContentText("GCC no está disponible en el PATH. Configura la ruta del bin de GCC en las opciones de configuración.");
-                    alert.showAndWait   ();
-
-                    terminalController.appendConsoleOutput(
-                        "ERROR: No se encontró GCC. Configura la ruta del bin de GCC o añádelo al PATH.",
-                        consoleOutputArea
-                    );
-                    return;
-                }
-                compiler = "gcc";
-            } else {
-                compiler = toolchains.compilerExecutable(gccBin, "gcc");
-            }
-
-            String gccOptLevel = configModel.getConfigProperty("gcc_opt_level", "none");
-            String gccDefines = configModel.getConfigProperty("gcc_defines", "");
-            String gccIncludes = configModel.getConfigProperty("gcc_includes", "");
-            String gccExtraArgs = configModel.getConfigProperty("gcc_extra_args", "");
-
-            String nativeOutputName = isWindows() ? outputBaseName + ".exe" : outputBaseName;
-            File outputFile = new File(outputDir, nativeOutputName);
-            List<File> gccSources = nativeGccBuildService.collectNativeSources(projectRootDir, outputDir, file);
-            NativeGccBuildService.GccBuildPlan plan = nativeGccBuildService.buildPlan(
-                compiler,
-                gccOptLevel,
-                gccDefines,
-                gccIncludes,
-                gccExtraArgs,
-                outputFile,
-                gccSources
-            );
-
-            terminalController.appendConsoleOutput("Compilando con: " + compiler, consoleOutputArea);
+        if (ready.nativeBuild().isPresent()) {
+            CompilePlan.NativeBuild nativeBuild = ready.nativeBuild().get();
+            terminalController.appendConsoleOutput("Compilando con: " + nativeBuild.compiler(), consoleOutputArea);
             if (workingDirectory != null) {
                 terminalController.appendConsoleOutput("Directorio de compilacion: " + workingDirectory.getAbsolutePath(), consoleOutputArea);
             }
             terminalController.appendConsoleOutput("Salida de compilacion: " + outputDir.getAbsolutePath(), consoleOutputArea);
-            terminalController.appendConsoleOutput("Salida del binario: " + outputFile.getAbsolutePath(), consoleOutputArea);
+            terminalController.appendConsoleOutput("Salida del binario: " + nativeBuild.outputFile().getAbsolutePath(), consoleOutputArea);
 
-            List<NativeGccBuildService.GccCompileStep> compileSteps = plan.compileSteps();
-            if (compileSteps.isEmpty()) {
+            if (nativeBuild.changedSources().isEmpty()) {
                 terminalController.appendConsoleOutput("Nada que recompilar: todos los .o están actualizados.", consoleOutputArea);
             }
-            List<String[]> commands = new ArrayList<>();
-            for (NativeGccBuildService.GccCompileStep step : compileSteps) {
-                terminalController.appendConsoleOutput("Compilando: " + step.source().getName(), consoleOutputArea);
-                commands.add(step.command().toArray(new String[0]));
+            for (File source : nativeBuild.changedSources()) {
+                terminalController.appendConsoleOutput("Compilando: " + source.getName(), consoleOutputArea);
             }
-            terminalController.appendConsoleOutput("Enlazando: " + outputFile.getName(), consoleOutputArea);
-            commands.add(plan.linkStep().command().toArray(new String[0]));
-
-            startCompilationStepsInBackground(
-                file,
-                commands,
-                workingDirectory,
-                selectedCompiler,
-                configModel,
-                consoleOutputArea,
-                compilerOutputListener,
-                null,
-                null
-            );
+            terminalController.appendConsoleOutput("Enlazando: " + nativeBuild.outputFile().getName(), consoleOutputArea);
             return;
-
-        } else if ("cc65".equalsIgnoreCase(selectedCompiler)) {
-            String cc65Bin = configModel.getConfigProperty("cc65_bin", "");
-            String cl65;
-            if (cc65Bin != null && !cc65Bin.isBlank()) {
-                cl65 = toolchains.compilerExecutable(cc65Bin, "cl65");
-            } else {
-                File bundledCc65 = toolchains.bundledCc65Bin().orElse(null);
-                if (bundledCc65 == null) {
-                    Alert alert = new Alert(AlertType.ERROR);
-                    alert.setTitle("Error de compilación");
-                    alert.setHeaderText("No se encontró CC65 integrado");
-                    alert.setContentText("No se ha encontrado la distribución de CC65 incluida con Samaruc en la carpeta libs/devkits/cc65/bin.");
-                    alert.showAndWait();
-
-                    terminalController.appendConsoleOutput("ERROR: No se encontró la distribución de CC65 integrada en libs/devkits/cc65/bin.", consoleOutputArea);
-
-                    return;
-                }
-                cl65 = toolchains.compilerExecutable(bundledCc65.getAbsolutePath(), "cl65");
-            }
-
-            String cc65Target = buildArtifactService.normalizeCc65Target(configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI));
-            boolean atariAssembly = CC65_TARGET_ATARI.equals(cc65Target) && isAssemblySource(file);
-            String cc65ArtifactExtension = buildArtifactService.cc65ArtifactExtension(cc65Target);
-            String outputArtifact = new File(outputDir, outputBaseName + cc65ArtifactExtension).getAbsolutePath();
-            List<String> cc65Cmd = new ArrayList<>();
-            cc65Cmd.add(cl65);
-            if (atariAssembly) {
-                File asmConfig = toolchains.cc65AtariAsmConfig(cl65).orElse(null);
-                if (asmConfig == null) {
-                    Alert alert = new Alert(AlertType.ERROR);
-                    alert.setTitle("Error de compilación");
-                    alert.setHeaderText("No se encontró la configuración de Atari ASM");
-                    alert.setContentText("No se ha encontrado atari-asm-xex.cfg en la distribución de CC65. "
-                            + "Se esperaba en <cc65>/cfg/atari-asm-xex.cfg.");
-                    alert.showAndWait();
-
-                    terminalController.appendConsoleOutput(
-                            "ERROR: No se encontró <cc65>/cfg/atari-asm-xex.cfg para compilar ensamblador de Atari.",
-                            consoleOutputArea);
-                    return;
-                }
-                cc65Cmd.add("-t");
-                cc65Cmd.add("none");
-                cc65Cmd.add("-C");
-                cc65Cmd.add(asmConfig.getAbsolutePath());
-
-                File asmIncludeDir = toolchains.cc65AsmIncludeDir(cl65).orElse(null);
-                if (asmIncludeDir != null && asmIncludeDir.isDirectory()) {
-                    cc65Cmd.add("-I");
-                    cc65Cmd.add(asmIncludeDir.getAbsolutePath());
-                }
-            } else {
-                cc65Cmd.addAll(buildArtifactService.cc65TargetArguments(cc65Target));
-                String optLevel = configModel.getConfigProperty("cc65_opt_level", "none");
-                if (!optLevel.equals("none")) {
-                    cc65Cmd.add(optLevel);
-                }
-            }
-            compilerArgs.addMacroFlags(cc65Cmd, configModel.getConfigProperty("cc65_defines", ""));
-            compilerArgs.addIncludeFlags(cc65Cmd, configModel.getConfigProperty("cc65_includes", ""));
-            compilerArgs.addExtraArgs(cc65Cmd, configModel.getConfigProperty("cc65_extra_args", ""));
-            cc65Cmd.add("-o");
-            cc65Cmd.add(outputArtifact);
-            cc65Cmd.add(sourceFilePath);
-
-            cmd = cc65Cmd.toArray(new String[0]);
-
-        } else {
-            File gbdkBinDir = toolchains.bundledGbdkBin().orElse(null);
-
-            if (gbdkBinDir == null) {
-                Alert alert = new Alert(AlertType.ERROR);
-                alert.setTitle      ("Error de compilación");
-                alert.setHeaderText ("No se encontró GBDK integrado");
-                alert.setContentText("No se ha encontrado la distribución de GBDK incluida con Samaruc en la carpeta libs/devkits/gbdk/bin.");
-                alert.showAndWait   ();
-
-                terminalController.appendConsoleOutput("ERROR: No se encontró la distribución de GBDK integrada en libs/devkits/gbdk/bin.", consoleOutputArea);
-
-                return;
-            }
-
-            String compiler = toolchains.compilerExecutable(gbdkBinDir.getAbsolutePath(), "lcc");
-            boolean gbdkAssembly = isAssemblySource(file);
-            List<String> gbdkCmd = new ArrayList<>();
-            gbdkCmd.add(compiler);
-
-            // Las opciones de optimizacion son para el compilador C: lcc no las
-            // acepta cuando el fuente es ensamblador (SM83 / sdasgb).
-            if (!gbdkAssembly) {
-                String gbdkOptLevel = configModel.getConfigProperty("gbdk_opt_level", "none");
-                if (gbdkOptLevel != null && !gbdkOptLevel.equalsIgnoreCase("none") && !gbdkOptLevel.isBlank()) {
-                    gbdkCmd.add(gbdkOptLevel);
-                }
-                if (Boolean.parseBoolean(configModel.getConfigProperty("gbdk_opt_speed", "false"))) {
-                    gbdkCmd.add("--opt-code-speed");
-                }
-                if (Boolean.parseBoolean(configModel.getConfigProperty("gbdk_opt_size", "false"))) {
-                    gbdkCmd.add("--opt-code-size");
-                }
-            }
-
-            compilerArgs.addMacroFlags(gbdkCmd, configModel.getConfigProperty("gbdk_defines", ""));
-            compilerArgs.addIncludeFlags(gbdkCmd, configModel.getConfigProperty("gbdk_includes", ""));
-            compilerArgs.addExtraArgs(gbdkCmd, configModel.getConfigProperty("gbdk_extra_args", ""));
-
-            gbdkCmd.add("-o");
-            gbdkCmd.add(new File(outputDir, outputBaseName + ".gb").getAbsolutePath());
-            gbdkCmd.add(sourceFilePath);
-            cmd = gbdkCmd.toArray(new String[0]);
         }
 
-        terminalController.appendConsoleOutput("Compilando con: " + formatCommandForDisplay(cmd),consoleOutputArea);
+        terminalController.appendConsoleOutput("Compilando con: " + CompileCommandService.formatCommandForDisplay(ready.commands().get(0)), consoleOutputArea);
         if (workingDirectory != null) {
             terminalController.appendConsoleOutput("Directorio de compilacion: " + workingDirectory.getAbsolutePath(), consoleOutputArea);
         }
         terminalController.appendConsoleOutput("Salida de compilacion: " + outputDir.getAbsolutePath(), consoleOutputArea);
+    }
 
-        startCompilationInBackground(file, cmd, workingDirectory, selectedCompiler, configModel, consoleOutputArea, compilerOutputListener, null, null);
+    /** Muestra el aviso y la línea de consola de cada motivo por el que no se puede compilar. */
+    private void reportCompileProblem(CompilePlan.Failed failed, StyleClassedTextArea consoleOutputArea) {
+        String header;
+        String content;
+        String consoleLine;
+        switch (failed.problem()) {
+            case Z88DK_NOT_CONFIGURED -> {
+                String profileLabel = failed.detail();
+                header = "No se ha configurado la ruta de Z88DK para " + profileLabel;
+                content = "No se ha configurado la ruta del bin de Z88DK para " + profileLabel + " y no se encuentra la copia integrada en libs/devkits/z88dk.";
+                consoleLine = "ERROR: No se ha configurado la ruta del bin de Z88DK para " + profileLabel + ".";
+            }
+            case GCC_NOT_FOUND -> {
+                header = "No se encontró el compilador GCC";
+                content = "GCC no está disponible en el PATH. Configura la ruta del bin de GCC en las opciones de configuración.";
+                consoleLine = "ERROR: No se encontró GCC. Configura la ruta del bin de GCC o añádelo al PATH.";
+            }
+            case CC65_NOT_FOUND -> {
+                header = "No se encontró CC65 integrado";
+                content = "No se ha encontrado la distribución de CC65 incluida con Samaruc en la carpeta libs/devkits/cc65/bin.";
+                consoleLine = "ERROR: No se encontró la distribución de CC65 integrada en libs/devkits/cc65/bin.";
+            }
+            case CC65_ATARI_ASM_CONFIG_MISSING -> {
+                header = "No se encontró la configuración de Atari ASM";
+                content = "No se ha encontrado atari-asm-xex.cfg en la distribución de CC65. "
+                        + "Se esperaba en <cc65>/cfg/atari-asm-xex.cfg.";
+                consoleLine = "ERROR: No se encontró <cc65>/cfg/atari-asm-xex.cfg para compilar ensamblador de Atari.";
+            }
+            case GBDK_NOT_FOUND -> {
+                header = "No se encontró GBDK integrado";
+                content = "No se ha encontrado la distribución de GBDK incluida con Samaruc en la carpeta libs/devkits/gbdk/bin.";
+                consoleLine = "ERROR: No se encontró la distribución de GBDK integrada en libs/devkits/gbdk/bin.";
+            }
+            default -> throw new IllegalStateException("Problema de compilación sin mensaje: " + failed.problem());
+        }
+
+        Alert alert = new Alert(AlertType.ERROR);
+        alert.setTitle("Error de compilación");
+        alert.setHeaderText(header);
+        alert.setContentText(content);
+        alert.showAndWait();
+
+        terminalController.appendConsoleOutput(consoleLine, consoleOutputArea);
     }
 
     public boolean isCompilationRunning() {
@@ -1732,18 +1536,12 @@ public class BuildController {
         return EMULATOR_EMULICIOUS;
     }
 
-    private boolean isAssemblySource(File file) {
-        if (file == null) return false;
-        String name = file.getName().toLowerCase(Locale.ROOT);
-        return name.endsWith(".asm") || name.endsWith(".s");
-    }
-
     private boolean isSpectrumCompiler(String compiler) {
         return COMPILER_Z88DK.equalsIgnoreCase(compiler) || LEGACY_SPECTRUM.equalsIgnoreCase(compiler);
     }
 
     private boolean isGccCompiler(String compiler) {
-        return compiler != null && COMPILER_GCC.equalsIgnoreCase(compiler);
+        return CompileCommandService.isGccCompiler(compiler);
     }
 
 
@@ -1805,16 +1603,7 @@ public class BuildController {
     }
 
     private File resolveOutputDirectory(File sourceFile, File projectRootDir) {
-        if (projectRootDir != null && projectRootDir.isDirectory()) {
-            return new File(projectRootDir, "out");
-        }
-
-        File sourceParent = sourceFile != null ? sourceFile.getParentFile() : null;
-        if (sourceParent != null) {
-            return new File(sourceParent, "out");
-        }
-
-        return new File(new File(System.getProperty("user.dir")), "out");
+        return compileCommandService.outputDirectory(sourceFile, projectRootDir);
     }
 
     /**
@@ -2294,107 +2083,8 @@ public class BuildController {
         );
     }
 
-    private String resolveZ88dkClibArgument(String clibOption) {
-        if (clibOption == null || clibOption.isBlank()) return "-clib=" + ConfigModel.Z88DK_CLIB_NEW;
-
-        String normalized = clibOption.trim().toLowerCase();
-
-        if (ConfigModel.Z88DK_CLIB_NONE.equals(normalized)) {
-            return null;
-        }
-
-        return ConfigModel.getSupportedZ88dkClibOptions().contains(normalized)
-            ? "-clib=" + normalized
-            : "-clib=" + ConfigModel.Z88DK_CLIB_NEW;
-    }
-
-    private String normalizeZ88dkTarget(String target) {
-        if (target == null || target.isBlank()) return "+zx";
-        String normalized = target.trim();
-        return normalized.startsWith("+") ? normalized : "+" + normalized;
-    }
-
-    private boolean containsSubtypeArgument(String extraArgs) {
-        for (String arg : compilerArgs.splitQuotedArgs(extraArgs)) {
-            if (arg != null && arg.toLowerCase(Locale.ROOT).startsWith("-subtype")) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private String profileLabel(String z88dkProfile) {
-        String z = buildArtifactService.normalizeZ88dkProfile(z88dkProfile);
-        if (Z88DK_PROFILE_CPC.equals(z)) return "CPC";
-        if (Z88DK_PROFILE_SMS.equals(z)) return "SMS";
-        if (Z88DK_PROFILE_GAME_GEAR.equals(z)) return "Game Gear";
-        if (Z88DK_PROFILE_MSX.equals(z)) return "MSX";
-        return "Spectrum";
-    }
-
-    /**
-     * Devuelve la clave de configuracion del perfil z88dk para un sufijo dado.
-     * Los perfiles usan prefijo propio (z88dk_cpc_*, z88dk_sms_*, ...) salvo el de
-     * Spectrum, que es el legado sin prefijo (z88dk_target, z88dk_defines, ...).
-     */
-    private String z88dkProfileKey(String z88dkProfile, String suffix) {
-        String z = buildArtifactService.normalizeZ88dkProfile(z88dkProfile);
-        if (Z88DK_PROFILE_SPECTRUM.equals(z)) {
-            return "z88dk_" + suffix;
-        }
-        return "z88dk_" + z + "_" + suffix;
-    }
-
-    private String z88dkDefaultTarget(String z88dkProfile) {
-        String z = buildArtifactService.normalizeZ88dkProfile(z88dkProfile);
-        if (Z88DK_PROFILE_CPC.equals(z)) return "+cpc";
-        if (Z88DK_PROFILE_SMS.equals(z)) return "+sms";
-        if (Z88DK_PROFILE_GAME_GEAR.equals(z)) return Z88DK_TARGET_SMS;
-        if (Z88DK_PROFILE_MSX.equals(z)) return "+msx";
-        return "+zx";
-    }
-
-    /**
-     * Fuentes de apoyo que hay que compilar junto al proyecto porque la libreria
-     * de C del toolchain va incompleta.
-     *
-     * Para CPC, la copia integrada de cpc_clib.lib no trae el modulo
-     * fcntl/writebyte.c que usa stdio/fputc_callee.c, de modo que cualquier
-     * llamada a printf deja el enlace con "undefined symbol: writebyte". El propio
-     * z88dk incluye ese fuente en libsrc/target/cpc/fcntl/writebyte.c y
-     * compilarlo junto al proyecto lo resuelve. No hay riesgo de simbolo
-     * duplicado: el enlazador solo extrae un miembro del archivo si el simbolo
-     * sigue sin definir cuando llega a el.
-     *
-     * Si el fuente no esta disponible se omite y el build fallara con el error
-     * original de la libreria.
-     */
-    private List<String> z88dkSupportSources(String z88dkProfile, String compilerExecutable) {
-        if (!Z88DK_PROFILE_CPC.equals(buildArtifactService.normalizeZ88dkProfile(z88dkProfile))) return Collections.emptyList();
-
-        File support = toolchains.findToolchainFile(compilerExecutable, Z88DK_CPC_SUPPORT_SOURCE).orElse(null);
-
-        return support != null ? List.of(support.getAbsolutePath()) : Collections.emptyList();
-    }
-
-    private String z88dkDefaultClib(String z88dkProfile) {
-        return Z88DK_PROFILE_SPECTRUM.equals(buildArtifactService.normalizeZ88dkProfile(z88dkProfile))
-            ? ConfigModel.Z88DK_CLIB_NEW
-            : ConfigModel.Z88DK_CLIB_DEFAULT;
-    }
-
     private String formatCommandForDisplay(String[] cmd) {
-        StringBuilder sb = new StringBuilder();
-
-        for (int i = 0; i < cmd.length; i++) {
-            if (i > 0) sb.append(' ');
-
-            String part = cmd[i];
-            boolean needsQuotes = part.contains(" ") || part.contains("\t");
-            sb.append(needsQuotes ? '"' + part + '"' : part);
-        }
-
-        return sb.toString();
+        return CompileCommandService.formatCommandForDisplay(Arrays.asList(cmd));
     }
 
     /**
