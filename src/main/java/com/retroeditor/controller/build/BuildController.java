@@ -17,7 +17,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.IntConsumer;
@@ -29,6 +28,7 @@ import com.retroeditor.service.UserActionMonitor;
 import com.retroeditor.service.build.BuildArtifactService;
 import com.retroeditor.service.build.CompileCommandService;
 import com.retroeditor.service.build.CompilePlan;
+import com.retroeditor.service.build.CompilationRunner;
 import com.retroeditor.service.build.CpcDiskImageService;
 import com.retroeditor.service.build.ToolchainLocator;
 import com.retroeditor.service.atari.AtariBasicExportService;
@@ -103,8 +103,7 @@ public class BuildController {
     private final CpcDiskImageService cpcDiskImageService = new CpcDiskImageService();
     private final ToolchainLocator toolchains = new ToolchainLocator();
     private final CompileCommandService compileCommandService = new CompileCommandService(toolchains);
-    private final AtomicReference<Process> activeCompilationProcess = new AtomicReference<>();
-    private final AtomicReference<Thread> activeCompilationThread = new AtomicReference<>();
+    private final CompilationRunner compilationRunner = new CompilationRunner();
     private final BooleanProperty compilationRunning = new SimpleBooleanProperty(false);
     private ResourceBundle bundle;
     private final BasicDialectResolver basicDialectResolver = new BasicDialectResolver();
@@ -149,13 +148,27 @@ public class BuildController {
      * @param tabFileMap
      * @param configModel
      */
-    public void onCompilar(ActionEvent event, 
+    public void onCompilar(ActionEvent event,
                           StyleClassedTextArea consoleOutputArea,
                           TabPane tabPane,
                           Map<Tab, File> tabFileMap,
                           ConfigModel configModel,
                           File projectRootDir,
                           BiConsumer<File, String> compilerOutputListener) {
+        compileCurrentFile(consoleOutputArea, tabPane, tabFileMap, configModel, projectRootDir, compilerOutputListener, null);
+    }
+
+    /**
+     * Compila el archivo de la pestaña activa. {@code onFinish} recibe el código de salida
+     * cuando termina la compilación de un fuente C/ensamblador (no se usa con Makefile ni BASIC).
+     */
+    private void compileCurrentFile(StyleClassedTextArea consoleOutputArea,
+                                    TabPane tabPane,
+                                    Map<Tab, File> tabFileMap,
+                                    ConfigModel configModel,
+                                    File projectRootDir,
+                                    BiConsumer<File, String> compilerOutputListener,
+                                    IntConsumer onFinish) {
 
         if (isCompilationRunning()) {
             terminalController.appendConsoleOutput("Ya hay una compilación en curso. Espera a que termine antes de iniciar otra.", consoleOutputArea);
@@ -244,7 +257,7 @@ public class BuildController {
             consoleOutputArea,
             compilerOutputListener,
             null,
-            null
+            onFinish
         );
     }
 
@@ -343,24 +356,7 @@ public class BuildController {
     }
 
     public void stopActiveCompilation() {
-        Process process = activeCompilationProcess.getAndSet(null);
-        Thread thread = activeCompilationThread.getAndSet(null);
-
-        if (process != null) {
-            try {
-                process.destroy();
-                if (!process.waitFor(2, TimeUnit.SECONDS)) {
-                    process.destroyForcibly();
-                }
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-            } catch (Exception ignored) {
-            }
-        }
-
-        if (thread != null && thread.isAlive()) {
-            thread.interrupt();
-        }
+        compilationRunner.cancel();
     }
 
     private void startCompilationInBackground(File file,
@@ -398,97 +394,22 @@ public class BuildController {
 
         final File buildSubject = file != null ? file : new File("build");
 
-        Thread compileThread = new Thread(() -> {
-            try {
-                int exitCode = 0;
-                for (String[] command : commands) {
-                    exitCode = runCompilerCommand(
-                        command,
-                        workingDirectory,
-                        selectedCompiler,
-                        configModel,
-                        consoleOutputArea,
-                        compilerOutputListener,
-                        buildSubject,
-                        extraEnvironment
-                    );
-                    if (exitCode != 0) {
-                        break;
-                    }
-                }
-
-                String compilationEndLine = "Compilación finalizada. Código de salida: " + exitCode;
-                terminalController.appendConsoleOutput(compilationEndLine, consoleOutputArea);
-                if (compilerOutputListener != null) {
-                    compilerOutputListener.accept(buildSubject, compilationEndLine);
-                }
-                UserActionMonitor.compilationFinished(exitCode, buildSubject.getName());
-                if (onFinish != null) {
-                    onFinish.accept(exitCode);
-                }
-
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                terminalController.appendConsoleOutput("Compilación interrumpida.", consoleOutputArea);
-                UserActionMonitor.compilationError("Compilación interrumpida");
-            } catch (Exception e) {
-                UserActionMonitor.compilationError(e.getMessage());
-                terminalController.appendConsoleOutput("Error al ejecutar el compilador: " + e.getMessage(), consoleOutputArea);
-            } finally {
-                activeCompilationProcess.set(null);
-                activeCompilationThread.compareAndSet(Thread.currentThread(), null);
-                updateCompilationRunning(false);
-            }
-        }, "compiler-" + buildSubject.getName());
-
-        compileThread.setDaemon(true);
-        activeCompilationThread.set(compileThread);
-        compileThread.start();
-    }
-
-    private int runCompilerCommand(String[] cmd,
-                                   File workingDirectory,
-                                   String selectedCompiler,
-                                   ConfigModel configModel,
-                                   StyleClassedTextArea consoleOutputArea,
-                                   BiConsumer<File, String> compilerOutputListener,
-                                   File buildSubject,
-                                   Map<String, String> extraEnvironment) throws IOException, InterruptedException {
-        ProcessBuilder pb = new ProcessBuilder(cmd);
-        if (workingDirectory != null) {
-            pb.directory(workingDirectory);
+        List<List<String>> jobCommands = new ArrayList<>();
+        for (String[] command : commands) {
+            jobCommands.add(Arrays.asList(command));
         }
+        CompilationRunner.Job job = new CompilationRunner.Job(
+            jobCommands,
+            workingDirectory,
+            compilerPathPrepend(selectedCompiler, configModel),
+            extraEnvironment
+        );
 
-        pb.redirectErrorStream(true);
+        compilationRunner.start(job, "compiler-" + buildSubject.getName(), new CompilationRunner.Listener() {
+            private boolean missingMainHintShown;
 
-        if (isSpectrumCompiler(selectedCompiler)) {
-            ToolchainLocator.prependToPath(pb.environment(), toolchains.effectiveZ88dkBin(configModel, selectedCompiler));
-        }
-
-        if (isGccCompiler(selectedCompiler)) {
-            ToolchainLocator.prependToPath(pb.environment(), configModel.getConfigProperty("gcc_bin", ""));
-        }
-
-        if (isMakeCompiler(selectedCompiler)) {
-            // Para Makefile añadimos bins de toolchains para que comandos como zcc/lcc se resuelvan.
-            File gbdkBinDir = toolchains.bundledGbdkBin().orElse(null);
-            if (gbdkBinDir != null) {
-                ToolchainLocator.prependToPath(pb.environment(), gbdkBinDir.getAbsolutePath());
-            }
-            ToolchainLocator.prependToPath(pb.environment(), toolchains.effectiveZ88dkBin(configModel, selectedCompiler));
-        }
-
-        if (extraEnvironment != null && !extraEnvironment.isEmpty()) {
-            pb.environment().putAll(extraEnvironment);
-        }
-
-        Process proc = pb.start();
-        activeCompilationProcess.set(proc);
-
-        boolean missingMainHintShown = false;
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
+            @Override
+            public void onLine(String line) {
                 terminalController.appendConsoleOutput(line, consoleOutputArea);
                 if (!missingMainHintShown && line.contains("undefined symbol: _main")) {
                     terminalController.appendConsoleOutput(
@@ -501,23 +422,55 @@ public class BuildController {
                     compilerOutputListener.accept(buildSubject, line);
                 }
             }
-        }
 
-        int exitCode = proc.waitFor();
-        try {
-            proc.getInputStream().close();
-        } catch (Exception ignored) {
+            @Override
+            public void onFinished(int exitCode) {
+                // MainController lee el código de salida de esta línea para marcar errores.
+                String compilationEndLine = "Compilación finalizada. Código de salida: " + exitCode;
+                terminalController.appendConsoleOutput(compilationEndLine, consoleOutputArea);
+                if (compilerOutputListener != null) {
+                    compilerOutputListener.accept(buildSubject, compilationEndLine);
+                }
+                UserActionMonitor.compilationFinished(exitCode, buildSubject.getName());
+                if (onFinish != null) {
+                    onFinish.accept(exitCode);
+                }
+            }
+
+            @Override
+            public void onInterrupted() {
+                terminalController.appendConsoleOutput("Compilación interrumpida.", consoleOutputArea);
+                UserActionMonitor.compilationError("Compilación interrumpida");
+            }
+
+            @Override
+            public void onFailed(Exception error) {
+                UserActionMonitor.compilationError(error.getMessage());
+                terminalController.appendConsoleOutput("Error al ejecutar el compilador: " + error.getMessage(), consoleOutputArea);
+            }
+
+            @Override
+            public void onCompleted() {
+                updateCompilationRunning(false);
+            }
+        });
+    }
+
+    /** Carpetas que se anteponen al PATH del compilador para que encuentre sus herramientas. */
+    private List<String> compilerPathPrepend(String selectedCompiler, ConfigModel configModel) {
+        List<String> paths = new ArrayList<>();
+        if (isSpectrumCompiler(selectedCompiler)) {
+            paths.add(toolchains.effectiveZ88dkBin(configModel, selectedCompiler));
         }
-        try {
-            proc.getErrorStream().close();
-        } catch (Exception ignored) {
+        if (isGccCompiler(selectedCompiler)) {
+            paths.add(configModel.getConfigProperty("gcc_bin", ""));
         }
-        try {
-            proc.getOutputStream().close();
-        } catch (Exception ignored) {
+        if (isMakeCompiler(selectedCompiler)) {
+            // Para Makefile añadimos bins de toolchains para que comandos como zcc/lcc se resuelvan.
+            toolchains.bundledGbdkBin().ifPresent(gbdkBinDir -> paths.add(gbdkBinDir.getAbsolutePath()));
+            paths.add(toolchains.effectiveZ88dkBin(configModel, selectedCompiler));
         }
-        activeCompilationProcess.compareAndSet(proc, null);
-        return exitCode;
+        return paths;
     }
 
     private void updateCompilationRunning(boolean running) {
@@ -599,15 +552,15 @@ public class BuildController {
         ));
 
         // F6/Play compila primero y, si termina OK, lanza el emulador o el ejecutable nativo.
-        onCompilar(
-            event,
+        compileCurrentFile(
             consoleOutputArea,
             tabPane,
             tabFileMap,
             configModel,
             projectRootDir,
-            (buildSubject, line) -> {
-                if (!isSuccessfulCompilationLine(line)) return;
+            null,
+            exitCode -> {
+                if (exitCode != 0) return;
                 if (isGccCompiler(selectedCompiler)) {
                     Platform.runLater(() -> runNativeExecutable(
                         file,
@@ -1638,10 +1591,6 @@ public class BuildController {
 
         artifacts.sort(Comparator.comparingLong(File::lastModified).reversed());
         return artifacts;
-    }
-
-    private boolean isSuccessfulCompilationLine(String line) {
-        return line != null && line.startsWith("Compilación finalizada. Código de salida: 0");
     }
 
     private void launchWithEmulator(String selectedEmulator,
