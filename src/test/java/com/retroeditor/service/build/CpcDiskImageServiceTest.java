@@ -76,6 +76,12 @@ class CpcDiskImageServiceTest {
         }
     }
 
+    private static byte[] withTrailer(byte[] disk, String text) {
+        byte[] data = Arrays.copyOf(disk, disk.length + 64);
+        put(data, disk.length + 16, text);
+        return data;
+    }
+
     private static String pad(String value, int length) {
         StringBuilder sb = new StringBuilder(value);
         while (sb.length() < length) sb.append(' ');
@@ -118,10 +124,11 @@ class CpcDiskImageServiceTest {
     }
 
     @Test
-    void standardDiskTrackSizeIsReadFromLowByteOnly() {
-        // Comportamiento heredado: el tamaño de pista de un DSK estándar se lee solo de 0x32,
-        // así que con 0x0900 sale 0 y no se lee el catálogo.
-        assertTrue(service.readDirectory(standardDisk("GAME.BAS")).isEmpty());
+    void readsDirectoryOfStandardDisk() {
+        // El tamaño de pista (0x0900) ocupa dos bytes; antes solo se leía el bajo (0x00).
+        assertEquals(List.of(new CpcDiskImageService.DirectoryEntry("GAME", "BAS")),
+            service.readDirectory(standardDisk("GAME.BAS")));
+        assertEquals("RUN\"GAME\n", service.resolveDiskAutoCommand("other.dsk", standardDisk("GAME.BAS")));
     }
 
     // ---- Comando de arranque ----
@@ -149,12 +156,11 @@ class CpcDiskImageServiceTest {
 
     @Test
     void fallsBackToExecutableNameFoundInImage() {
-        byte[] data = standardDisk();
-        put(data, 0x300, "\0HELLO.BAS\0");
+        // Disco sin catálogo útil; el nombre aparece fuera del directorio (tras la pista).
+        byte[] data = withTrailer(standardDisk(), "\0HELLO.BAS\0");
         assertEquals("RUN\"HELLO.BAS\n", service.resolveDiskAutoCommand("x.dsk", data));
 
-        byte[] b0 = standardDisk();
-        put(b0, 0x300, "\0PROG.B0\0");
+        byte[] b0 = withTrailer(standardDisk(), "\0PROG.B0\0");
         assertEquals("RUN\"PROG\n", service.resolveDiskAutoCommand("x.dsk", b0));
     }
 

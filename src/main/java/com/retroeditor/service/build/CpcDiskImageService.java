@@ -250,15 +250,18 @@ public final class CpcDiskImageService {
         return "RUN\"" + matcher.group(1) + "." + matcher.group(2) + "\n";
     }
 
-    // NOTA: en DSK estándar el tamaño de pista es un entero de 16 bits little-endian en
-    // 0x32-0x33; aquí solo se lee 0x32 (comportamiento heredado, cubierto por test).
+    /**
+     * Tamaño en bytes de una pista (incluida su cabecera Track-Info). En EDSK cada pista
+     * tiene su byte alto en la tabla de 0x34; en DSK estándar todas miden lo mismo y el
+     * tamaño es un entero de 16 bits little-endian en 0x32-0x33.
+     */
     private static int readTrackSize(byte[] data, boolean extended, int trackIndex) {
         if (extended) {
             int sizeIndex = 0x34 + trackIndex;
             if (sizeIndex >= data.length) return -1;
             return Byte.toUnsignedInt(data[sizeIndex]) * 256;
         }
-        return Byte.toUnsignedInt(data[0x32]) * 256;
+        return Byte.toUnsignedInt(data[0x32]) | (Byte.toUnsignedInt(data[0x33]) << 8);
     }
 
     private static boolean startsWith(byte[] data, int offset, String text) {
