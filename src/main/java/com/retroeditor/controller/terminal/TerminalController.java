@@ -14,9 +14,13 @@ import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+
+import com.retroeditor.util.BatchedLineDispatcher;
 
 import javafx.application.Platform;
 import javafx.scene.layout.StackPane;
@@ -37,6 +41,8 @@ public class TerminalController {
     private File workingDirectory;
     private StackPane lastTerminalContainer;
     private String terminalShell = "auto";
+    /** Un despachador por área de salida (consola y debugger, que viven toda la sesión). */
+    private final Map<StyleClassedTextArea, BatchedLineDispatcher> outputDispatchers = new HashMap<>();
 
     private boolean enableLogging = false;
     private PrintWriter logWriter;
@@ -84,15 +90,7 @@ public class TerminalController {
      * @param consoleOutputArea Área de texto de la consola donde se escribe el texto.
      */
     public void appendConsoleOutput(String text, StyleClassedTextArea consoleOutputArea) {
-        if (consoleOutputArea == null) return;
-
-        Runnable appendAction = () -> appendStyledLine(consoleOutputArea, text, null);
-
-        if (Platform.isFxApplicationThread()) {
-            appendAction.run();
-        } else {
-            Platform.runLater(appendAction);
-        }
+        appendOutputLine(text, consoleOutputArea);
     }
 
     /**
@@ -101,14 +99,32 @@ public class TerminalController {
      * @param debuggerOutputArea Área de texto del debugger donde se escribe el texto.
      */
     public void appendDebuggerOutput(String text, StyleClassedTextArea debuggerOutputArea) {
-        if (debuggerOutputArea == null) return;
+        appendOutputLine(text, debuggerOutputArea);
+    }
 
-        Runnable appendAction = () -> appendStyledLine(debuggerOutputArea, text, null);
+    /**
+     * Desde el hilo de JavaFX escribe directamente (tras vaciar lo pendiente, para conservar
+     * el orden); desde otros hilos encola la línea y se vuelca por lotes con un único
+     * {@code Platform.runLater}, en vez de uno por línea.
+     */
+    private void appendOutputLine(String text, StyleClassedTextArea area) {
+        if (area == null) return;
 
+        BatchedLineDispatcher dispatcher = dispatcherFor(area);
         if (Platform.isFxApplicationThread()) {
-            appendAction.run();
+            dispatcher.drainNow();
+            appendStyledLines(area, List.of(text == null ? "" : text));
         } else {
-            Platform.runLater(appendAction);
+            dispatcher.submit(text);
+        }
+    }
+
+    private BatchedLineDispatcher dispatcherFor(StyleClassedTextArea area) {
+        synchronized (outputDispatchers) {
+            return outputDispatchers.computeIfAbsent(area, a -> new BatchedLineDispatcher(
+                Platform::runLater,
+                lines -> appendStyledLines(a, lines)
+            ));
         }
     }
 
@@ -380,18 +396,33 @@ public class TerminalController {
         return new String[]{comSpec != null && !comSpec.isBlank() ? comSpec : defaultExe};
     }
 
-    private void appendStyledLine(StyleClassedTextArea area, String text, String styleOverride) {
-        if (enableLogging) {
-            writeLog(text);
-        }
-        String line = text + System.lineSeparator();
-        int start = area.getLength();
-        area.appendText(line);
-        int end = area.getLength();
+    /** Añade un lote de líneas con un solo {@code appendText} y aplica el estilo de cada una. */
+    private void appendStyledLines(StyleClassedTextArea area, List<String> lines) {
+        if (lines.isEmpty()) return;
 
-        String styleClass = styleOverride != null ? styleOverride : resolveLineStyle(text);
-        if (styleClass != null) {
-            area.setStyleClass(start, end, styleClass);
+        // RichTextFX guarda cualquier fin de línea (\r\n, \r, \n) como un único salto de
+        // párrafo: se normaliza a \n para que los offsets calculados coincidan con el documento.
+        List<String> normalized = new ArrayList<>(lines.size());
+        StringBuilder chunk = new StringBuilder();
+        for (String text : lines) {
+            if (enableLogging) {
+                writeLog(text);
+            }
+            String clean = text.replace("\r\n", "\n").replace('\r', '\n');
+            normalized.add(clean);
+            chunk.append(clean).append('\n');
+        }
+
+        int offset = area.getLength();
+        area.appendText(chunk.toString());
+
+        for (String text : normalized) {
+            int end = offset + text.length() + 1;
+            String styleClass = resolveLineStyle(text);
+            if (styleClass != null) {
+                area.setStyleClass(offset, end, styleClass);
+            }
+            offset = end;
         }
         area.moveTo(area.getLength());
         area.requestFollowCaret();
