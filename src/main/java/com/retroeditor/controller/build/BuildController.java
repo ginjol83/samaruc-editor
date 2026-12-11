@@ -29,6 +29,7 @@ import com.retroeditor.service.NativeGccBuildService;
 import com.retroeditor.service.UserActionMonitor;
 import com.retroeditor.service.build.BuildArtifactService;
 import com.retroeditor.service.build.CpcDiskImageService;
+import com.retroeditor.service.build.ToolchainLocator;
 import com.retroeditor.service.atari.AtariBasicExportService;
 import com.retroeditor.service.atari.basic.AtariBasicSyntaxException;
 import com.retroeditor.service.atari.basic.AtariBasicVariant;
@@ -113,6 +114,7 @@ public class BuildController {
     private final NativeGccBuildService nativeGccBuildService = new NativeGccBuildService();
     private final BuildArtifactService buildArtifactService = new BuildArtifactService();
     private final CpcDiskImageService cpcDiskImageService = new CpcDiskImageService();
+    private final ToolchainLocator toolchains = new ToolchainLocator();
     private final AtomicReference<Process> activeCompilationProcess = new AtomicReference<>();
     private final AtomicReference<Thread> activeCompilationThread = new AtomicReference<>();
     private final BooleanProperty compilationRunning = new SimpleBooleanProperty(false);
@@ -240,10 +242,10 @@ public class BuildController {
         }
 
         if (isSpectrumCompiler(selectedCompiler)) {
-            String z88dkProfile = normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
+            String z88dkProfile = buildArtifactService.normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
             boolean cpcProfile = Z88DK_PROFILE_CPC.equalsIgnoreCase(z88dkProfile);
             boolean spectrumAssembly = Z88DK_PROFILE_SPECTRUM.equalsIgnoreCase(z88dkProfile) && isAssemblySource(file);
-            String z88dkBin = resolveEffectiveZ88dkBin(configModel, selectedCompiler);
+            String z88dkBin = toolchains.effectiveZ88dkBin(configModel, selectedCompiler);
 
             if (z88dkBin == null || z88dkBin.isBlank()) {
                 String profileLabel = profileLabel(z88dkProfile);
@@ -262,7 +264,7 @@ public class BuildController {
                 return;
             }
 
-            String compiler = resolveCompilerExecutable(z88dkBin, "zcc");
+            String compiler = toolchains.compilerExecutable(z88dkBin, "zcc");
             String spectrumOutputBase = new File(
                 outputDir,
                 cpcProfile ? cpcDiskImageService.resolveOutputBaseName(sourceFileName) : outputBaseName
@@ -305,7 +307,7 @@ public class BuildController {
                     z88dkProfileKey(z88dkProfile, "create_app"),
                     "true"
                 ));
-                String subtype = z88dkDefaultSubtype(z88dkProfile);
+                String subtype = buildArtifactService.z88dkDefaultSubtype(z88dkProfile);
 
                 if (subtype != null && !containsSubtypeArgument(z88dkExtraArgs)) {
                     spectrumCmd.add("-subtype=" + subtype);
@@ -328,7 +330,7 @@ public class BuildController {
             String gccBin = configModel.getConfigProperty("gcc_bin", "");
             String compiler;
             if (gccBin == null || gccBin.isBlank()) {
-                if (!isCommandAvailable("gcc")) {
+                if (!toolchains.isCommandAvailable("gcc")) {
                     Alert alert = new Alert(AlertType.ERROR);
                     alert.setTitle      ("Error de compilación");
                     alert.setHeaderText ("No se encontró el compilador GCC");
@@ -343,7 +345,7 @@ public class BuildController {
                 }
                 compiler = "gcc";
             } else {
-                compiler = resolveCompilerExecutable(gccBin, "gcc");
+                compiler = toolchains.compilerExecutable(gccBin, "gcc");
             }
 
             String gccOptLevel = configModel.getConfigProperty("gcc_opt_level", "none");
@@ -400,9 +402,9 @@ public class BuildController {
             String cc65Bin = configModel.getConfigProperty("cc65_bin", "");
             String cl65;
             if (cc65Bin != null && !cc65Bin.isBlank()) {
-                cl65 = resolveCompilerExecutable(cc65Bin, "cl65");
+                cl65 = toolchains.compilerExecutable(cc65Bin, "cl65");
             } else {
-                File bundledCc65 = resolveBundledCc65Bin();
+                File bundledCc65 = toolchains.bundledCc65Bin().orElse(null);
                 if (bundledCc65 == null) {
                     Alert alert = new Alert(AlertType.ERROR);
                     alert.setTitle("Error de compilación");
@@ -414,17 +416,17 @@ public class BuildController {
 
                     return;
                 }
-                cl65 = resolveCompilerExecutable(bundledCc65.getAbsolutePath(), "cl65");
+                cl65 = toolchains.compilerExecutable(bundledCc65.getAbsolutePath(), "cl65");
             }
 
-            String cc65Target = normalizeCc65Target(configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI));
+            String cc65Target = buildArtifactService.normalizeCc65Target(configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI));
             boolean atariAssembly = CC65_TARGET_ATARI.equals(cc65Target) && isAssemblySource(file);
-            String cc65ArtifactExtension = cc65ArtifactExtension(cc65Target);
+            String cc65ArtifactExtension = buildArtifactService.cc65ArtifactExtension(cc65Target);
             String outputArtifact = new File(outputDir, outputBaseName + cc65ArtifactExtension).getAbsolutePath();
             List<String> cc65Cmd = new ArrayList<>();
             cc65Cmd.add(cl65);
             if (atariAssembly) {
-                File asmConfig = resolveCc65AsmConfig(cl65);
+                File asmConfig = toolchains.cc65AtariAsmConfig(cl65).orElse(null);
                 if (asmConfig == null) {
                     Alert alert = new Alert(AlertType.ERROR);
                     alert.setTitle("Error de compilación");
@@ -443,7 +445,7 @@ public class BuildController {
                 cc65Cmd.add("-C");
                 cc65Cmd.add(asmConfig.getAbsolutePath());
 
-                File asmIncludeDir = resolveCc65AsmIncludeDir(cl65);
+                File asmIncludeDir = toolchains.cc65AsmIncludeDir(cl65).orElse(null);
                 if (asmIncludeDir != null && asmIncludeDir.isDirectory()) {
                     cc65Cmd.add("-I");
                     cc65Cmd.add(asmIncludeDir.getAbsolutePath());
@@ -465,7 +467,7 @@ public class BuildController {
             cmd = cc65Cmd.toArray(new String[0]);
 
         } else {
-            File gbdkBinDir = resolveBundledGbdkBin();
+            File gbdkBinDir = toolchains.bundledGbdkBin().orElse(null);
 
             if (gbdkBinDir == null) {
                 Alert alert = new Alert(AlertType.ERROR);
@@ -479,7 +481,7 @@ public class BuildController {
                 return;
             }
 
-            String compiler = resolveCompilerExecutable(gbdkBinDir.getAbsolutePath(), "lcc");
+            String compiler = toolchains.compilerExecutable(gbdkBinDir.getAbsolutePath(), "lcc");
             boolean gbdkAssembly = isAssemblySource(file);
             List<String> gbdkCmd = new ArrayList<>();
             gbdkCmd.add(compiler);
@@ -656,20 +658,20 @@ public class BuildController {
         pb.redirectErrorStream(true);
 
         if (isSpectrumCompiler(selectedCompiler)) {
-            prependToPath(pb.environment(), resolveEffectiveZ88dkBin(configModel, selectedCompiler));
+            ToolchainLocator.prependToPath(pb.environment(), toolchains.effectiveZ88dkBin(configModel, selectedCompiler));
         }
 
         if (isGccCompiler(selectedCompiler)) {
-            prependToPath(pb.environment(), configModel.getConfigProperty("gcc_bin", ""));
+            ToolchainLocator.prependToPath(pb.environment(), configModel.getConfigProperty("gcc_bin", ""));
         }
 
         if (isMakeCompiler(selectedCompiler)) {
             // Para Makefile añadimos bins de toolchains para que comandos como zcc/lcc se resuelvan.
-            File gbdkBinDir = resolveBundledGbdkBin();
+            File gbdkBinDir = toolchains.bundledGbdkBin().orElse(null);
             if (gbdkBinDir != null) {
-                prependToPath(pb.environment(), gbdkBinDir.getAbsolutePath());
+                ToolchainLocator.prependToPath(pb.environment(), gbdkBinDir.getAbsolutePath());
             }
-            prependToPath(pb.environment(), resolveEffectiveZ88dkBin(configModel, selectedCompiler));
+            ToolchainLocator.prependToPath(pb.environment(), toolchains.effectiveZ88dkBin(configModel, selectedCompiler));
         }
 
         if (extraEnvironment != null && !extraEnvironment.isEmpty()) {
@@ -786,7 +788,7 @@ public class BuildController {
             return;
         }
 
-        String selectedProfile = normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
+        String selectedProfile = buildArtifactService.normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
         String selectedEmulator = ConfigModel.normalizeEmulatorSelection(configModel.getConfigProperty(
             "emulador_seleccionado",
             getEmulatorForCompiler(selectedCompiler, selectedProfile, configModel)
@@ -1239,7 +1241,7 @@ public class BuildController {
             return;
         }
 
-        String makeExecutable = resolveMakeExecutable(configModel.getConfigProperty("make_executable", ""));
+        String makeExecutable = toolchains.makeExecutable(configModel.getConfigProperty("make_executable", "")).orElse(null);
         if (makeExecutable == null || makeExecutable.isBlank()) {
             terminalController.appendConsoleOutput(
                 "No se encontró una herramienta make. Configura 'make_executable' (por ejemplo: mingw32-make).",
@@ -1270,8 +1272,8 @@ public class BuildController {
         Map<String, String> extraEnvironment = new HashMap<>();
         extraEnvironment.put("OUT_DIR", outputDir.getAbsolutePath());
 
-        String configuredSpectrumBin = resolveEffectiveZ88dkBin(configModel, selectedCompiler);
-        File zccCfgDir = resolveZ88dkConfigDir(configuredSpectrumBin);
+        String configuredSpectrumBin = toolchains.effectiveZ88dkBin(configModel, selectedCompiler);
+        File zccCfgDir = toolchains.z88dkConfigDir(configuredSpectrumBin).orElse(null);
         if (zccCfgDir != null) {
             extraEnvironment.put("ZCCCFG", zccCfgDir.getAbsolutePath());
 
@@ -1367,87 +1369,8 @@ public class BuildController {
         return null;
     }
 
-    private String resolveMakeExecutable(String configuredExecutable) {
-        String configured = normalizeConfiguredPath(configuredExecutable);
-        if (!configured.isBlank()) {
-            return configured;
-        }
-
-        List<String> candidates = isWindows()
-            ? Arrays.asList("mingw32-make", "make")
-            : Arrays.asList("make");
-
-        for (String candidate : candidates) {
-            if (isCommandAvailable(candidate)) {
-                return candidate;
-            }
-        }
-
-        return null;
-    }
-
-    private File resolveZ88dkConfigDir(String configuredSpectrumBin) {
-        String clean = normalizeConfiguredPath(configuredSpectrumBin);
-        if (clean.isBlank()) return null;
-
-        File spectrumPath = new File(clean);
-        List<File> candidates = new ArrayList<>();
-
-        // Caso 1: spectrum_bin apunta a la raíz de z88dk.
-        candidates.add(new File(spectrumPath, "lib/config"));
-
-        // Caso 2: spectrum_bin apunta a bin.
-        File parent = spectrumPath.getParentFile();
-        if (parent != null) {
-            candidates.add(new File(parent, "lib/config"));
-        }
-
-        // Caso 3: instalación con subcarpeta adicional de bin (por ejemplo win32/bin).
-        File grandParent = parent != null ? parent.getParentFile() : null;
-        if (grandParent != null) {
-            candidates.add(new File(grandParent, "lib/config"));
-        }
-
-        for (File candidate : candidates) {
-            if (candidate.exists() && candidate.isDirectory()) {
-                return candidate;
-            }
-        }
-
-        return null;
-    }
-
-    private boolean isCommandAvailable(String command) {
-        if (command == null || command.isBlank()) return false;
-
-        if (command.contains("/") || command.contains("\\")) {
-            File direct = new File(command);
-            return direct.exists() && direct.isFile();
-        }
-
-        Process probe = null;
-        try {
-            ProcessBuilder pb = isWindows()
-                ? new ProcessBuilder("cmd", "/c", "where", command)
-                : new ProcessBuilder("sh", "-c", "command -v " + command);
-            pb.redirectErrorStream(true);
-            probe = pb.start();
-            return probe.waitFor() == 0;
-        } catch (Exception ignored) {
-            return false;
-        } finally {
-            if (probe != null) {
-                try { probe.getInputStream().close(); } catch (Exception ignored) {}
-                try { probe.getErrorStream().close(); } catch (Exception ignored) {}
-                try { probe.getOutputStream().close(); } catch (Exception ignored) {}
-                probe.destroy();
-            }
-        }
-    }
-
     private boolean isWindows() {
-        String osName = System.getProperty("os.name", "");
-        return osName.toLowerCase(Locale.ROOT).contains("win");
+        return toolchains.isWindows();
     }
 
     private void launchCoffeeGb(File sourceFile, File projectRootDir, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
@@ -1465,7 +1388,7 @@ public class BuildController {
             return;
         }
 
-        File emuliciousJar = resolveBundledJar("Emulicious");
+        File emuliciousJar = toolchains.bundledEmulatorJar("Emulicious").orElse(null);
 
         if (emuliciousJar == null) {
             terminalController.appendConsoleOutput(
@@ -1492,7 +1415,7 @@ public class BuildController {
     }
 
     private void launchCoffeeGbRom(File romFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
-        File emuliciousJar = resolveBundledJar("Emulicious");
+        File emuliciousJar = toolchains.bundledEmulatorJar("Emulicious").orElse(null);
 
         if (emuliciousJar == null) {
             terminalController.appendConsoleOutput(
@@ -1590,7 +1513,7 @@ public class BuildController {
     }
 
     private void launchSmsRom(File romFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
-        File emuliciousJar = resolveBundledJar("Emulicious");
+        File emuliciousJar = toolchains.bundledEmulatorJar("Emulicious").orElse(null);
 
         if (emuliciousJar == null) {
             terminalController.appendConsoleOutput(
@@ -1786,7 +1709,7 @@ public class BuildController {
 
     private String getEmulatorForCompiler(String compiler, String z88dkProfile, ConfigModel configModel) {
         if (isSpectrumCompiler(compiler)) {
-            String z = normalizeZ88dkProfile(z88dkProfile);
+            String z = buildArtifactService.normalizeZ88dkProfile(z88dkProfile);
             if (Z88DK_PROFILE_CPC.equalsIgnoreCase(z)) {
                 return EMULATOR_CAP32;
             }
@@ -1800,7 +1723,7 @@ public class BuildController {
         }
         if (COMPILER_CC65.equalsIgnoreCase(compiler)) {
             String target = configModel != null
-                ? normalizeCc65Target(configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI))
+                ? buildArtifactService.normalizeCc65Target(configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI))
                 : CC65_TARGET_ATARI;
             if (CC65_TARGET_C64.equals(target)) return EMULATOR_VICE;
             if (CC65_TARGET_NES.equals(target)) return EMULATOR_MESEN;
@@ -1809,37 +1732,10 @@ public class BuildController {
         return EMULATOR_EMULICIOUS;
     }
 
-    private String normalizeCc65Target(String target) {
-        return buildArtifactService.normalizeCc65Target(target);
-    }
-
-    private String cc65ArtifactExtension(String normalizedTarget) {
-        return buildArtifactService.cc65ArtifactExtension(normalizedTarget);
-    }
-
     private boolean isAssemblySource(File file) {
         if (file == null) return false;
         String name = file.getName().toLowerCase(Locale.ROOT);
         return name.endsWith(".asm") || name.endsWith(".s");
-    }
-
-    private File resolveCc65AsmConfig(String cl65Path) {
-        File cc65Root = resolveCc65Root(cl65Path);
-        if (cc65Root == null) return null;
-        File config = new File(new File(cc65Root, "cfg"), "atari-asm-xex.cfg");
-        return config.isFile() ? config : null;
-    }
-
-    private File resolveCc65AsmIncludeDir(String cl65Path) {
-        File cc65Root = resolveCc65Root(cl65Path);
-        if (cc65Root == null) return null;
-        File asminc = new File(cc65Root, "asminc");
-        return asminc.isDirectory() ? asminc : null;
-    }
-
-    private File resolveCc65Root(String cl65Path) {
-        File binDir = new File(cl65Path).getParentFile();
-        return binDir != null ? binDir.getParentFile() : null;
     }
 
     private boolean isSpectrumCompiler(String compiler) {
@@ -1850,123 +1746,6 @@ public class BuildController {
         return compiler != null && COMPILER_GCC.equalsIgnoreCase(compiler);
     }
 
-    private String resolveZ88dkBinForProfile(ConfigModel configModel, String selectedCompiler) {
-        if (!isSpectrumCompiler(selectedCompiler)) {
-            return configModel.getConfigProperty("spectrum_bin", "");
-        }
-
-        String profile = normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
-        String profileBinKey = null;
-        if (Z88DK_PROFILE_CPC.equalsIgnoreCase(profile)) {
-            profileBinKey = "cpc_bin";
-        } else if (Z88DK_PROFILE_SMS.equalsIgnoreCase(profile)) {
-            profileBinKey = "sms_bin";
-        } else if (Z88DK_PROFILE_GAME_GEAR.equalsIgnoreCase(profile)) {
-            profileBinKey = "gg_bin";
-        } else if (Z88DK_PROFILE_MSX.equalsIgnoreCase(profile)) {
-            profileBinKey = "msx_bin";
-        }
-        if (profileBinKey != null) {
-            String profileBin = configModel.getConfigProperty(profileBinKey, "");
-            if (profileBin != null && !profileBin.isBlank()) {
-                return profileBin;
-            }
-        }
-        return configModel.getConfigProperty("spectrum_bin", "");
-    }
-
-
-    private File resolveBundledJar(String prefix) {
-        File libsDir = new File(System.getProperty("user.dir"), "libs/emulators");
-
-        if (!libsDir.exists() || !libsDir.isDirectory()) return null;
-
-        File[] matches = findJarsStartingWith(libsDir, prefix);
-        if (matches == null || matches.length == 0) return null;
-
-        Arrays.sort(matches);
-        return matches[0];
-    }
-
-    private File[] findJarsStartingWith(File dir, String prefix) {
-        File[] direct = dir.listFiles((d, name) -> {
-            String lower = name.toLowerCase();
-            return lower.startsWith(prefix.toLowerCase()) && lower.endsWith(".jar");
-        });
-
-        File[] nested = dir.listFiles(File::isDirectory);
-        if (nested != null && nested.length > 0) {
-            List<File> collected = new ArrayList<>();
-            if (direct != null) Collections.addAll(collected, direct);
-
-            String prefixLower = prefix.toLowerCase();
-            for (File subDir : nested) {
-                if (!subDir.getName().toLowerCase().startsWith(prefixLower)) continue;
-
-                File[] inSubDir = subDir.listFiles((d, name) -> {
-                    String lower = name.toLowerCase();
-                    return lower.startsWith(prefixLower) && lower.endsWith(".jar");
-                });
-
-                if (inSubDir != null) Collections.addAll(collected, inSubDir);
-            }
-
-            return collected.toArray(new File[0]);
-        }
-
-        return direct;
-    }
-
-    private File resolveBundledGbdkBin() {
-        File binDir = new File(System.getProperty("user.dir"), "libs/devkits/gbdk/bin");
-        if (!binDir.isDirectory()) return null;
-        String lccName = isWindows() ? "lcc.exe" : "lcc";
-        File lcc = new File(binDir, lccName);
-        return lcc.isFile() ? binDir : null;
-    }
-
-    private File resolveBundledZ88dkBin() {
-        File binDir = new File(System.getProperty("user.dir"), "libs/devkits/z88dk/bin");
-        if (!binDir.isDirectory()) return null;
-        String zccName = isWindows() ? "zcc.exe" : "zcc";
-        return new File(binDir, zccName).isFile() ? binDir : null;
-    }
-
-    private File resolveBundledCc65Bin() {
-        File binDir = new File(System.getProperty("user.dir"), "libs/devkits/cc65/bin");
-        if (!binDir.isDirectory()) return null;
-        String cl65Name = isWindows() ? "cl65.exe" : "cl65";
-        return new File(binDir, cl65Name).isFile() ? binDir : null;
-    }
-
-    private boolean hasZccExecutable(String binDir) {
-        String clean = normalizeConfiguredPath(binDir);
-        if (clean.isBlank()) return false;
-
-        File base = new File(clean);
-        File[] candidates = {
-            new File(base, "zcc.exe"),
-            new File(base, "zcc"),
-            new File(base, "bin" + File.separator + "zcc.exe"),
-            new File(base, "bin" + File.separator + "zcc")
-        };
-
-        for (File candidate : candidates) {
-            if (candidate.isFile()) return true;
-        }
-
-        return false;
-    }
-
-    private String resolveEffectiveZ88dkBin(ConfigModel configModel, String selectedCompiler) {
-        String configured = resolveZ88dkBinForProfile(configModel, selectedCompiler);
-        if (hasZccExecutable(configured)) return normalizeConfiguredPath(configured);
-
-        File bundled = resolveBundledZ88dkBin();
-        if (bundled != null) return bundled.getAbsolutePath();
-
-        return normalizeConfiguredPath(configured);
-    }
 
     private File resolveSpectrumArtifact(File sourceFile, File projectRootDir) {
         for (String extension : new String[] { ".tap", ".tzx", ".sna", ".z80" }) {
@@ -2090,7 +1869,7 @@ public class BuildController {
 
         String z88dkProfileForRun = Z88DK_PROFILE_SPECTRUM;
         if (configModel != null && isSpectrumCompiler(configModel.getConfigProperty("compilador_seleccionado", ""))) {
-            z88dkProfileForRun = normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
+            z88dkProfileForRun = buildArtifactService.normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
         }
 
         if (EMULATOR_EMULICIOUS.equalsIgnoreCase(selectedEmulator)) {
@@ -2124,7 +1903,7 @@ public class BuildController {
 
         boolean compilerIsCc65 = configModel != null && "cc65".equalsIgnoreCase(configModel.getConfigProperty("compilador_seleccionado", ""));
         String forcedCc65Target = configModel != null
-            ? normalizeCc65Target(configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI))
+            ? buildArtifactService.normalizeCc65Target(configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI))
             : CC65_TARGET_ATARI;
 
         if (EMULATOR_VICE.equalsIgnoreCase(selectedEmulator)
@@ -2515,21 +2294,6 @@ public class BuildController {
         );
     }
 
-    private String resolveCompilerExecutable(String configuredBinDir, String baseName) {
-        String cleanDir = normalizeConfiguredPath(configuredBinDir);
-        File binDir = new File(cleanDir);
-
-        for (String candidate : new String[] { baseName + ".exe", baseName + ".bat", baseName }) {
-            File compiler = new File(binDir, candidate);
-            if (compiler.exists() && compiler.isFile()) {
-                return compiler.getAbsolutePath();
-            }
-        }
-
-        // Fallback para entornos donde la resolución depende de PATHEXT.
-        return new File(binDir, baseName).getAbsolutePath();
-    }
-
     private String resolveZ88dkClibArgument(String clibOption) {
         if (clibOption == null || clibOption.isBlank()) return "-clib=" + ConfigModel.Z88DK_CLIB_NEW;
 
@@ -2559,12 +2323,8 @@ public class BuildController {
         return false;
     }
 
-    private String normalizeZ88dkProfile(String profile) {
-        return buildArtifactService.normalizeZ88dkProfile(profile);
-    }
-
     private String profileLabel(String z88dkProfile) {
-        String z = normalizeZ88dkProfile(z88dkProfile);
+        String z = buildArtifactService.normalizeZ88dkProfile(z88dkProfile);
         if (Z88DK_PROFILE_CPC.equals(z)) return "CPC";
         if (Z88DK_PROFILE_SMS.equals(z)) return "SMS";
         if (Z88DK_PROFILE_GAME_GEAR.equals(z)) return "Game Gear";
@@ -2578,7 +2338,7 @@ public class BuildController {
      * Spectrum, que es el legado sin prefijo (z88dk_target, z88dk_defines, ...).
      */
     private String z88dkProfileKey(String z88dkProfile, String suffix) {
-        String z = normalizeZ88dkProfile(z88dkProfile);
+        String z = buildArtifactService.normalizeZ88dkProfile(z88dkProfile);
         if (Z88DK_PROFILE_SPECTRUM.equals(z)) {
             return "z88dk_" + suffix;
         }
@@ -2586,7 +2346,7 @@ public class BuildController {
     }
 
     private String z88dkDefaultTarget(String z88dkProfile) {
-        String z = normalizeZ88dkProfile(z88dkProfile);
+        String z = buildArtifactService.normalizeZ88dkProfile(z88dkProfile);
         if (Z88DK_PROFILE_CPC.equals(z)) return "+cpc";
         if (Z88DK_PROFILE_SMS.equals(z)) return "+sms";
         if (Z88DK_PROFILE_GAME_GEAR.equals(z)) return Z88DK_TARGET_SMS;
@@ -2610,75 +2370,17 @@ public class BuildController {
      * original de la libreria.
      */
     private List<String> z88dkSupportSources(String z88dkProfile, String compilerExecutable) {
-        if (!Z88DK_PROFILE_CPC.equals(normalizeZ88dkProfile(z88dkProfile))) return Collections.emptyList();
+        if (!Z88DK_PROFILE_CPC.equals(buildArtifactService.normalizeZ88dkProfile(z88dkProfile))) return Collections.emptyList();
 
-        File support = findZ88dkSupportSource(compilerExecutable, Z88DK_CPC_SUPPORT_SOURCE);
+        File support = toolchains.findToolchainFile(compilerExecutable, Z88DK_CPC_SUPPORT_SOURCE).orElse(null);
 
         return support != null ? List.of(support.getAbsolutePath()) : Collections.emptyList();
     }
 
-    /** Busca un fuente del toolchain subiendo hasta tres niveles desde zcc (bin -> raiz). */
-    private File findZ88dkSupportSource(String compilerExecutable, String relativePath) {
-        String configured = normalizeConfiguredPath(compilerExecutable);
-        if (configured.isEmpty()) return null;
-
-        File dir = new File(configured).getParentFile();
-
-        for (int level = 0; level < 3 && dir != null; level++) {
-            File candidate = new File(dir, relativePath);
-            if (candidate.isFile()) return candidate;
-            dir = dir.getParentFile();
-        }
-
-        return null;
-    }
-
     private String z88dkDefaultClib(String z88dkProfile) {
-        return Z88DK_PROFILE_SPECTRUM.equals(normalizeZ88dkProfile(z88dkProfile))
+        return Z88DK_PROFILE_SPECTRUM.equals(buildArtifactService.normalizeZ88dkProfile(z88dkProfile))
             ? ConfigModel.Z88DK_CLIB_NEW
             : ConfigModel.Z88DK_CLIB_DEFAULT;
-    }
-
-    /** Subtype por defecto que obliga zcc para generar el artefacto adecuado. */
-    private String z88dkDefaultSubtype(String z88dkProfile) {
-        return buildArtifactService.z88dkDefaultSubtype(z88dkProfile);
-    }
-
-    private String normalizeConfiguredPath(String configuredPath) {
-        if (configuredPath == null) return "";
-
-        String normalized = configuredPath.trim();
-
-        if (normalized.length() >= 2 && normalized.startsWith("\"") && normalized.endsWith("\"")) {
-            normalized = normalized.substring(1, normalized.length() - 1).trim();
-        }
-
-        return normalized;
-    }
-
-    private void prependToPath(Map<String, String> environment, String configuredPath) {
-        if (environment == null) return;
-
-        String cleanPath = normalizeConfiguredPath(configuredPath);
-        if (cleanPath.isBlank()) return;
-
-        File pathDir = new File(cleanPath);
-        if (!pathDir.exists() || !pathDir.isDirectory()) return;
-
-        String currentPath = environment.get("PATH");
-        if (currentPath == null || currentPath.isBlank()) {
-            environment.put("PATH", cleanPath);
-            return;
-        }
-
-        String[] parts = currentPath.split(java.util.regex.Pattern.quote(File.pathSeparator));
-        for (String part : parts) {
-            if (cleanPath.equalsIgnoreCase(part)) {
-                return;
-            }
-        }
-
-        environment.put("PATH", cleanPath + File.pathSeparator + currentPath);
     }
 
     private String formatCommandForDisplay(String[] cmd) {
