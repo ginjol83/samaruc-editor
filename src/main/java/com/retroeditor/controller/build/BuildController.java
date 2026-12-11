@@ -2,13 +2,11 @@ package com.retroeditor.controller.build;
 
 import java.io.BufferedReader;
 import java.io.File;
-import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,18 +26,11 @@ import com.retroeditor.service.build.CompilePlan;
 import com.retroeditor.service.build.CompilationRunner;
 import com.retroeditor.service.build.BuildProblem;
 import com.retroeditor.service.build.MakeBuildService;
+import com.retroeditor.service.build.BasicBuildService;
 import com.retroeditor.service.build.CpcDiskImageService;
 import com.retroeditor.service.build.ToolchainLocator;
-import com.retroeditor.service.atari.AtariBasicExportService;
-import com.retroeditor.service.atari.basic.AtariBasicSyntaxException;
-import com.retroeditor.service.atari.basic.AtariBasicVariant;
-import com.retroeditor.service.atari.xex.AtariBasicXexExportService;
-import com.retroeditor.service.atari.xex.XexException;
 import com.retroeditor.service.basic.BasicDialect;
 import com.retroeditor.service.basic.BasicDialectResolver;
-import com.retroeditor.service.basic.BasicDialectStore;
-import com.retroeditor.service.zxspectrum.basic.SinclairBasicExportService;
-import com.retroeditor.service.zxspectrum.basic.SinclairBasicSyntaxException;
 import com.retroeditor.util.FXUtils;
 
 import javafx.event.ActionEvent;
@@ -98,10 +89,9 @@ public class BuildController {
     private final CompileCommandService compileCommandService = new CompileCommandService(toolchains);
     private final CompilationRunner compilationRunner = new CompilationRunner();
     private final MakeBuildService makeBuildService = new MakeBuildService(toolchains, compileCommandService);
+    private final BasicBuildService basicBuildService = new BasicBuildService(compileCommandService);
     private final BooleanProperty compilationRunning = new SimpleBooleanProperty(false);
     private ResourceBundle bundle;
-    private final BasicDialectResolver basicDialectResolver = new BasicDialectResolver();
-    private final Map<String, BasicDialect> rememberedStandaloneDialects = new HashMap<>();
 
     /** Actualiza el bundle de idioma usado en los mensajes de la UI. */
     public void setBundle(ResourceBundle bundle) {
@@ -578,27 +568,14 @@ public class BuildController {
      * @return dialecto a usar, o {@code null} si queda GENERIC sin fijar.
      */
     private BasicDialect resolveBasicDialectForExecution(File sourceFile, File projectRootDir, Stage ownerStage) {
-        String key = sourceFile != null ? sourceFile.getAbsolutePath() : "";
-        BasicDialect remembered = rememberedStandaloneDialects.get(key);
-        if (remembered != null) return remembered;
-
-        BasicDialect dialect = basicDialectResolver.resolve(sourceFile, projectRootDir);
+        BasicDialect dialect = basicBuildService.resolveDialect(sourceFile, projectRootDir);
         if (dialect != BasicDialect.GENERIC) return dialect;
 
         if (ownerStage == null) return null;
         BasicDialect chosen = askBasicDialectChoice(ownerStage);
         if (chosen == null || !chosen.isConcrete()) return null;
 
-        if (projectRootDir != null) {
-            try {
-                new BasicDialectStore(projectRootDir.toPath()).setDialect(
-                        BasicDialectStore.relativePathOf(projectRootDir.toPath(), sourceFile.toPath()), chosen);
-            } catch (IOException ex) {
-                // No bloquea la compilación/ejecución.
-            }
-        } else {
-            rememberedStandaloneDialects.put(key, chosen);
-        }
+        basicBuildService.rememberDialect(sourceFile, projectRootDir, chosen);
         return chosen;
     }
 
@@ -663,27 +640,9 @@ public class BuildController {
                                         File projectRootDir,
                                         StyleClassedTextArea consoleOutputArea,
                                         ConfigModel configModel) {
-        try {
-            File outputDir = resolveOutputDirectory(sourceFile, projectRootDir);
-            if (!outputDir.isDirectory() && !outputDir.mkdirs()) {
-                terminalController.appendConsoleOutput(
-                        msgFmt("atari.error.outputDir", "No se pudo crear la carpeta de salida: {0}", outputDir),
-                        consoleOutputArea);
-                return null;
-            }
-            File basFile = new File(outputDir, baseNameOf(sourceFile) + ".bas");
-            new AtariBasicExportService().exportToBasic(
-                    sourceFile.toPath(), basFile.toPath(), atariVariantFor(configModel));
-            terminalController.appendConsoleOutput(
-                    msgFmt("atari.info.basGenerated", "Programa Atari BASIC generado: {0}", basFile.getName()),
-                    consoleOutputArea);
-            return basFile;
-        } catch (AtariBasicSyntaxException ex) {
-            reportAtariSyntaxError(ex, consoleOutputArea);
-        } catch (IOException ex) {
-            reportAtariWriteError(ex, consoleOutputArea);
-        }
-        return null;
+        BasicBuildService.Result result = basicBuildService.buildAtariProgram(
+                sourceFile, projectRootDir, BasicBuildService.atariVariantFor(configModel));
+        return handleAtariResult(result, "atari.info.basGenerated", "Programa Atari BASIC generado: {0}", consoleOutputArea);
     }
 
     /**
@@ -695,30 +654,9 @@ public class BuildController {
                                     File projectRootDir,
                                     StyleClassedTextArea consoleOutputArea,
                                     ConfigModel configModel) {
-        try {
-            File outputDir = resolveOutputDirectory(sourceFile, projectRootDir);
-            if (!outputDir.isDirectory() && !outputDir.mkdirs()) {
-                terminalController.appendConsoleOutput(
-                        msgFmt("atari.error.outputDir", "No se pudo crear la carpeta de salida: {0}", outputDir),
-                        consoleOutputArea);
-                return null;
-            }
-            File atrFile = new File(outputDir, baseNameOf(sourceFile) + ".atr");
-            new AtariBasicExportService().exportToAtr(
-                    sourceFile.toPath(),
-                    atrFile.toPath(),
-                    AtariBasicExportService.DEFAULT_ENTRY_NAME,
-                    atariVariantFor(configModel));
-            terminalController.appendConsoleOutput(
-                    msgFmt("atari.info.atrGenerated", "Imagen ATR generada: {0}", atrFile.getName()),
-                    consoleOutputArea);
-            return atrFile;
-        } catch (AtariBasicSyntaxException ex) {
-            reportAtariSyntaxError(ex, consoleOutputArea);
-        } catch (IOException ex) {
-            reportAtariWriteError(ex, consoleOutputArea);
-        }
-        return null;
+        BasicBuildService.Result result = basicBuildService.buildAtariAtr(
+                sourceFile, projectRootDir, BasicBuildService.atariVariantFor(configModel));
+        return handleAtariResult(result, "atari.info.atrGenerated", "Imagen ATR generada: {0}", consoleOutputArea);
     }
 
     /**
@@ -729,74 +667,71 @@ public class BuildController {
                                     File projectRootDir,
                                     StyleClassedTextArea consoleOutputArea,
                                     ConfigModel configModel) {
-        try {
-            File outputDir = resolveOutputDirectory(sourceFile, projectRootDir);
-            if (!outputDir.isDirectory() && !outputDir.mkdirs()) {
-                terminalController.appendConsoleOutput(
-                        msgFmt("atari.error.outputDir", "No se pudo crear la carpeta de salida: {0}", outputDir),
-                        consoleOutputArea);
-                return null;
-            }
-            File xexFile = new File(outputDir, baseNameOf(sourceFile) + ".xex");
-            new AtariBasicXexExportService().exportToXex(
-                    sourceFile.toPath(),
-                    xexFile.toPath(),
-                    atariVariantFor(configModel));
-            terminalController.appendConsoleOutput(
-                    msgFmt("atari.info.xexGenerated", "XEX generado: {0}", xexFile.getName()),
-                    consoleOutputArea);
+        BasicBuildService.Result result = basicBuildService.buildAtariXex(
+                sourceFile, projectRootDir, BasicBuildService.atariVariantFor(configModel));
+        File xexFile = handleAtariResult(result, "atari.info.xexGenerated", "XEX generado: {0}", consoleOutputArea);
+        if (xexFile != null) {
             terminalController.appendConsoleOutput(
                     msg("atari.info.xexRequiresBasic",
                             "El XEX requiere Atari BASIC Rev. B/C activo para ejecutarse."),
                     consoleOutputArea);
-            return xexFile;
-        } catch (AtariBasicSyntaxException ex) {
-            reportAtariSyntaxError(ex, consoleOutputArea);
-        } catch (XexException ex) {
-            reportAtariXexError(ex, consoleOutputArea);
-        } catch (IOException ex) {
-            reportAtariWriteError(ex, consoleOutputArea);
+        }
+        return xexFile;
+    }
+
+    /**
+     * Escribe en consola el resultado de una exportación Atari BASIC y devuelve el fichero
+     * generado, o {@code null} si hubo un error (ya reportado por consola/UI).
+     */
+    private File handleAtariResult(BasicBuildService.Result result,
+                                   String generatedKey,
+                                   String generatedFallback,
+                                   StyleClassedTextArea consoleOutputArea) {
+        if (result instanceof BasicBuildService.Result.Built built) {
+            terminalController.appendConsoleOutput(
+                    msgFmt(generatedKey, generatedFallback, built.output().getName()),
+                    consoleOutputArea);
+            return built.output();
+        }
+        if (result instanceof BasicBuildService.Result.OutputDirFailed failed) {
+            terminalController.appendConsoleOutput(
+                    msgFmt("atari.error.outputDir", "No se pudo crear la carpeta de salida: {0}", failed.outputDirectory()),
+                    consoleOutputArea);
+        } else if (result instanceof BasicBuildService.Result.SyntaxError syntax) {
+            reportAtariSyntaxError(syntax.message(), consoleOutputArea);
+        } else if (result instanceof BasicBuildService.Result.XexError xex) {
+            reportAtariXexError(xex.message(), consoleOutputArea);
+        } else if (result instanceof BasicBuildService.Result.WriteError write) {
+            reportAtariWriteError(write.message(), consoleOutputArea);
         }
         return null;
     }
 
-    private static String baseNameOf(File sourceFile) {
-        String name = sourceFile.getName();
-        int dot = name.lastIndexOf('.');
-        return dot >= 0 ? name.substring(0, dot) : name;
-    }
-
-    private static AtariBasicVariant atariVariantFor(ConfigModel configModel) {
-        return AtariBasicVariant.fromConfig(configModel != null
-                ? configModel.getConfigProperty("atari_basic_variant", AtariBasicVariant.ATARI_BASIC.name())
-                : null);
-    }
-
-    private void reportAtariSyntaxError(AtariBasicSyntaxException ex, StyleClassedTextArea consoleOutputArea) {
+    private void reportAtariSyntaxError(String message, StyleClassedTextArea consoleOutputArea) {
         terminalController.appendConsoleOutput(
-                msg("atari.error.syntax.prefix", "Error de sintaxis Atari BASIC") + ": " + ex.getMessage(),
+                msg("atari.error.syntax.prefix", "Error de sintaxis Atari BASIC") + ": " + message,
                 consoleOutputArea);
         Alert alert = new Alert(AlertType.ERROR);
         alert.setTitle(msg("atari.error.syntax.title", "Error de sintaxis Atari BASIC"));
         alert.setHeaderText(msg("atari.error.syntax.header", "No se pudo generar el programa Atari BASIC"));
-        alert.setContentText(ex.getMessage());
+        alert.setContentText(message);
         alert.showAndWait();
     }
 
-    private void reportAtariWriteError(IOException ex, StyleClassedTextArea consoleOutputArea) {
+    private void reportAtariWriteError(String message, StyleClassedTextArea consoleOutputArea) {
         terminalController.appendConsoleOutput(
-                msgFmt("atari.error.write", "Error al generar la salida Atari BASIC: {0}", ex.getMessage()),
+                msgFmt("atari.error.write", "Error al generar la salida Atari BASIC: {0}", message),
                 consoleOutputArea);
     }
 
-    private void reportAtariXexError(XexException ex, StyleClassedTextArea consoleOutputArea) {
+    private void reportAtariXexError(String message, StyleClassedTextArea consoleOutputArea) {
         terminalController.appendConsoleOutput(
-                msgFmt("atari.error.xex", "Error al empaquetar el XEX: {0}", ex.getMessage()),
+                msgFmt("atari.error.xex", "Error al empaquetar el XEX: {0}", message),
                 consoleOutputArea);
         Alert alert = new Alert(AlertType.ERROR);
         alert.setTitle(msg("atari.error.xex.title", "Error al empaquetar el XEX"));
         alert.setHeaderText(msg("atari.error.xex.header", "No se pudo empaquetar el XEX"));
-        alert.setContentText(ex.getMessage());
+        alert.setContentText(message);
         alert.showAndWait();
     }
 
@@ -835,43 +770,39 @@ public class BuildController {
     private File buildZxTap(File sourceFile,
                             File projectRootDir,
                             StyleClassedTextArea consoleOutputArea) {
-        try {
-            File outputDir = resolveOutputDirectory(sourceFile, projectRootDir);
-            if (!outputDir.isDirectory() && !outputDir.mkdirs()) {
-                terminalController.appendConsoleOutput(
-                        msgFmt("zx.error.outputDir", "No se pudo crear la carpeta de salida: {0}", outputDir),
-                        consoleOutputArea);
-                return null;
-            }
-            File tapFile = buildOutputFile(sourceFile, ".tap", projectRootDir);
-            new SinclairBasicExportService().exportToTap(
-                    sourceFile.toPath(), tapFile.toPath(), baseNameOf(sourceFile));
+        BasicBuildService.Result result = basicBuildService.buildZxTap(sourceFile, projectRootDir);
+        if (result instanceof BasicBuildService.Result.Built built) {
             terminalController.appendConsoleOutput(
-                    msgFmt("zx.info.tapGenerated", "Cinta Spectrum (.tap) generada: {0}", tapFile.getName()),
+                    msgFmt("zx.info.tapGenerated", "Cinta Spectrum (.tap) generada: {0}", built.output().getName()),
                     consoleOutputArea);
-            return tapFile;
-        } catch (SinclairBasicSyntaxException ex) {
-            reportZxSyntaxError(ex, consoleOutputArea);
-        } catch (IOException ex) {
-            reportZxWriteError(ex, consoleOutputArea);
+            return built.output();
+        }
+        if (result instanceof BasicBuildService.Result.OutputDirFailed failed) {
+            terminalController.appendConsoleOutput(
+                    msgFmt("zx.error.outputDir", "No se pudo crear la carpeta de salida: {0}", failed.outputDirectory()),
+                    consoleOutputArea);
+        } else if (result instanceof BasicBuildService.Result.SyntaxError syntax) {
+            reportZxSyntaxError(syntax.message(), consoleOutputArea);
+        } else if (result instanceof BasicBuildService.Result.WriteError write) {
+            reportZxWriteError(write.message(), consoleOutputArea);
         }
         return null;
     }
 
-    private void reportZxSyntaxError(SinclairBasicSyntaxException ex, StyleClassedTextArea consoleOutputArea) {
+    private void reportZxSyntaxError(String message, StyleClassedTextArea consoleOutputArea) {
         terminalController.appendConsoleOutput(
-                msg("zx.error.syntax.prefix", "Error de sintaxis Sinclair BASIC") + ": " + ex.getMessage(),
+                msg("zx.error.syntax.prefix", "Error de sintaxis Sinclair BASIC") + ": " + message,
                 consoleOutputArea);
         Alert alert = new Alert(AlertType.ERROR);
         alert.setTitle(msg("zx.error.syntax.title", "Error de sintaxis Sinclair BASIC"));
         alert.setHeaderText(msg("zx.error.syntax.header", "No se pudo generar la cinta Spectrum"));
-        alert.setContentText(ex.getMessage());
+        alert.setContentText(message);
         alert.showAndWait();
     }
 
-    private void reportZxWriteError(IOException ex, StyleClassedTextArea consoleOutputArea) {
+    private void reportZxWriteError(String message, StyleClassedTextArea consoleOutputArea) {
         terminalController.appendConsoleOutput(
-                msgFmt("zx.error.write", "Error al generar la salida Sinclair BASIC: {0}", ex.getMessage()),
+                msgFmt("zx.error.write", "Error al generar la salida Sinclair BASIC: {0}", message),
                 consoleOutputArea);
     }
 
