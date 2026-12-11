@@ -17,8 +17,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
@@ -30,6 +28,7 @@ import com.retroeditor.model.ConfigModel;
 import com.retroeditor.service.NativeGccBuildService;
 import com.retroeditor.service.UserActionMonitor;
 import com.retroeditor.service.build.BuildArtifactService;
+import com.retroeditor.service.build.CpcDiskImageService;
 import com.retroeditor.service.atari.AtariBasicExportService;
 import com.retroeditor.service.atari.basic.AtariBasicSyntaxException;
 import com.retroeditor.service.atari.basic.AtariBasicVariant;
@@ -103,11 +102,6 @@ public class BuildController {
     private static final List<String> CPC_CAP32_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("dsk", "cdt", "voc", "cpr", "sna", "zip"));
     private static final List<String> ATARI_ROM_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("xex", "atr", "com", "exe"));
     private static final List<String> C64_ROM_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("prg", "d64", "t64", "tap", "crt"));
-    private static final List<String> CPC_AUTORUN_PRIORITY = Collections.unmodifiableList(Arrays.asList(
-        "DISC", "DISK", "MENU", "START", "RUN", "RUNME", "LOADER", "BOOT", "GAME"
-    ));
-    private static final int CPC_OUTPUT_NAME_LIMIT = 4;
-    private static final Pattern CPC_Z88DK_EXECUTABLE_PATTERN = Pattern.compile("\\b([A-Z0-9_]{1,8})\\.(B0|BAS|BIN|COM)\\b");
     private static final Set<String> MAKE_OUTPUT_EXTENSIONS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
         "gb", "gbc", "tap", "tzx", "sna", "z80", "cdt", "wav", "dsk", "edsk", "rom", "bin", "ihx", "map", "sym", "noi"
     )));
@@ -118,6 +112,7 @@ public class BuildController {
     private final CompilerArgs compilerArgs = new CompilerArgs();
     private final NativeGccBuildService nativeGccBuildService = new NativeGccBuildService();
     private final BuildArtifactService buildArtifactService = new BuildArtifactService();
+    private final CpcDiskImageService cpcDiskImageService = new CpcDiskImageService();
     private final AtomicReference<Process> activeCompilationProcess = new AtomicReference<>();
     private final AtomicReference<Thread> activeCompilationThread = new AtomicReference<>();
     private final BooleanProperty compilationRunning = new SimpleBooleanProperty(false);
@@ -270,7 +265,7 @@ public class BuildController {
             String compiler = resolveCompilerExecutable(z88dkBin, "zcc");
             String spectrumOutputBase = new File(
                 outputDir,
-                cpcProfile ? resolveCpcOutputBaseName(sourceFileName) : outputBaseName
+                cpcProfile ? cpcDiskImageService.resolveOutputBaseName(sourceFileName) : outputBaseName
             ).getAbsolutePath();
             String z88dkTarget = normalizeZ88dkTarget(configModel.getConfigProperty(
                 z88dkProfileKey(z88dkProfile, "target"),
@@ -1764,7 +1759,7 @@ public class BuildController {
 
             UserActionMonitor.emulatorLaunched(EMULATOR_CAP32, mediaName);
             List<String> cap32Args = new ArrayList<>();
-            String autoCommand = resolveCap32AutoCommand(loadableMedium);
+            String autoCommand = cpcDiskImageService.resolveCap32AutoCommand(loadableMedium).orElse(null);
             if (autoCommand != null) {
                 cap32Args.add("--autocmd=" + autoCommand);
                 terminalController.appendConsoleOutput(
@@ -2007,278 +2002,10 @@ public class BuildController {
         return EmulatorLauncher.resolveBundledCap32Executable();
     }
 
-    /**
-     * Caprice32 carga el medio por extension y ejecuta el comando de arranque con
-     * {@code -a/--autocmd}. El comando se deduce del contenido del disco leyendo su
-     * directorio, pero sin salto de linea final: cap32 lo pasa a la BASIC del CPC,
-     * no a un emulador de consola.
-     */
-    private String resolveCap32AutoCommand(File romFile) {
-        String ext = getExtension(romFile);
-        if (!"dsk".equals(ext) && !"edsk".equals(ext)) return null;
-
-        try {
-            byte[] data = Files.readAllBytes(romFile.toPath());
-            String command = resolveCpcDiskAutoCommand(romFile, data);
-            if (command == null) return null;
-            String cleaned = command.replace("\r", "").replace("\n", "").trim();
-            return cleaned.isEmpty() || "CAT".equalsIgnoreCase(cleaned) ? null : cleaned;
-        } catch (Exception ex) {
-            return null;
-        }
-    }
-
-    private String resolveCpcDiskAutoCommand(File romFile, byte[] data) {
-        List<CpcDirectoryEntry> entries = extractCpcDirectoryEntries(data);
-        if (entries.isEmpty()) {
-            String fallback = extractCpcLoaderCommand(romFile, data);
-            return fallback != null ? fallback : "CAT\n";
-        }
-
-        boolean hasBasicLoader = entries.stream().anyMatch(entry -> "BAS".equals(entry.extension) || "BIN".equals(entry.extension));
-        boolean looksLikeCpmDisk = !hasBasicLoader && entries.stream().anyMatch(entry -> "COM".equals(entry.extension));
-        if (looksLikeCpmDisk) {
-            return "|CPM\n";
-        }
-
-        String diskStem = romFile != null ? normalizeCpcName(stripExtension(romFile.getName())) : "";
-
-        for (CpcDirectoryEntry entry : entries) {
-            if (!entry.isRunnable()) continue;
-            String normalizedName = normalizeCpcName(entry.baseName);
-            if (!diskStem.isBlank() && (diskStem.contains(normalizedName) || normalizedName.contains(diskStem))) {
-                return "RUN\"" + entry.baseName + "\n";
-            }
-        }
-
-        for (String preferred : CPC_AUTORUN_PRIORITY) {
-            for (CpcDirectoryEntry entry : entries) {
-                if (entry.isRunnable() && preferred.equals(entry.baseName)) {
-                    return "RUN\"" + entry.baseName + "\n";
-                }
-            }
-        }
-
-        for (CpcDirectoryEntry entry : entries) {
-            if ("BAS".equals(entry.extension)) {
-                return "RUN\"" + entry.baseName + "\n";
-            }
-        }
-
-        for (CpcDirectoryEntry entry : entries) {
-            if ("BIN".equals(entry.extension)) {
-                return "RUN\"" + entry.baseName + "\n";
-            }
-        }
-
-        String fallback = extractCpcLoaderCommand(romFile, data);
-        if (fallback != null) {
-            return fallback;
-        }
-
-        return "CAT\n";
-    }
-
-    private List<CpcDirectoryEntry> extractCpcDirectoryEntries(byte[] data) {
-        if (data == null || data.length < 0x200) {
-            return Collections.emptyList();
-        }
-
-        boolean extended = startsWith(data, "EXTENDED CPC DSK File") || startsWith(data, "EXTENDED");
-        if (!extended && !startsWith(data, "MV - CPC")) {
-            return Collections.emptyList();
-        }
-
-        int trackCount = Byte.toUnsignedInt(data[0x30]);
-        int sideCount = Math.max(1, Byte.toUnsignedInt(data[0x31]));
-        if (trackCount <= 0) {
-            return Collections.emptyList();
-        }
-
-        int trackIndex = 0; // Track 0 / Side 0
-        int offset = 0x100;
-        for (int i = 0; i < trackIndex; i++) {
-            int trackSize = readTrackSize(data, extended, i);
-            if (trackSize <= 0 || offset + trackSize > data.length) {
-                return Collections.emptyList();
-            }
-            offset += trackSize;
-        }
-
-        int trackSize = readTrackSize(data, extended, trackIndex);
-        if (trackSize <= 0 || offset + Math.min(trackSize, 0x100) > data.length) {
-            return Collections.emptyList();
-        }
-
-        int trackHeaderOffset = offset;
-        if (!startsWith(data, trackHeaderOffset, "Track-Info")) {
-            return Collections.emptyList();
-        }
-
-        int sectorCount = Byte.toUnsignedInt(data[trackHeaderOffset + 0x15]);
-        int sectorInfoOffset = trackHeaderOffset + 0x18;
-        int sectorDataOffset = trackHeaderOffset + 0x100;
-        List<byte[]> directorySectors = new ArrayList<>();
-
-        for (int i = 0; i < sectorCount; i++) {
-            int infoOffset = sectorInfoOffset + (i * 8);
-            if (infoOffset + 8 > data.length) break;
-
-            int sectorId = Byte.toUnsignedInt(data[infoOffset + 2]);
-            int sectorSizeCode = Byte.toUnsignedInt(data[infoOffset + 3]);
-            int actualSize = extended
-                ? (Byte.toUnsignedInt(data[infoOffset + 6]) | (Byte.toUnsignedInt(data[infoOffset + 7]) << 8))
-                : (128 << sectorSizeCode);
-            if (actualSize <= 0) {
-                actualSize = 128 << sectorSizeCode;
-            }
-
-            if (actualSize <= 0 || sectorDataOffset + actualSize > data.length) {
-                break;
-            }
-
-            boolean isDirectorySector = sectorId >= 0xC1 && sectorId <= 0xC4;
-            if (isDirectorySector || directorySectors.size() < 4) {
-                directorySectors.add(Arrays.copyOfRange(data, sectorDataOffset, sectorDataOffset + actualSize));
-            }
-
-            sectorDataOffset += actualSize;
-        }
-
-        if (directorySectors.isEmpty()) {
-            return Collections.emptyList();
-        }
-
-        List<CpcDirectoryEntry> entries = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-
-        for (byte[] sector : directorySectors) {
-            for (int offsetInSector = 0; offsetInSector + 32 <= sector.length; offsetInSector += 32) {
-                int user = Byte.toUnsignedInt(sector[offsetInSector]);
-                if (user == 0xE5 || user > 0x1F) {
-                    continue;
-                }
-
-                String baseName = decodeCpcDirectoryName(sector, offsetInSector + 1, 8);
-                String extension = decodeCpcDirectoryName(sector, offsetInSector + 9, 3);
-                if (baseName.isBlank()) {
-                    continue;
-                }
-
-                String key = baseName + "." + extension;
-                if (seen.add(key)) {
-                    entries.add(new CpcDirectoryEntry(baseName, extension));
-                }
-            }
-        }
-
-        return entries;
-    }
-
-    private int readTrackSize(byte[] data, boolean extended, int trackIndex) {
-        if (extended) {
-            int sizeIndex = 0x34 + trackIndex;
-            if (sizeIndex >= data.length) return -1;
-            return Byte.toUnsignedInt(data[sizeIndex]) * 256;
-        }
-        return Byte.toUnsignedInt(data[0x32]) * 256;
-    }
-
-    private boolean startsWith(byte[] data, String text) {
-        return startsWith(data, 0, text);
-    }
-
-    private boolean startsWith(byte[] data, int offset, String text) {
-        byte[] expected = text.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
-        if (data == null || offset < 0 || offset + expected.length > data.length) {
-            return false;
-        }
-        for (int i = 0; i < expected.length; i++) {
-            if (data[offset + i] != expected[i]) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private String extractCpcLoaderCommand(File romFile, byte[] data) {
-        String fromImage = extractCpcBasicLoaderFromImage(data);
-        if (fromImage != null) {
-            return fromImage;
-        }
-
-        String sourceName = romFile != null ? normalizeCpcName(stripExtension(romFile.getName())) : "";
-        if (!sourceName.isBlank()) {
-            return "RUN\"" + sourceName + "\n";
-        }
-
-        return null;
-    }
-
-    private String extractCpcBasicLoaderFromImage(byte[] data) {
-        if (data == null || data.length == 0) {
-            return null;
-        }
-
-        String ascii = new String(data, java.nio.charset.StandardCharsets.ISO_8859_1);
-        Matcher matcher = CPC_Z88DK_EXECUTABLE_PATTERN.matcher(ascii);
-        if (matcher.find()) {
-            if ("B0".equals(matcher.group(2))) {
-                return "RUN\"" + matcher.group(1) + "\n";
-            }
-            return "RUN\"" + matcher.group(1) + "." + matcher.group(2) + "\n";
-        }
-
-        return null;
-    }
-
-    private String decodeCpcDirectoryName(byte[] data, int offset, int length) {
-        StringBuilder sb = new StringBuilder(length);
-        for (int i = 0; i < length && offset + i < data.length; i++) {
-            int value = Byte.toUnsignedInt(data[offset + i]) & 0x7F;
-            if (value == 0 || value == ' ') {
-                continue;
-            }
-            sb.append((char) value);
-        }
-        return sb.toString().trim().toUpperCase(Locale.ROOT);
-    }
-
     private String stripExtension(String fileName) {
         if (fileName == null) return "";
         int idx = fileName.lastIndexOf('.');
         return idx > 0 ? fileName.substring(0, idx) : fileName;
-    }
-
-    private String normalizeCpcName(String value) {
-        if (value == null) return "";
-        String normalized = value.replaceAll("[^A-Za-z0-9]", "").toUpperCase(Locale.ROOT);
-        return normalized.length() > CPC_OUTPUT_NAME_LIMIT ? normalized.substring(0, CPC_OUTPUT_NAME_LIMIT) : normalized;
-    }
-
-    private String resolveCpcOutputBaseName(String sourceFileName) {
-        if (sourceFileName == null || sourceFileName.isBlank()) {
-            return "CPC";
-        }
-
-        return normalizeCpcName(stripExtension(sourceFileName));
-    }
-
-    private static final class CpcDirectoryEntry {
-        private final String baseName;
-        private final String extension;
-
-        private CpcDirectoryEntry(String baseName, String extension) {
-            this.baseName = baseName;
-            this.extension = extension != null ? extension : "";
-        }
-
-        private boolean isRunnable() {
-            return extension == null
-                || extension.isBlank()
-                || "BAS".equals(extension)
-                || "BIN".equals(extension);
-        }
     }
 
     private File buildOutputFile(File sourceFile, String extension, File projectRootDir) {
@@ -2286,7 +2013,7 @@ public class BuildController {
         int dotIndex = sourceName.lastIndexOf('.');
         String baseName = dotIndex >= 0 ? sourceName.substring(0, dotIndex) : sourceName;
         if (CPC_ROM_EXTENSIONS.contains(getExtensionName(extension))) {
-            baseName = resolveCpcOutputBaseName(sourceName);
+            baseName = cpcDiskImageService.resolveOutputBaseName(sourceName);
         }
         File outputDir = resolveOutputDirectory(sourceFile, projectRootDir);
         return new File(outputDir, baseName + extension);
