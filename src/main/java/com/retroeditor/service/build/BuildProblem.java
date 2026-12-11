@@ -11,5 +11,9 @@ public enum BuildProblem {
     /** Falta {@code <cc65>/cfg/atari-asm-xex.cfg} para ensamblar código de Atari. */
     CC65_ATARI_ASM_CONFIG_MISSING,
     /** No hay copia integrada de GBDK en {@code libs/devkits/gbdk/bin}. */
-    GBDK_NOT_FOUND
+    GBDK_NOT_FOUND,
+    /** No hay Makefile en la carpeta de trabajo; el detalle es esa carpeta (vacío si no hay). */
+    MAKEFILE_NOT_FOUND,
+    /** No hay {@code make} configurado ni disponible en el PATH. */
+    MAKE_NOT_FOUND
 }

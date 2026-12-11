@@ -4,14 +4,11 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,6 +26,8 @@ import com.retroeditor.service.build.BuildArtifactService;
 import com.retroeditor.service.build.CompileCommandService;
 import com.retroeditor.service.build.CompilePlan;
 import com.retroeditor.service.build.CompilationRunner;
+import com.retroeditor.service.build.BuildProblem;
+import com.retroeditor.service.build.MakeBuildService;
 import com.retroeditor.service.build.CpcDiskImageService;
 import com.retroeditor.service.build.ToolchainLocator;
 import com.retroeditor.service.atari.AtariBasicExportService;
@@ -41,7 +40,6 @@ import com.retroeditor.service.basic.BasicDialectResolver;
 import com.retroeditor.service.basic.BasicDialectStore;
 import com.retroeditor.service.zxspectrum.basic.SinclairBasicExportService;
 import com.retroeditor.service.zxspectrum.basic.SinclairBasicSyntaxException;
-import com.retroeditor.util.CompilerArgs;
 import com.retroeditor.util.FXUtils;
 
 import javafx.event.ActionEvent;
@@ -62,7 +60,6 @@ public class BuildController {
     private static final String COMPILER_GBDK = "GBDK";
     private static final String COMPILER_Z88DK = "z88dk";
     private static final String COMPILER_CC65 = "cc65";
-    private static final String COMPILER_MAKEFILE = "Makefile";
     private static final String LEGACY_SPECTRUM = "Spectrum";
     private static final String Z88DK_PROFILE_SPECTRUM = "spectrum";
     private static final String Z88DK_PROFILE_CPC = "cpc";
@@ -91,19 +88,16 @@ public class BuildController {
     private static final List<String> CPC_CAP32_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("dsk", "cdt", "voc", "cpr", "sna", "zip"));
     private static final List<String> ATARI_ROM_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("xex", "atr", "com", "exe"));
     private static final List<String> C64_ROM_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("prg", "d64", "t64", "tap", "crt"));
-    private static final Set<String> MAKE_OUTPUT_EXTENSIONS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-        "gb", "gbc", "tap", "tzx", "sna", "z80", "cdt", "wav", "dsk", "edsk", "rom", "bin", "ihx", "map", "sym", "noi"
-    )));
 
     FXUtils            fxUtils            = new FXUtils();
     TerminalController terminalController = new TerminalController();
     private TerminalController embeddedTerminalController;
-    private final CompilerArgs compilerArgs = new CompilerArgs();
     private final BuildArtifactService buildArtifactService = new BuildArtifactService();
     private final CpcDiskImageService cpcDiskImageService = new CpcDiskImageService();
     private final ToolchainLocator toolchains = new ToolchainLocator();
     private final CompileCommandService compileCommandService = new CompileCommandService(toolchains);
     private final CompilationRunner compilationRunner = new CompilationRunner();
+    private final MakeBuildService makeBuildService = new MakeBuildService(toolchains, compileCommandService);
     private final BooleanProperty compilationRunning = new SimpleBooleanProperty(false);
     private ResourceBundle bundle;
     private final BasicDialectResolver basicDialectResolver = new BasicDialectResolver();
@@ -954,29 +948,12 @@ public class BuildController {
     }
 
     private boolean shouldUseMakeBuild(String selectedCompiler, File selectedFile, File projectRootDir) {
-        return isMakeCompiler(selectedCompiler)
-            || isMakefileFile(selectedFile)
-            || hasMakefile(projectRootDir);
-    }
-
-    private boolean hasMakefile(File directory) {
-        return findMakefile(directory) != null;
+        return makeBuildService.shouldUseMakeBuild(selectedCompiler, selectedFile, projectRootDir);
     }
 
     private boolean isMakeCompiler(String compiler) {
-        return compiler != null && COMPILER_MAKEFILE.equalsIgnoreCase(compiler);
+        return MakeBuildService.isMakeCompiler(compiler);
     }
-
-    private boolean isMakefileFile(File file) {
-        if (file == null || !file.isFile()) return false;
-
-        String name = file.getName();
-        return "makefile".equalsIgnoreCase(name)
-            || "gnumakefile".equalsIgnoreCase(name)
-            || "makefile.mk".equalsIgnoreCase(name)
-            || "makefile.mak".equalsIgnoreCase(name);
-    }
-
 
     private void runMakeTarget(File selectedFile,
                                File projectRootDir,
@@ -986,59 +963,35 @@ public class BuildController {
                                String monitorAction,
                                StyleClassedTextArea consoleOutputArea,
                                BiConsumer<File, String> compilerOutputListener) {
-        File workingDirectory = resolveMakeWorkingDirectory(selectedFile, projectRootDir);
-        File makefile = findMakefile(workingDirectory);
+        MakeBuildService.MakePlan plan = makeBuildService.plan(
+            selectedFile, projectRootDir, configModel, selectedCompiler, target);
 
-        if (makefile == null) {
-            terminalController.appendConsoleOutput(
-                "No se encontró Makefile en: " + (workingDirectory != null ? workingDirectory.getAbsolutePath() : "(sin directorio)"),
-                consoleOutputArea
-            );
-            UserActionMonitor.errorOccurred(monitorAction, "Makefile no encontrado");
+        if (plan instanceof MakeBuildService.MakePlan.Failed failed) {
+            if (failed.problem() == BuildProblem.MAKEFILE_NOT_FOUND) {
+                terminalController.appendConsoleOutput(
+                    "No se encontró Makefile en: " + (failed.detail().isEmpty() ? "(sin directorio)" : failed.detail()),
+                    consoleOutputArea
+                );
+                UserActionMonitor.errorOccurred(monitorAction, "Makefile no encontrado");
+            } else {
+                terminalController.appendConsoleOutput(
+                    "No se encontró una herramienta make. Configura 'make_executable' (por ejemplo: mingw32-make).",
+                    consoleOutputArea
+                );
+                UserActionMonitor.errorOccurred(monitorAction, "make no encontrado");
+            }
             return;
         }
 
-        String makeExecutable = toolchains.makeExecutable(configModel.getConfigProperty("make_executable", "")).orElse(null);
-        if (makeExecutable == null || makeExecutable.isBlank()) {
-            terminalController.appendConsoleOutput(
-                "No se encontró una herramienta make. Configura 'make_executable' (por ejemplo: mingw32-make).",
-                consoleOutputArea
-            );
-            UserActionMonitor.errorOccurred(monitorAction, "make no encontrado");
-            return;
-        }
-
-        File outputDir = resolveOutputDirectory(makefile, projectRootDir != null ? projectRootDir : workingDirectory);
+        MakeBuildService.MakePlan.Ready ready = (MakeBuildService.MakePlan.Ready) plan;
+        File makefile = ready.makefile();
+        File workingDirectory = ready.workingDirectory();
+        File outputDir = ready.outputDirectory();
         if (!ensureOutputDirectory(outputDir, consoleOutputArea)) {
             return;
         }
 
-        List<String> cmd = new ArrayList<>();
-        cmd.add(makeExecutable);
-        cmd.add("-f");
-        cmd.add(makefile.getAbsolutePath());
-        if (target != null && !target.isBlank()) {
-            cmd.add(target.trim());
-        }
-        compilerArgs.addExtraArgs(cmd, configModel.getConfigProperty("make_extra_args", ""));
-        // Variables de salida inyectadas por CLI: útil cuando el Makefile las usa para rutas de artefactos.
-        cmd.add("OUT_DIR=" + outputDir.getAbsolutePath());
-        cmd.add("OUTPUT_DIR=" + outputDir.getAbsolutePath());
-        cmd.add("BUILD_DIR=" + outputDir.getAbsolutePath());
-
-        Map<String, String> extraEnvironment = new HashMap<>();
-        extraEnvironment.put("OUT_DIR", outputDir.getAbsolutePath());
-
-        String configuredSpectrumBin = toolchains.effectiveZ88dkBin(configModel, selectedCompiler);
-        File zccCfgDir = toolchains.z88dkConfigDir(configuredSpectrumBin).orElse(null);
-        if (zccCfgDir != null) {
-            extraEnvironment.put("ZCCCFG", zccCfgDir.getAbsolutePath());
-
-            File z88dkRoot = zccCfgDir.getParentFile() != null ? zccCfgDir.getParentFile().getParentFile() : null;
-            if (z88dkRoot != null && z88dkRoot.isDirectory()) {
-                extraEnvironment.put("Z88DK_PATH", z88dkRoot.getAbsolutePath());
-            }
-        } else if (configuredSpectrumBin != null && !configuredSpectrumBin.isBlank()) {
+        if (ready.z88dkConfigMissing()) {
             terminalController.appendConsoleOutput(
                 "Aviso: no se pudo resolver ZCCCFG desde spectrum_bin. Revisa la ruta de Z88DK (bin o raíz).",
                 consoleOutputArea
@@ -1046,84 +999,41 @@ public class BuildController {
         }
 
         UserActionMonitor.compilationStarted("Makefile", makefile.getName());
-        terminalController.appendConsoleOutput("Ejecutando Makefile con: " + formatCommandForDisplay(cmd.toArray(new String[0])), consoleOutputArea);
+        terminalController.appendConsoleOutput("Ejecutando Makefile con: " + CompileCommandService.formatCommandForDisplay(ready.command()), consoleOutputArea);
         terminalController.appendConsoleOutput("Directorio de trabajo: " + workingDirectory.getAbsolutePath(), consoleOutputArea);
         terminalController.appendConsoleOutput("OUT_DIR: " + outputDir.getAbsolutePath(), consoleOutputArea);
-        if (extraEnvironment.containsKey("ZCCCFG")) {
-            terminalController.appendConsoleOutput("ZCCCFG: " + extraEnvironment.get("ZCCCFG"), consoleOutputArea);
+        if (ready.environment().containsKey("ZCCCFG")) {
+            terminalController.appendConsoleOutput("ZCCCFG: " + ready.environment().get("ZCCCFG"), consoleOutputArea);
         }
 
         startCompilationInBackground(
             makefile,
-            cmd.toArray(new String[0]),
+            ready.command().toArray(new String[0]),
             workingDirectory,
             // Forzamos modo Makefile para que se inyecten rutas de toolchains (z88dk/gbdk) en PATH.
-            COMPILER_MAKEFILE,
+            MakeBuildService.COMPILER_MAKEFILE,
             configModel,
             consoleOutputArea,
             compilerOutputListener,
-            extraEnvironment,
+            ready.environment(),
             exitCode -> {
                 if (exitCode == 0) {
-                    relocateMakeArtifactsToOut(workingDirectory, outputDir, consoleOutputArea);
+                    reportRelocation(makeBuildService.relocateArtifacts(workingDirectory, outputDir), consoleOutputArea);
                 }
             }
         );
     }
 
-    private void relocateMakeArtifactsToOut(File workingDirectory, File outputDir, StyleClassedTextArea consoleOutputArea) {
-        if (workingDirectory == null || outputDir == null || !workingDirectory.isDirectory() || !outputDir.isDirectory()) {
-            return;
+    private void reportRelocation(MakeBuildService.Relocation relocation, StyleClassedTextArea consoleOutputArea) {
+        for (String failure : relocation.failures()) {
+            terminalController.appendConsoleOutput("Aviso: no se pudo mover artefacto a out/: " + failure, consoleOutputArea);
         }
-
-        File[] files = workingDirectory.listFiles();
-        if (files == null || files.length == 0) return;
-
-        int moved = 0;
-        for (File candidate : files) {
-            if (candidate == null || !candidate.isFile()) continue;
-            if (candidate.getParentFile() != null && candidate.getParentFile().equals(outputDir)) continue;
-
-            String ext = getExtension(candidate);
-            if (!MAKE_OUTPUT_EXTENSIONS.contains(ext)) continue;
-
-            File target = new File(outputDir, candidate.getName());
-            if (target.equals(candidate)) continue;
-
-            try {
-                Files.move(candidate.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
-                moved++;
-            } catch (Exception ex) {
-                terminalController.appendConsoleOutput(
-                    "Aviso: no se pudo mover artefacto a out/: " + candidate.getName() + " (" + ex.getMessage() + ")",
-                    consoleOutputArea
-                );
-            }
-        }
-
-        if (moved > 0) {
+        if (relocation.moved() > 0) {
             terminalController.appendConsoleOutput(
-                "Artefactos de Makefile movidos a out/: " + moved,
+                "Artefactos de Makefile movidos a out/: " + relocation.moved(),
                 consoleOutputArea
             );
         }
-    }
-
-    private File resolveMakeWorkingDirectory(File selectedFile, File projectRootDir) {
-        if (projectRootDir != null && projectRootDir.isDirectory()) return projectRootDir;
-        if (selectedFile != null && selectedFile.getParentFile() != null) return selectedFile.getParentFile();
-        return new File(System.getProperty("user.dir"));
-    }
-
-    private File findMakefile(File directory) {
-        if (directory == null || !directory.isDirectory()) return null;
-
-        for (String candidate : new String[] { "Makefile", "makefile", "GNUmakefile" }) {
-            File makefile = new File(directory, candidate);
-            if (makefile.exists() && makefile.isFile()) return makefile;
-        }
-
-        return null;
     }
 
     private boolean isWindows() {
@@ -2030,10 +1940,6 @@ public class BuildController {
             "Emulador lanzado. Si no responde al teclado, haz clic dentro de su ventana.",
             consoleOutputArea
         );
-    }
-
-    private String formatCommandForDisplay(String[] cmd) {
-        return CompileCommandService.formatCommandForDisplay(Arrays.asList(cmd));
     }
 
     /**
