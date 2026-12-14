@@ -245,7 +245,7 @@ public class RunTargetService {
         switch (platform) {
             case GAMEBOY: {
                 // Solo la ROM con el nombre del fuente: sin recurrir a la más reciente.
-                File rom = outputFile(sourceFile, outputDir, ".gb");
+                File rom = outputFile(platform, sourceFile, outputDir, ".gb");
                 return rom.exists() ? found(platform, rom) : new Missing(platform, rom);
             }
             case SPECTRUM:
@@ -254,7 +254,7 @@ public class RunTargetService {
                 List<String> extensions = artifacts.smsRomExtensions(z88dkProfile);
                 // El fallback respeta la preferencia: un .gg reciente no tapa al .sms en SMS y viceversa.
                 for (String extension : extensions) {
-                    File artifact = outputFile(sourceFile, outputDir, extension);
+                    File artifact = outputFile(platform, sourceFile, outputDir, extension);
                     if (artifact.exists()) return found(platform, artifact);
                 }
                 for (String extension : extensions) {
@@ -270,7 +270,7 @@ public class RunTargetService {
                 Resolution resolution = firstExisting(platform, sourceFile, outputDir,
                     List.of(".cpr", ".dsk", ".cdt", ".voc", ".sna"), Platform.CPC.extensions());
                 if (resolution instanceof Missing) {
-                    return new Missing(platform, outputFile(sourceFile, outputDir, ".cpc"));
+                    return new Missing(platform, outputFile(platform, sourceFile, outputDir, ".cpc"));
                 }
                 return resolution;
             }
@@ -349,7 +349,7 @@ public class RunTargetService {
                                      List<String> extensions,
                                      List<String> fallbackExtensions) {
         for (String extension : extensions) {
-            File artifact = outputFile(sourceFile, outputDir, extension);
+            File artifact = outputFile(platform, sourceFile, outputDir, extension);
             if (artifact.exists()) return found(platform, artifact);
         }
         if (!fallbackExtensions.isEmpty()) {
@@ -360,13 +360,14 @@ public class RunTargetService {
     }
 
     /**
-     * {@code out/<base><extension>}. Las extensiones de CPC usan el nombre que se pasa a
-     * z88dk ({@link CpcDiskImageService#resolveOutputBaseName}), también cuando la
-     * extensión es compartida ({@code .sna} de Spectrum, {@code .dsk} de MSX).
+     * {@code out/<base><extension>} con el mismo nombre base que usa la compilación: solo
+     * CPC pasa a z88dk el nombre normalizado ({@link CpcDiskImageService#resolveOutputBaseName});
+     * el resto, incluidos el {@code .sna} de Spectrum y el {@code .dsk} de MSX, usa el
+     * nombre del fuente sin extensión.
      */
-    File outputFile(File sourceFile, File outputDir, String extension) {
+    File outputFile(Platform platform, File sourceFile, File outputDir, String extension) {
         String sourceName = sourceFile != null ? sourceFile.getName() : "program.c";
-        String baseName = Platform.CPC.accepts(bare(extension))
+        String baseName = platform == Platform.CPC
             ? cpcDiskImages.resolveOutputBaseName(sourceName)
             : stripExtension(sourceName);
         return new File(outputDir, baseName + extension);

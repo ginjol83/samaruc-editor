@@ -183,11 +183,37 @@ class RunTargetServiceTest {
 
     @Test
     void cpcUsesTheZ88dkOutputNameAndPrefersTheCartridge() throws IOException {
+        // z88dk recibe el nombre normalizado y recortado: my-game.c -> MYGA.
         File cpcSource = touch("project/src/my-game.c");
-        out("MYGAME.dsk");
-        File cpr = out("MYGAME.cpr");
+        File cpr = out("MYGA.cpr");
+        out("MYGA.dsk");
+        out("newer.cdt");
         Resolution resolution = service.resolveForSource("Cap32", "z88dk", "cpc", null, cpcSource, project);
         assertEquals(cpr, found(resolution, Platform.CPC));
+    }
+
+    @Test
+    void spectrumSnapshotKeepsTheSourceNameInsteadOfTheCpcName() throws IOException {
+        File zxSource = touch("project/src/mi_juego.c");
+        File sna = out("mi_juego.sna");
+        assertEquals(sna, found(service.resolveForSource("JSpeccy", "z88dk", "spectrum", null, zxSource, project), Platform.SPECTRUM));
+    }
+
+    @Test
+    void msxDiskKeepsTheSourceNameAndBeatsANewerFallback() throws IOException {
+        File msxSource = touch("project/src/mi_juego.c");
+        File dsk = out("mi_juego.dsk");
+        out("otro.bin");
+        assertEquals(dsk, found(service.resolveForSource("openMSX", "z88dk", "msx", null, msxSource, project), Platform.MSX));
+    }
+
+    @Test
+    void cpcContainerHintUsesTheZ88dkOutputName() throws IOException {
+        File cpcSource = touch("project/src/my-game.c");
+        out("MYGA.cpc");
+        Missing missing = assertInstanceOf(Missing.class, service.resolveForSource("Cap32", "z88dk", "cpc", null, cpcSource, project));
+        assertEquals(new File(project, "out/MYGA.cpc"), missing.expected());
+        assertTrue(missing.expected().exists());
     }
 
     @Test
