@@ -5,8 +5,6 @@ import java.io.File;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,6 +26,7 @@ import com.retroeditor.service.build.BuildProblem;
 import com.retroeditor.service.build.MakeBuildService;
 import com.retroeditor.service.build.BasicBuildService;
 import com.retroeditor.service.build.CpcDiskImageService;
+import com.retroeditor.service.build.RunTargetService;
 import com.retroeditor.service.build.ToolchainLocator;
 import com.retroeditor.service.basic.BasicDialect;
 import com.retroeditor.service.basic.BasicDialectResolver;
@@ -53,32 +52,11 @@ public class BuildController {
     private static final String COMPILER_CC65 = "cc65";
     private static final String LEGACY_SPECTRUM = "Spectrum";
     private static final String Z88DK_PROFILE_SPECTRUM = "spectrum";
-    private static final String Z88DK_PROFILE_CPC = "cpc";
-    private static final String Z88DK_PROFILE_SMS = "sms";
-    private static final String Z88DK_PROFILE_GAME_GEAR = "gg";
-    private static final String Z88DK_PROFILE_MSX = "msx";
-    private static final String EMULATOR_EMULICIOUS = "Emulicious";
-    private static final String EMULATOR_JSPECCY    = "JSpeccy";
-    private static final String EMULATOR_CAP32 = "Cap32";
-    private static final String EMULATOR_CPCBOX_WEB_LEGACY = "CPCBoxWeb";
-    private static final String EMULATOR_ALTIRRA    = "Altirra";
-    private static final String EMULATOR_VICE       = "VICE";
-    private static final String EMULATOR_OPENMSX    = "openMSX";
-    private static final String EMULATOR_MESEN      = "Mesen";
     private static final String CC65_TARGET_ATARI   = "atari";
-    private static final String CC65_TARGET_C64     = "c64";
-    private static final String CC65_TARGET_NES     = "nes";
-    private static final List<String> GAMEBOY_ROM_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("gb", "gbc"));
-    private static final List<String> SPECTRUM_ROM_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("tap", "tzx", "sna", "z80"));
-    private static final List<String> SMS_ROM_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("sms", "gg"));
-    private static final List<String> MSX_ROM_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("rom", "bin", "dsk", "ds2"));
-    private static final List<String> NES_ROM_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("nes"));
-    private static final List<String> CPC_ROM_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("cdt", "wav", "dsk", "edsk", "voc", "cpr", "sna"));
-
-    /** Formatos de medio que Caprice32 carga por extension. */
-    private static final List<String> CPC_CAP32_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("dsk", "cdt", "voc", "cpr", "sna", "zip"));
-    private static final List<String> ATARI_ROM_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("xex", "atr", "com", "exe"));
-    private static final List<String> C64_ROM_EXTENSIONS = Collections.unmodifiableList(Arrays.asList("prg", "d64", "t64", "tap", "crt"));
+    private static final String EMULATOR_EMULICIOUS = RunTargetService.Emulator.EMULICIOUS.configName();
+    private static final String EMULATOR_CAP32      = RunTargetService.Emulator.CAP32.configName();
+    private static final String EMULATOR_OPENMSX    = RunTargetService.Emulator.OPENMSX.configName();
+    private static final String EMULATOR_MESEN      = RunTargetService.Emulator.MESEN.configName();
 
     FXUtils            fxUtils            = new FXUtils();
     TerminalController terminalController = new TerminalController();
@@ -90,6 +68,7 @@ public class BuildController {
     private final CompilationRunner compilationRunner = new CompilationRunner();
     private final MakeBuildService makeBuildService = new MakeBuildService(toolchains, compileCommandService);
     private final BasicBuildService basicBuildService = new BasicBuildService(compileCommandService);
+    private final RunTargetService runTargets = new RunTargetService(buildArtifactService, compileCommandService, cpcDiskImageService);
     private final BooleanProperty compilationRunning = new SimpleBooleanProperty(false);
     private ResourceBundle bundle;
 
@@ -530,9 +509,10 @@ public class BuildController {
         }
 
         String selectedProfile = buildArtifactService.normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
+        String selectedCc65Target = configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI);
         String selectedEmulator = ConfigModel.normalizeEmulatorSelection(configModel.getConfigProperty(
             "emulador_seleccionado",
-            getEmulatorForCompiler(selectedCompiler, selectedProfile, configModel)
+            runTargets.defaultEmulator(selectedCompiler, selectedProfile, selectedCc65Target).configName()
         ));
 
         // F6/Play compila primero y, si termina OK, lanza el emulador o el ejecutable nativo.
@@ -749,7 +729,13 @@ public class BuildController {
         if (tapFile == null) {
             return;
         }
-        launchJSpeccy(sourceFile, projectRootDir, consoleOutputArea, ownerStage);
+        RunTargetService.Resolution resolution = runTargets.resolveArtifact(
+            RunTargetService.Platform.SPECTRUM, sourceFile, projectRootDir, Z88DK_PROFILE_SPECTRUM);
+        if (resolution instanceof RunTargetService.Found found) {
+            launchTarget(found.target(), false, consoleOutputArea, ownerStage, null);
+        } else if (resolution instanceof RunTargetService.Missing missing) {
+            reportMissingArtifact(missing, consoleOutputArea);
+        }
     }
 
     /**
@@ -817,65 +803,41 @@ public class BuildController {
             return;
         }
 
-        String ext = getExtension(romFile);
-
-        if (GAMEBOY_ROM_EXTENSIONS.contains(ext)) {
-            launchCoffeeGbRom(romFile, consoleOutputArea, ownerStage);
+        RunTargetService.Platform platform = runTargets.platformForRom(romFile).orElse(null);
+        if (platform == null) {
+            terminalController.appendConsoleOutput(
+                "Extensión de ROM no soportada para ejecución directa: ." + RunTargetService.extensionOf(romFile),
+                consoleOutputArea
+            );
             return;
         }
-
-        if (SPECTRUM_ROM_EXTENSIONS.contains(ext)) {
-            launchJSpeccyRom(romFile, consoleOutputArea, ownerStage);
-            return;
-        }
-
-        if (SMS_ROM_EXTENSIONS.contains(ext)) {
-            launchSmsRom(romFile, consoleOutputArea, ownerStage);
-            return;
-        }
-
-        if (MSX_ROM_EXTENSIONS.contains(ext)) {
-            launchMsxRom(romFile, consoleOutputArea, ownerStage);
-            return;
-        }
-
-        if (NES_ROM_EXTENSIONS.contains(ext)) {
-            launchNesRom(romFile, consoleOutputArea, ownerStage);
-            return;
-        }
-
-        if (CPC_ROM_EXTENSIONS.contains(ext)) {
-            launchCap32Rom(romFile, consoleOutputArea, ownerStage);
-            return;
-        }
-
-        if (ATARI_ROM_EXTENSIONS.contains(ext)) {
-            launchAltirraRom(romFile, consoleOutputArea, ownerStage, null);
-            return;
-        }
-
-        if (C64_ROM_EXTENSIONS.contains(ext)) {
-            launchViceRom(romFile, consoleOutputArea, ownerStage, null);
-            return;
-        }
-
-        terminalController.appendConsoleOutput(
-            "Extensión de ROM no soportada para ejecución directa: ." + ext,
-            consoleOutputArea
-        );
+        launchTarget(new RunTargetService.RunTarget(platform, romFile), true, consoleOutputArea, ownerStage, null);
     }
 
     public boolean isSupportedRomFile(File file) {
-        if (file == null || !file.isFile()) return false;
-        String ext = getExtension(file);
-        return GAMEBOY_ROM_EXTENSIONS.contains(ext)
-            || SPECTRUM_ROM_EXTENSIONS.contains(ext)
-            || CPC_ROM_EXTENSIONS.contains(ext)
-            || SMS_ROM_EXTENSIONS.contains(ext)
-            || MSX_ROM_EXTENSIONS.contains(ext)
-            || NES_ROM_EXTENSIONS.contains(ext)
-            || ATARI_ROM_EXTENSIONS.contains(ext)
-            || C64_ROM_EXTENSIONS.contains(ext);
+        return runTargets.isSupportedRom(file);
+    }
+
+    /**
+     * Lanza el emulador de la plataforma con el artefacto. {@code fromRomFile} solo cambia
+     * el texto de consola de Emulicious/JSpeccy ("con ROM: ..."), como hasta ahora.
+     */
+    private void launchTarget(RunTargetService.RunTarget target,
+                              boolean fromRomFile,
+                              StyleClassedTextArea consoleOutputArea,
+                              Stage ownerStage,
+                              ConfigModel configModel) {
+        File artifact = target.artifact();
+        switch (target.platform()) {
+            case GAMEBOY -> launchCoffeeGbRom(artifact, fromRomFile, consoleOutputArea, ownerStage);
+            case SPECTRUM -> launchJSpeccyRom(artifact, fromRomFile, consoleOutputArea, ownerStage);
+            case SMS -> launchSmsRom(artifact, consoleOutputArea, ownerStage);
+            case MSX -> launchMsxRom(artifact, consoleOutputArea, ownerStage);
+            case NES -> launchNesRom(artifact, consoleOutputArea, ownerStage);
+            case CPC -> launchCap32Rom(artifact, consoleOutputArea, ownerStage);
+            case ATARI -> launchAltirraRom(artifact, consoleOutputArea, ownerStage, configModel);
+            case C64 -> launchViceRom(artifact, consoleOutputArea, ownerStage, configModel);
+        }
     }
 
     private boolean shouldUseMakeBuild(String selectedCompiler, File selectedFile, File projectRootDir) {
@@ -971,21 +933,7 @@ public class BuildController {
         return toolchains.isWindows();
     }
 
-    private void launchCoffeeGb(File sourceFile, File projectRootDir, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
-        File romFile = buildOutputFile(sourceFile, ".gb", projectRootDir);
-
-        if (!romFile.exists()) {
-            terminalController.appendConsoleOutput(
-                "No se encontró la ROM de Game Boy para ejecutar: " + romFile.getAbsolutePath(),
-                consoleOutputArea
-            );
-            terminalController.appendConsoleOutput(
-                "Compila el proyecto con GBDK antes de lanzar Emulicious.",
-                consoleOutputArea
-            );
-            return;
-        }
-
+    private void launchCoffeeGbRom(File romFile, boolean fromRomFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
         File emuliciousJar = toolchains.bundledEmulatorJar("Emulicious").orElse(null);
 
         if (emuliciousJar == null) {
@@ -1003,7 +951,7 @@ public class BuildController {
             monitorEmulatorStartup("Emulicious", launch.process, ownerStage, consoleOutputArea);
             handoffFocusToEmulator(ownerStage, consoleOutputArea);
             terminalController.appendConsoleOutput(
-                "Lanzando Emulicious con: " + romFile.getName(),
+                (fromRomFile ? "Lanzando Emulicious con ROM: " : "Lanzando Emulicious con: ") + romFile.getName(),
                 consoleOutputArea
             );
         } catch (Exception e) {
@@ -1012,76 +960,14 @@ public class BuildController {
         }
     }
 
-    private void launchCoffeeGbRom(File romFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
-        File emuliciousJar = toolchains.bundledEmulatorJar("Emulicious").orElse(null);
-
-        if (emuliciousJar == null) {
-            terminalController.appendConsoleOutput(
-                "No se encontró Emulicious.jar en la carpeta libs.",
-                consoleOutputArea
-            );
-            return;
-        }
-
-        try {
-            UserActionMonitor.emulatorLaunched("Emulicious", romFile.getName());
-            EmulatorLauncher.LaunchResult launch = EmulatorLauncher.launchEmulicious(emuliciousJar, romFile, consoleOutputArea, null);
-            UserActionMonitor.emulatorRunning("Emulicious");
-            monitorEmulatorStartup("Emulicious", launch.process, ownerStage, consoleOutputArea);
-            handoffFocusToEmulator(ownerStage, consoleOutputArea);
-            terminalController.appendConsoleOutput(
-                "Lanzando Emulicious con ROM: " + romFile.getName(),
-                consoleOutputArea
-            );
-        } catch (Exception e) {
-            UserActionMonitor.executionError("Emulicious: " + e.getMessage());
-            terminalController.appendConsoleOutput("Error al lanzar Emulicious: " + e.getMessage(), consoleOutputArea);
-        }
-    }
-
-    private void launchJSpeccy(File sourceFile, File projectRootDir, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
-        File spectrumArtifact = resolveSpectrumArtifact(sourceFile, projectRootDir);
-
-        if (spectrumArtifact == null) {
-            terminalController.appendConsoleOutput(
-                "No se encontró un archivo compatible para JSpeccy (.tap, .sna o .z80).",
-                consoleOutputArea
-            );
-            terminalController.appendConsoleOutput(
-                "Compila el proyecto para Spectrum antes de ejecutar con JSpeccy.",
-                consoleOutputArea
-            );
-            return;
-        }
-
-        try {
-            UserActionMonitor.emulatorLaunched("JSpeccy", spectrumArtifact.getName());
-            EmulatorLauncher.launchJSpeccy(spectrumArtifact, consoleOutputArea, null);
-            UserActionMonitor.emulatorRunning("JSpeccy");
-            handoffFocusToEmulator(ownerStage, consoleOutputArea);
-            terminalController.appendConsoleOutput(
-                "Lanzando JSpeccy con: " + spectrumArtifact.getName(),
-                consoleOutputArea
-            );
-        } catch (Exception ex) {
-            UserActionMonitor.executionError("JSpeccy: " + ex.getMessage());
-            Alert alert = new Alert(AlertType.ERROR);
-            alert.setTitle("Error al ejecutar emulador Spectrum");
-            alert.setHeaderText("No se pudo iniciar JSpeccy integrado");
-            alert.setContentText("Revisa que JSpeccy esté disponible en el classpath de la aplicación.");
-            alert.showAndWait();
-            terminalController.appendConsoleOutput("Error al lanzar JSpeccy: " + ex.getMessage(), consoleOutputArea);
-        }
-    }
-
-    private void launchJSpeccyRom(File romFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
+    private void launchJSpeccyRom(File romFile, boolean fromRomFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
         try {
             UserActionMonitor.emulatorLaunched("JSpeccy", romFile.getName());
             EmulatorLauncher.launchJSpeccy(romFile, consoleOutputArea, null);
             UserActionMonitor.emulatorRunning("JSpeccy");
             handoffFocusToEmulator(ownerStage, consoleOutputArea);
             terminalController.appendConsoleOutput(
-                "Lanzando JSpeccy con ROM: " + romFile.getName(),
+                (fromRomFile ? "Lanzando JSpeccy con ROM: " : "Lanzando JSpeccy con: ") + romFile.getName(),
                 consoleOutputArea
             );
         } catch (Exception ex) {
@@ -1093,21 +979,6 @@ public class BuildController {
             alert.showAndWait();
             terminalController.appendConsoleOutput("Error al lanzar JSpeccy: " + ex.getMessage(), consoleOutputArea);
         }
-    }
-
-    private void launchSms(File sourceFile, File projectRootDir, String z88dkProfile,
-                           StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
-        File smsArtifact = resolveSmsArtifact(sourceFile, projectRootDir, z88dkProfile);
-
-        if (smsArtifact == null || !smsArtifact.exists()) {
-            terminalController.appendConsoleOutput(
-                "No se encontró un archivo SMS/Game Gear (.sms o .gg). Compila el proyecto antes de ejecutar.",
-                consoleOutputArea
-            );
-            return;
-        }
-
-        launchSmsRom(smsArtifact, consoleOutputArea, ownerStage);
     }
 
     private void launchSmsRom(File romFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
@@ -1135,20 +1006,6 @@ public class BuildController {
             UserActionMonitor.executionError(EMULATOR_EMULICIOUS + ": " + e.getMessage());
             terminalController.appendConsoleOutput("Error al lanzar Emulicious: " + e.getMessage(), consoleOutputArea);
         }
-    }
-
-    private void launchMsx(File sourceFile, File projectRootDir, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
-        File msxArtifact = resolveMsxArtifact(sourceFile, projectRootDir);
-
-        if (msxArtifact == null || !msxArtifact.exists()) {
-            terminalController.appendConsoleOutput(
-                "No se encontró un archivo MSX (.rom/.bin/.dsk). Compila el proyecto antes de ejecutar.",
-                consoleOutputArea
-            );
-            return;
-        }
-
-        launchMsxRom(msxArtifact, consoleOutputArea, ownerStage);
     }
 
     private void launchMsxRom(File romFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
@@ -1180,20 +1037,6 @@ public class BuildController {
         }
     }
 
-    private void launchNes(File sourceFile, File projectRootDir, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
-        File nesArtifact = resolveNesArtifact(sourceFile, projectRootDir);
-
-        if (nesArtifact == null || !nesArtifact.exists()) {
-            terminalController.appendConsoleOutput(
-                "No se encontró un archivo NES (.nes). Compila el proyecto antes de ejecutar.",
-                consoleOutputArea
-            );
-            return;
-        }
-
-        launchNesRom(nesArtifact, consoleOutputArea, ownerStage);
-    }
-
     private void launchNesRom(File romFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
         try {
             File mesenExe = EmulatorLauncher.resolveBundledMesenExecutable();
@@ -1223,31 +1066,6 @@ public class BuildController {
         }
     }
 
-    private void launchCpc(File sourceFile, File projectRootDir, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
-        File cpcArtifact = resolveCpcArtifact(sourceFile, projectRootDir);
-
-        if (cpcArtifact == null) {
-            File cpcContainer = buildOutputFile(sourceFile, ".cpc", projectRootDir);
-            terminalController.appendConsoleOutput(
-                "No se encontró un archivo compatible para Caprice32 (.dsk, .cdt, .voc, .cpr, .sna o .zip).",
-                consoleOutputArea
-            );
-            if (cpcContainer.exists()) {
-                terminalController.appendConsoleOutput(
-                    "Se generó un .cpc, pero Caprice32 necesita .dsk/.cdt/.cpr. Activa -create-app y usa -subtype=dsk o -subtype=cpr.",
-                    consoleOutputArea
-                );
-            }
-            terminalController.appendConsoleOutput(
-                "Compila el proyecto para CPC antes de ejecutar en el emulador.",
-                consoleOutputArea
-            );
-            return;
-        }
-
-        launchCap32Rom(cpcArtifact, consoleOutputArea, ownerStage);
-    }
-
     private void launchCap32Rom(File romFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
         try {
             File cap32Exe = resolveCap32Executable();
@@ -1260,7 +1078,7 @@ public class BuildController {
             }
 
             String mediaName = romFile != null ? romFile.getName() : "";
-            String extension = getExtension(romFile);
+            String extension = RunTargetService.extensionOf(romFile);
             File loadableMedium = romFile;
 
             if ("edsk".equals(extension)) {
@@ -1270,7 +1088,7 @@ public class BuildController {
                 );
             }
 
-            if (!CPC_CAP32_EXTENSIONS.contains(extension)) {
+            if (!runTargets.isCap32Medium(romFile)) {
                 terminalController.appendConsoleOutput(
                     "Aviso: Caprice32 no admite ." + extension + " como medio (admitidos: .dsk, .cdt, .voc, .cpr, .sna, .zip). Se abrirá el emulador sin cargar el archivo.",
                     consoleOutputArea
@@ -1305,31 +1123,6 @@ public class BuildController {
         }
     }
 
-    private String getEmulatorForCompiler(String compiler, String z88dkProfile, ConfigModel configModel) {
-        if (isSpectrumCompiler(compiler)) {
-            String z = buildArtifactService.normalizeZ88dkProfile(z88dkProfile);
-            if (Z88DK_PROFILE_CPC.equalsIgnoreCase(z)) {
-                return EMULATOR_CAP32;
-            }
-            if (Z88DK_PROFILE_MSX.equalsIgnoreCase(z)) {
-                return EMULATOR_OPENMSX;
-            }
-            if (Z88DK_PROFILE_SMS.equalsIgnoreCase(z) || Z88DK_PROFILE_GAME_GEAR.equalsIgnoreCase(z)) {
-                return EMULATOR_EMULICIOUS;
-            }
-            return EMULATOR_JSPECCY;
-        }
-        if (COMPILER_CC65.equalsIgnoreCase(compiler)) {
-            String target = configModel != null
-                ? buildArtifactService.normalizeCc65Target(configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI))
-                : CC65_TARGET_ATARI;
-            if (CC65_TARGET_C64.equals(target)) return EMULATOR_VICE;
-            if (CC65_TARGET_NES.equals(target)) return EMULATOR_MESEN;
-            return EMULATOR_ALTIRRA;
-        }
-        return EMULATOR_EMULICIOUS;
-    }
-
     private boolean isSpectrumCompiler(String compiler) {
         return COMPILER_Z88DK.equalsIgnoreCase(compiler) || LEGACY_SPECTRUM.equalsIgnoreCase(compiler);
     }
@@ -1339,36 +1132,6 @@ public class BuildController {
     }
 
 
-    private File resolveSpectrumArtifact(File sourceFile, File projectRootDir) {
-        for (String extension : new String[] { ".tap", ".tzx", ".sna", ".z80" }) {
-            File artifact = buildOutputFile(sourceFile, extension, projectRootDir);
-            if (artifact.exists()) return artifact;
-        }
-
-        return null;
-    }
-
-    /**
-     * Caprice32 identifica el medio por extension y solo admite .dsk, .cdt, .voc,
-     * .cpr, .sna y .zip. La lista se ordena poniendo primero el cartucho .cpr
-     * (que es lo que produce z88dk con -subtype=cpr y lo que mejor reproduce un
-     * programa ya enlazado) y despues el resto.
-     */
-    private File resolveCpcArtifact(File sourceFile, File projectRootDir) {
-        for (String extension : new String[] { ".cpr", ".dsk", ".cdt", ".voc", ".sna" }) {
-            File artifact = buildOutputFile(sourceFile, extension, projectRootDir);
-            if (artifact.exists()) return artifact;
-        }
-
-        File outputDir = resolveOutputDirectory(sourceFile, projectRootDir);
-        File fallbackArtifact = findNewestArtifact(outputDir, CPC_ROM_EXTENSIONS);
-        if (fallbackArtifact != null) {
-            return fallbackArtifact;
-        }
-
-        return null;
-    }
-
     private File resolveCap32Executable() {
         return EmulatorLauncher.resolveBundledCap32Executable();
     }
@@ -1377,23 +1140,6 @@ public class BuildController {
         if (fileName == null) return "";
         int idx = fileName.lastIndexOf('.');
         return idx > 0 ? fileName.substring(0, idx) : fileName;
-    }
-
-    private File buildOutputFile(File sourceFile, String extension, File projectRootDir) {
-        String sourceName = sourceFile != null ? sourceFile.getName() : "program.c";
-        int dotIndex = sourceName.lastIndexOf('.');
-        String baseName = dotIndex >= 0 ? sourceName.substring(0, dotIndex) : sourceName;
-        if (CPC_ROM_EXTENSIONS.contains(getExtensionName(extension))) {
-            baseName = cpcDiskImageService.resolveOutputBaseName(sourceName);
-        }
-        File outputDir = resolveOutputDirectory(sourceFile, projectRootDir);
-        return new File(outputDir, baseName + extension);
-    }
-
-    private String getExtensionName(String extension) {
-        if (extension == null) return "";
-        String cleaned = extension.startsWith(".") ? extension.substring(1) : extension;
-        return cleaned.toLowerCase(Locale.ROOT);
     }
 
     private File resolveOutputDirectory(File sourceFile, File projectRootDir) {
@@ -1406,32 +1152,7 @@ public class BuildController {
      * primero). Se usa para publicar releases en GitHub.
      */
     public List<File> resolveBuildArtifacts(File projectRootDir) {
-        File outputDir = resolveOutputDirectory(null, projectRootDir);
-        if (outputDir == null || !outputDir.isDirectory()) {
-            return List.of();
-        }
-
-        List<File> artifacts = new ArrayList<>();
-        for (File file : outputDir.listFiles()) {
-            if (file.isFile()) {
-                String name = file.getName().toLowerCase();
-                int dot = name.lastIndexOf('.');
-                if (dot >= 0) {
-                    String ext = name.substring(dot + 1);
-                    if (GAMEBOY_ROM_EXTENSIONS.contains(ext)
-                        || SPECTRUM_ROM_EXTENSIONS.contains(ext)
-                        || CPC_ROM_EXTENSIONS.contains(ext)
-                        || ATARI_ROM_EXTENSIONS.contains(ext)
-                        || C64_ROM_EXTENSIONS.contains(ext)
-                        || "rom".equals(ext)) {
-                        artifacts.add(file);
-                    }
-                }
-            }
-        }
-
-        artifacts.sort(Comparator.comparingLong(File::lastModified).reversed());
-        return artifacts;
+        return runTargets.buildArtifacts(projectRootDir);
     }
 
     private void launchWithEmulator(String selectedEmulator,
@@ -1442,141 +1163,84 @@ public class BuildController {
                                     ConfigModel configModel) {
         UserActionMonitor.executionStarted(selectedEmulator, sourceFile != null ? sourceFile.getName() : "(sin archivo)");
 
-        if (EMULATOR_CPCBOX_WEB_LEGACY.equalsIgnoreCase(selectedEmulator)) {
-            selectedEmulator = EMULATOR_CAP32;
-        }
+        String compiler = configModel != null ? configModel.getConfigProperty("compilador_seleccionado", "") : "";
+        String z88dkProfile = configModel != null ? configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM) : Z88DK_PROFILE_SPECTRUM;
+        String cc65Target = configModel != null ? configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI) : CC65_TARGET_ATARI;
 
-        String z88dkProfileForRun = Z88DK_PROFILE_SPECTRUM;
-        if (configModel != null && isSpectrumCompiler(configModel.getConfigProperty("compilador_seleccionado", ""))) {
-            z88dkProfileForRun = buildArtifactService.normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
-        }
+        RunTargetService.Resolution resolution = runTargets.resolveForSource(
+            selectedEmulator, compiler, z88dkProfile, cc65Target, sourceFile, projectRootDir);
 
-        if (EMULATOR_EMULICIOUS.equalsIgnoreCase(selectedEmulator)) {
-            if (Z88DK_PROFILE_SMS.equals(z88dkProfileForRun) || Z88DK_PROFILE_GAME_GEAR.equals(z88dkProfileForRun)) {
-                launchSms(sourceFile, projectRootDir, z88dkProfileForRun, consoleOutputArea, ownerStage);
-            } else {
-                launchCoffeeGb(sourceFile, projectRootDir, consoleOutputArea, ownerStage);
+        if (resolution instanceof RunTargetService.Found found) {
+            launchTarget(found.target(), false, consoleOutputArea, ownerStage, configModel);
+        } else if (resolution instanceof RunTargetService.Missing missing) {
+            reportMissingArtifact(missing, consoleOutputArea);
+        } else {
+            terminalController.appendConsoleOutput(
+                "Emulador no soportado o no configurado: " + selectedEmulator,
+                consoleOutputArea
+            );
+        }
+    }
+
+    private void reportMissingArtifact(RunTargetService.Missing missing, StyleClassedTextArea consoleOutputArea) {
+        switch (missing.platform()) {
+            case GAMEBOY -> {
+                terminalController.appendConsoleOutput(
+                    "No se encontró la ROM de Game Boy para ejecutar: " + missing.expected().getAbsolutePath(),
+                    consoleOutputArea
+                );
+                terminalController.appendConsoleOutput(
+                    "Compila el proyecto con GBDK antes de lanzar Emulicious.",
+                    consoleOutputArea
+                );
             }
-            return;
+            case SPECTRUM -> {
+                terminalController.appendConsoleOutput(
+                    "No se encontró un archivo compatible para JSpeccy (.tap, .sna o .z80).",
+                    consoleOutputArea
+                );
+                terminalController.appendConsoleOutput(
+                    "Compila el proyecto para Spectrum antes de ejecutar con JSpeccy.",
+                    consoleOutputArea
+                );
+            }
+            case SMS -> terminalController.appendConsoleOutput(
+                "No se encontró un archivo SMS/Game Gear (.sms o .gg). Compila el proyecto antes de ejecutar.",
+                consoleOutputArea
+            );
+            case MSX -> terminalController.appendConsoleOutput(
+                "No se encontró un archivo MSX (.rom/.bin/.dsk). Compila el proyecto antes de ejecutar.",
+                consoleOutputArea
+            );
+            case NES -> terminalController.appendConsoleOutput(
+                "No se encontró un archivo NES (.nes). Compila el proyecto antes de ejecutar.",
+                consoleOutputArea
+            );
+            case CPC -> {
+                terminalController.appendConsoleOutput(
+                    "No se encontró un archivo compatible para Caprice32 (.dsk, .cdt, .voc, .cpr, .sna o .zip).",
+                    consoleOutputArea
+                );
+                if (missing.expected() != null && missing.expected().exists()) {
+                    terminalController.appendConsoleOutput(
+                        "Se generó un .cpc, pero Caprice32 necesita .dsk/.cdt/.cpr. Activa -create-app y usa -subtype=dsk o -subtype=cpr.",
+                        consoleOutputArea
+                    );
+                }
+                terminalController.appendConsoleOutput(
+                    "Compila el proyecto para CPC antes de ejecutar en el emulador.",
+                    consoleOutputArea
+                );
+            }
+            case ATARI -> terminalController.appendConsoleOutput(
+                "No se encontró el archivo ejecutable para Atari (.xex/.atr/.com). Compila el proyecto antes de ejecutar.",
+                consoleOutputArea
+            );
+            case C64 -> terminalController.appendConsoleOutput(
+                "No se encontró el archivo ejecutable para C64 (.prg/.d64). Compila el proyecto antes de ejecutar.",
+                consoleOutputArea
+            );
         }
-
-        if (EMULATOR_OPENMSX.equalsIgnoreCase(selectedEmulator)) {
-            launchMsx(sourceFile, projectRootDir, consoleOutputArea, ownerStage);
-            return;
-        }
-
-        if (EMULATOR_MESEN.equalsIgnoreCase(selectedEmulator)) {
-            launchNes(sourceFile, projectRootDir, consoleOutputArea, ownerStage);
-            return;
-        }
-
-        if (EMULATOR_JSPECCY.equalsIgnoreCase(selectedEmulator)) {
-            launchJSpeccy(sourceFile, projectRootDir, consoleOutputArea, ownerStage);
-            return;
-        }
-
-        if (EMULATOR_CAP32.equalsIgnoreCase(selectedEmulator)) {
-            launchCpc(sourceFile, projectRootDir, consoleOutputArea, ownerStage);
-            return;
-        }
-
-        boolean compilerIsCc65 = configModel != null && "cc65".equalsIgnoreCase(configModel.getConfigProperty("compilador_seleccionado", ""));
-        String forcedCc65Target = configModel != null
-            ? buildArtifactService.normalizeCc65Target(configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI))
-            : CC65_TARGET_ATARI;
-
-        if (EMULATOR_VICE.equalsIgnoreCase(selectedEmulator)
-                || (compilerIsCc65 && CC65_TARGET_C64.equals(forcedCc65Target))) {
-            launchVice(sourceFile, projectRootDir, consoleOutputArea, ownerStage, configModel);
-            return;
-        }
-
-        if (EMULATOR_ALTIRRA.equalsIgnoreCase(selectedEmulator)
-                || (compilerIsCc65 && CC65_TARGET_ATARI.equals(forcedCc65Target))) {
-            launchAltirra(sourceFile, projectRootDir, consoleOutputArea, ownerStage, configModel);
-            return;
-        }
-
-        if (compilerIsCc65 && CC65_TARGET_NES.equals(forcedCc65Target)) {
-            launchNes(sourceFile, projectRootDir, consoleOutputArea, ownerStage);
-            return;
-        }
-
-        terminalController.appendConsoleOutput(
-            "Emulador no soportado o no configurado: " + selectedEmulator,
-            consoleOutputArea
-        );
-    }
-
-    private File resolveAtariArtifact(File sourceFile, File projectRootDir) {
-        return resolveCc65Artifact(sourceFile, projectRootDir, CC65_TARGET_ATARI);
-    }
-
-    private File resolveCc65Artifact(File sourceFile, File projectRootDir, String cc65Target) {
-        List<String> extensions = buildArtifactService.cc65ArtifactExtensions(cc65Target);
-
-        for (String extension : extensions) {
-            File artifact = buildOutputFile(sourceFile, extension, projectRootDir);
-            if (artifact.exists()) return artifact;
-        }
-
-        File outputDir = resolveOutputDirectory(sourceFile, projectRootDir);
-        File fallbackArtifact = findNewestArtifact(outputDir, extensions.stream().map(ext -> ext.replaceFirst("^\\.", "")).toList());
-        if (fallbackArtifact != null) {
-            return fallbackArtifact;
-        }
-
-        return null;
-    }
-
-    private File resolveC64Artifact(File sourceFile, File projectRootDir) {
-        return resolveCc65Artifact(sourceFile, projectRootDir, CC65_TARGET_C64);
-    }
-
-    private File resolveNesArtifact(File sourceFile, File projectRootDir) {
-        return resolveCc65Artifact(sourceFile, projectRootDir, CC65_TARGET_NES);
-    }
-
-    /** Localiza el artefacto SMS/Game Gear (.sms/.gg) generado por zcc en la carpeta de salida. */
-    private File resolveSmsArtifact(File sourceFile, File projectRootDir, String z88dkProfile) {
-        List<String> extensions = buildArtifactService.smsRomExtensions(z88dkProfile);
-        for (String extension : extensions) {
-            File artifact = buildOutputFile(sourceFile, extension, projectRootDir);
-            if (artifact.exists()) return artifact;
-        }
-
-        File outputDir = resolveOutputDirectory(sourceFile, projectRootDir);
-        for (String extension : extensions) {
-            File artifact = findNewestArtifact(outputDir, List.of(getExtensionName(extension)));
-            if (artifact != null) return artifact;
-        }
-
-        return null;
-    }
-
-    /** Localiza el artefacto MSX (.rom/.bin/.dsk) generado por zcc en la carpeta de salida. */
-    private File resolveMsxArtifact(File sourceFile, File projectRootDir) {
-        for (String extension : new String[] { ".rom", ".dsk" }) {
-            File artifact = buildOutputFile(sourceFile, extension, projectRootDir);
-            if (artifact.exists()) return artifact;
-        }
-
-        File outputDir = resolveOutputDirectory(sourceFile, projectRootDir);
-        File fallbackArtifact = findNewestArtifact(outputDir, MSX_ROM_EXTENSIONS);
-        if (fallbackArtifact != null) {
-            return fallbackArtifact;
-        }
-
-        return null;
-    }
-
-    private void launchAltirra(File sourceFile, File projectRootDir, StyleClassedTextArea consoleOutputArea, Stage ownerStage, ConfigModel configModel) {
-        File atariArtifact = resolveAtariArtifact(sourceFile, projectRootDir);
-        if (atariArtifact == null || !atariArtifact.exists()) {
-            terminalController.appendConsoleOutput("No se encontró el archivo ejecutable para Atari (.xex/.atr/.com). Compila el proyecto antes de ejecutar.", consoleOutputArea);
-            return;
-        }
-        launchAltirraRom(atariArtifact, consoleOutputArea, ownerStage, configModel);
     }
 
     private void launchAltirraRom(File romFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage, ConfigModel configModel) {
@@ -1626,15 +1290,6 @@ public class BuildController {
             alert.showAndWait();
             terminalController.appendConsoleOutput("Error al lanzar Altirra: " + ex.getMessage(), consoleOutputArea);
         }
-    }
-
-    private void launchVice(File sourceFile, File projectRootDir, StyleClassedTextArea consoleOutputArea, Stage ownerStage, ConfigModel configModel) {
-        File c64Artifact = resolveC64Artifact(sourceFile, projectRootDir);
-        if (c64Artifact == null || !c64Artifact.exists()) {
-            terminalController.appendConsoleOutput("No se encontró el archivo ejecutable para C64 (.prg/.d64). Compila el proyecto antes de ejecutar.", consoleOutputArea);
-            return;
-        }
-        launchViceRom(c64Artifact, consoleOutputArea, ownerStage, configModel);
     }
 
     private void launchViceRom(File romFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage, ConfigModel configModel) {
@@ -1788,30 +1443,6 @@ public class BuildController {
         return "cd \"" + outputDir.getAbsolutePath() + "\" && \"./" + executable.getName() + "\"";
     }
 
-    private File findNewestArtifact(File outputDir, List<String> extensions) {
-        if (outputDir == null || !outputDir.isDirectory()) {
-            return null;
-        }
-
-        File[] candidates = outputDir.listFiles(file -> {
-            if (file == null || !file.isFile()) return false;
-            String ext = getExtension(file);
-            return extensions.contains(ext);
-        });
-
-        if (candidates == null || candidates.length == 0) {
-            return null;
-        }
-
-        File newest = candidates[0];
-        for (int i = 1; i < candidates.length; i++) {
-            if (candidates[i].lastModified() > newest.lastModified()) {
-                newest = candidates[i];
-            }
-        }
-        return newest;
-    }
-
     private boolean ensureOutputDirectory(File outputDir, StyleClassedTextArea consoleOutputArea) {
         if (outputDir.exists() && outputDir.isDirectory()) return true;
         if (outputDir.mkdirs()) return true;
@@ -1885,16 +1516,5 @@ public class BuildController {
         if (tab == null) return null;
 
         return tabFileMap.get(tab);
-    }
-
-    private String getExtension(File file) {
-        if (file == null) return "";
-
-        String name = file.getName();
-        int idx = name.lastIndexOf('.');
-
-        if (idx < 0 || idx == name.length() - 1) return "";
-
-        return name.substring(idx + 1).toLowerCase(Locale.ROOT);
     }
 }
