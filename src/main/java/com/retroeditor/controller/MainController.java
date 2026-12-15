@@ -576,6 +576,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 buildController.setBundle(bundle);
                 helpController.setBundle(bundle);
                 updateController.setBundle(bundle);
+                if (projectExplorerController != null) projectExplorerController.setBundle(bundle);
                 Platform.runLater(() -> {
                     fxUtils.refreshLanguage(getUIElements(), bundle);
                     applyBundleToUI();
@@ -652,6 +653,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             Parent explorer = loader.load();
             projectExplorerController = loader.getController();
             projectExplorerController.setMainController(this);
+            projectExplorerController.setBundle(bundle);
             mountInAnchor(projectExplorerAnchor, explorer);
         } catch (Exception e) {
             AppLogger.error("MainController", "Error en initialize", e);

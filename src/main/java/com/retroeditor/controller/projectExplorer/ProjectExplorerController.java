@@ -6,7 +6,9 @@ import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.text.MessageFormat;
 import java.util.Optional;
+import java.util.ResourceBundle;
 
 import com.retroeditor.controller.MainController;
 import com.retroeditor.model.ProjectExplorerModel;
@@ -49,6 +51,7 @@ public class ProjectExplorerController {
     private TreeView<String> treeView;
     private File             rootDirectory;
     private MainController   mainController;
+    private ResourceBundle   bundle;
 
     /**
      * Establece el controlador principal para permitir la comunicación.
@@ -56,6 +59,28 @@ public class ProjectExplorerController {
      */
     public void setMainController(MainController mainController) {
         this.mainController = mainController;
+    }
+
+    /**
+     * Idioma de los menús y diálogos del explorador. Si el árbol ya está montado, se
+     * recrean sus celdas para que el menú contextual salga en el idioma nuevo.
+     */
+    public void setBundle(ResourceBundle bundle) {
+        this.bundle = bundle;
+        if (treeView != null && treeView.getCellFactory() != null) {
+            var factory = treeView.getCellFactory();
+            treeView.setCellFactory(null);
+            treeView.setCellFactory(factory);
+        }
+    }
+
+    private String msg(String key, String fallback) {
+        if (bundle == null || !bundle.containsKey(key)) return fallback;
+        return bundle.getString(key);
+    }
+
+    private String msgFmt(String key, String fallback, Object... args) {
+        return MessageFormat.format(msg(key, fallback), args);
     }
 
     /**
@@ -78,26 +103,26 @@ public class ProjectExplorerController {
         treeView.setCellFactory(param -> new TreeCell<String>() {
 
             private final ContextMenu cellMenu = new ContextMenu();
-            private final MenuItem newFileItem = new MenuItem("Nuevo archivo");
-            private final MenuItem newFolderItem = new MenuItem("Nueva carpeta");
-            private final MenuItem renameItem = new MenuItem("Renombrar");
-            private final MenuItem deleteItem = new MenuItem("Eliminar");
-            private final MenuItem openInSplitItem = new MenuItem("Abrir en vista dividida");
-            private final MenuItem runRomItem = new MenuItem("Ejecutar ROM en emulador");
-            private final MenuItem openInExplorerItem = new MenuItem("Abrir directorio en Windows");
+            private final MenuItem newFileItem = new MenuItem(msg("explorer.menu.newFile", "Nuevo archivo"));
+            private final MenuItem newFolderItem = new MenuItem(msg("explorer.menu.newFolder", "Nueva carpeta"));
+            private final MenuItem renameItem = new MenuItem(msg("explorer.menu.rename", "Renombrar"));
+            private final MenuItem deleteItem = new MenuItem(msg("explorer.menu.delete", "Eliminar"));
+            private final MenuItem openInSplitItem = new MenuItem(msg("explorer.menu.openInSplit", "Abrir en vista dividida"));
+            private final MenuItem runRomItem = new MenuItem(msg("explorer.menu.runRom", "Ejecutar ROM en emulador"));
+            private final MenuItem openInExplorerItem = new MenuItem(msg("explorer.menu.openInExplorer", "Abrir directorio en Windows"));
 
             // Submenú Git (visible solo sobre la raíz del proyecto)
-            private final Menu gitMenu = new Menu("Git");
-            private final MenuItem gitPanelItem = new MenuItem("Abrir panel Git");
-            private final MenuItem gitCommitItem = new MenuItem("Commit...");
-            private final MenuItem gitPullItem = new MenuItem("Pull");
-            private final MenuItem gitPushItem = new MenuItem("Push");
-            private final MenuItem gitBranchItem = new MenuItem("Nueva rama...");
-            private final MenuItem gitStashItem = new MenuItem("Stash");
-            private final MenuItem gitStashPopItem = new MenuItem("Recuperar stash");
-            private final MenuItem gitShareItem = new MenuItem("Publicar en GitHub...");
-            private final MenuItem gitReleaseItem = new MenuItem("Publicar release...");
-            private final MenuItem gitIssuesItem = new MenuItem("Issues...");
+            private final Menu gitMenu = new Menu(msg("menu.git", "Git"));
+            private final MenuItem gitPanelItem = new MenuItem(msg("git.status.openPanel", "Abrir panel Git"));
+            private final MenuItem gitCommitItem = new MenuItem(msg("explorer.git.commit", "Commit..."));
+            private final MenuItem gitPullItem = new MenuItem(msg("git.panel.pull", "Pull"));
+            private final MenuItem gitPushItem = new MenuItem(msg("git.panel.push", "Push"));
+            private final MenuItem gitBranchItem = new MenuItem(msg("explorer.git.newBranch", "Nueva rama..."));
+            private final MenuItem gitStashItem = new MenuItem(msg("git.panel.stash", "Stash"));
+            private final MenuItem gitStashPopItem = new MenuItem(msg("git.panel.stash.pop", "Recuperar stash"));
+            private final MenuItem gitShareItem = new MenuItem(msg("menu.git.share", "Publicar en GitHub..."));
+            private final MenuItem gitReleaseItem = new MenuItem(msg("menu.git.release", "Publicar release..."));
+            private final MenuItem gitIssuesItem = new MenuItem(msg("menu.git.issues", "Issues..."));
 
             {
                 cellMenu.getItems().addAll(newFileItem, newFolderItem, renameItem, deleteItem, openInSplitItem, runRomItem, openInExplorerItem);
@@ -116,9 +141,9 @@ public class ProjectExplorerController {
                 gitCommitItem.setOnAction(e -> {
                     if (mainController == null) return;
                     TextInputDialog dialog = new TextInputDialog();
-                    dialog.setTitle("Commit");
-                    dialog.setHeaderText("Commit de todos los cambios del proyecto");
-                    dialog.setContentText("Mensaje del commit:");
+                    dialog.setTitle(msg("explorer.git.commit.title", "Commit"));
+                    dialog.setHeaderText(msg("explorer.git.commit.header", "Commit de todos los cambios del proyecto"));
+                    dialog.setContentText(msg("explorer.git.commit.label", "Mensaje del commit:"));
                     dialog.showAndWait().ifPresent(message -> {
                         if (message != null && !message.trim().isEmpty()) {
                             mainController.gitCommit(message.trim());
@@ -174,21 +199,21 @@ public class ProjectExplorerController {
                     final File parent = (parent0 == null) ? rootDirectory : parent0;
 
                     if (parent != null && parent.isDirectory()) {
-                        TextInputDialog dialog = new TextInputDialog("nuevo.c");
-                        dialog.setTitle("Nuevo archivo");
-                        dialog.setHeaderText("Crear nuevo archivo en " + parent.getName());
-                        dialog.setContentText("Nombre del archivo:");
+                        TextInputDialog dialog = new TextInputDialog(msg("explorer.newFile.defaultName", "nuevo.c"));
+                        dialog.setTitle(msg("explorer.newFile.title", "Nuevo archivo"));
+                        dialog.setHeaderText(msgFmt("explorer.newFile.header", "Crear nuevo archivo en {0}", parent.getName()));
+                        dialog.setContentText(msg("explorer.newFile.label", "Nombre del archivo:"));
 
                         dialog.showAndWait().ifPresent(rawName -> {
                             String name = rawName != null ? rawName.trim() : "";
 
                             if (name.isEmpty()) {
-                                showError("Nombre inválido.");
+                                showError(msg("explorer.name.invalid", "Nombre inválido."));
                                 return;
                             }
 
                             if (name.contains(java.io.File.separator) || name.contains("/")) {
-                                showError("El nombre no puede contener separadores de ruta.");
+                                showError(msg("explorer.name.separator", "El nombre no puede contener separadores de ruta."));
                                 return;
                             }
 
@@ -210,15 +235,15 @@ public class ProjectExplorerController {
 
                                     javafx.scene.control.Alert ok = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
                                     
-                                    ok.setTitle      ("Archivo creado");
+                                    ok.setTitle      (msg("explorer.newFile.created.title", "Archivo creado"));
                                     ok.setHeaderText (null);
-                                    ok.setContentText("Archivo creado: " + name);
+                                    ok.setContentText(msgFmt("explorer.newFile.created.content", "Archivo creado: {0}", name));
                                     ok.showAndWait   ();
                                 });
 
                             } catch (IOException ex) {
-                                AppLogger.error("ProjectExplorerController", "Error en setRootDirectory", ex);
-                                showError("Error al crear archivo: " + ex.getMessage());
+                                AppLogger.error("ProjectExplorerController", "Error al crear el archivo " + name, ex);
+                                showError(msgFmt("explorer.newFile.error", "Error al crear archivo: {0}", String.valueOf(ex.getMessage())));
                             }
                         });
                     }
@@ -232,22 +257,22 @@ public class ProjectExplorerController {
                     final File parent = (parent0 == null) ? rootDirectory : parent0;
                     
                     if (parent != null && parent.isDirectory()) {
-                        TextInputDialog dialog = new TextInputDialog("nueva_carpeta");
+                        TextInputDialog dialog = new TextInputDialog(msg("explorer.newFolder.defaultName", "nueva_carpeta"));
 
-                        dialog.setTitle("Nueva carpeta");
-                        dialog.setHeaderText("Crear nueva carpeta en " + parent.getName());
-                        dialog.setContentText("Nombre de la carpeta:");
+                        dialog.setTitle(msg("explorer.newFolder.title", "Nueva carpeta"));
+                        dialog.setHeaderText(msgFmt("explorer.newFolder.header", "Crear nueva carpeta en {0}", parent.getName()));
+                        dialog.setContentText(msg("explorer.newFolder.label", "Nombre de la carpeta:"));
 
                         dialog.showAndWait().ifPresent(rawName -> {
                             String name = rawName != null ? rawName.trim() : "";
 
                             if (name.isEmpty()) {
-                                showError("Nombre inválido.");
+                                showError(msg("explorer.name.invalid", "Nombre inválido."));
                                 return;
                             }
 
                             if (name.contains(java.io.File.separator) || name.contains("/")) {
-                                showError("El nombre no puede contener separadores de ruta.");
+                                showError(msg("explorer.name.separator", "El nombre no puede contener separadores de ruta."));
                                 return;
                             }
 
@@ -269,15 +294,15 @@ public class ProjectExplorerController {
 
                                     javafx.scene.control.Alert ok = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
                                     
-                                    ok.setTitle      ("Carpeta creada");
+                                    ok.setTitle      (msg("explorer.newFolder.created.title", "Carpeta creada"));
                                     ok.setHeaderText (null);
-                                    ok.setContentText("Carpeta creada: " + name);
+                                    ok.setContentText(msgFmt("explorer.newFolder.created.content", "Carpeta creada: {0}", name));
                                     ok.showAndWait   ();
                                 });
 
                             } catch (IOException ex) {
-                                AppLogger.error("ProjectExplorerController", "Error en setRootDirectory", ex);
-                                showError("Error al crear carpeta: " + ex.getMessage());
+                                AppLogger.error("ProjectExplorerController", "Error al crear la carpeta " + name, ex);
+                                showError(msgFmt("explorer.newFolder.error", "Error al crear carpeta: {0}", String.valueOf(ex.getMessage())));
                             }
                         });
                     }
@@ -294,12 +319,12 @@ public class ProjectExplorerController {
                     File target = getFileFromTreeItem(selected);
 
                     if (target == null || !target.isFile()) {
-                        showError("Selecciona un archivo ROM para ejecutar.");
+                        showError(msg("explorer.runRom.selectFile", "Selecciona un archivo ROM para ejecutar."));
                         return;
                     }
 
                     if (mainController == null) {
-                        showError("No hay controlador principal disponible para ejecutar la ROM.");
+                        showError(msg("explorer.runRom.unavailable", "No hay controlador principal disponible para ejecutar la ROM."));
                         return;
                     }
 
@@ -325,9 +350,6 @@ public class ProjectExplorerController {
 
                         if (ti != null) {
                             treeView.getSelectionModel().select(ti);
-                            System.out.println("[ProjectExplorer] Right-click on: " + ti.getFile());
-                        } else {
-                            System.out.println("[ProjectExplorer] Right-click on cell with no TreeItem");
                         }
                     }
                 });
@@ -337,11 +359,10 @@ public class ProjectExplorerController {
                     
                     try {
                         FileTreeItem ti = (FileTreeItem) getTreeItem();
-                        System.out.println("[ProjectExplorer] Context menu requested for: " + (ti != null ? ti.getFile() : "null"));
                         cellMenu.show(this, evt.getScreenX(), evt.getScreenY());
                         evt.consume();
                     } catch (Exception ex) {
-                        AppLogger.error("ProjectExplorerController", "Error en setRootDirectory", ex);
+                        AppLogger.error("ProjectExplorerController", "Error al mostrar el menú contextual", ex);
                     }
                 });
             }
@@ -617,7 +638,7 @@ public class ProjectExplorerController {
      */
     private void showError(String msg) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle("Error");
+        alert.setTitle(msg("alert.template.error.title", "Error"));
         alert.setHeaderText(null);
         alert.setContentText(msg);
         alert.showAndWait();
@@ -625,11 +646,11 @@ public class ProjectExplorerController {
 
     private boolean confirmDelete(File target) {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        String type = target.isDirectory() ? "carpeta" : "archivo";
-
-        alert.setTitle("Confirmar borrado");
-        alert.setHeaderText("Se va a borrar el " + type + ": " + target.getName());
-        alert.setContentText("Esta acción no se puede deshacer. ¿Quieres continuar?");
+        alert.setTitle(msg("explorer.delete.title", "Confirmar borrado"));
+        alert.setHeaderText(target.isDirectory()
+            ? msgFmt("explorer.delete.header.folder", "Se va a borrar la carpeta: {0}", target.getName())
+            : msgFmt("explorer.delete.header.file", "Se va a borrar el archivo: {0}", target.getName()));
+        alert.setContentText(msg("explorer.delete.content", "Esta acción no se puede deshacer. ¿Quieres continuar?"));
 
         Optional<ButtonType> result = alert.showAndWait();
         return result.isPresent() && result.get() == ButtonType.OK;
@@ -642,7 +663,7 @@ public class ProjectExplorerController {
         if (target == null) return;
 
         if (rootDirectory != null && target.getAbsolutePath().equals(rootDirectory.getAbsolutePath())) {
-            showError("No se puede borrar la carpeta raíz del proyecto.");
+            showError(msg("explorer.delete.root", "No se puede borrar la carpeta raíz del proyecto."));
             return;
         }
 
@@ -656,7 +677,7 @@ public class ProjectExplorerController {
             }
             refreshTree();
         } catch (IOException ex) {
-            showError("Error al borrar: " + ex.getMessage());
+            showError(msgFmt("explorer.delete.error", "Error al borrar: {0}", String.valueOf(ex.getMessage())));
         }
     }
 
@@ -667,36 +688,38 @@ public class ProjectExplorerController {
 
     private void renameTreeItem(FileTreeItem selected) {
         if (selected == null) {
-            showError("Selecciona un archivo o carpeta para renombrar.");
+            showError(msg("explorer.rename.select", "Selecciona un archivo o carpeta para renombrar."));
             return;
         }
 
         File target = getFileFromTreeItem(selected);
         if (target == null) {
-            showError("No se pudo resolver el elemento seleccionado.");
+            showError(msg("explorer.rename.unresolved", "No se pudo resolver el elemento seleccionado."));
             return;
         }
 
         if (rootDirectory != null && target.getAbsolutePath().equals(rootDirectory.getAbsolutePath())) {
-            showError("No se puede renombrar la carpeta raíz del proyecto.");
+            showError(msg("explorer.rename.root", "No se puede renombrar la carpeta raíz del proyecto."));
             return;
         }
 
         TextInputDialog dialog = new TextInputDialog(target.getName());
-        dialog.setTitle("Renombrar");
-        dialog.setHeaderText("Renombrar " + (target.isDirectory() ? "carpeta" : "archivo") + ": " + target.getName());
-        dialog.setContentText("Nuevo nombre:");
+        dialog.setTitle(msg("explorer.rename.title", "Renombrar"));
+        dialog.setHeaderText(target.isDirectory()
+            ? msgFmt("explorer.rename.header.folder", "Renombrar carpeta: {0}", target.getName())
+            : msgFmt("explorer.rename.header.file", "Renombrar archivo: {0}", target.getName()));
+        dialog.setContentText(msg("explorer.rename.label", "Nuevo nombre:"));
 
         dialog.showAndWait().ifPresent(rawName -> {
             String newName = rawName != null ? rawName.trim() : "";
 
             if (newName.isEmpty()) {
-                showError("Nombre inválido.");
+                showError(msg("explorer.name.invalid", "Nombre inválido."));
                 return;
             }
 
             if (newName.contains(java.io.File.separator) || newName.contains("/")) {
-                showError("El nombre no puede contener separadores de ruta.");
+                showError(msg("explorer.name.separator", "El nombre no puede contener separadores de ruta."));
                 return;
             }
 
@@ -712,7 +735,7 @@ public class ProjectExplorerController {
                 refreshTree();
                 javafx.application.Platform.runLater(() -> expandAndSelect(renamedTarget));
             } catch (IOException ex) {
-                showError("Error al renombrar: " + ex.getMessage());
+                showError(msgFmt("explorer.rename.error", "Error al renombrar: {0}", String.valueOf(ex.getMessage())));
             }
         });
     }
@@ -721,12 +744,12 @@ public class ProjectExplorerController {
         File directoryToOpen = resolveDirectoryToOpen(selectedPath);
 
         if (directoryToOpen == null) {
-            showError("No se pudo resolver el directorio para abrir.");
+            showError(msg("explorer.openDir.unresolved", "No se pudo resolver el directorio para abrir."));
             return;
         }
 
         if (!directoryToOpen.exists() || !directoryToOpen.isDirectory()) {
-            showError("El directorio no existe o no es válido: " + directoryToOpen.getAbsolutePath());
+            showError(msgFmt("explorer.openDir.invalid", "El directorio no existe o no es válido: {0}", directoryToOpen.getAbsolutePath()));
             return;
         }
 
@@ -739,7 +762,7 @@ public class ProjectExplorerController {
             // Fallback específico para Windows si Desktop no está disponible.
             new ProcessBuilder("explorer.exe", directoryToOpen.getAbsolutePath()).start();
         } catch (IOException | SecurityException ex) {
-            showError("No se pudo abrir el directorio: " + ex.getMessage());
+            showError(msgFmt("explorer.openDir.error", "No se pudo abrir el directorio: {0}", String.valueOf(ex.getMessage())));
         }
     }
 
