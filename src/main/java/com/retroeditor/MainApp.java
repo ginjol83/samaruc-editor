@@ -1,5 +1,6 @@
 package com.retroeditor;
 
+import com.retroeditor.service.AppLogger;
 import javafx.application.Application;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -46,7 +47,7 @@ public class MainApp extends Application {
 
             } catch (Throwable t) {
                 System.err.println("[Plugin] Failed to initialize PluginManager: " + t.getMessage());
-                t.printStackTrace();
+                AppLogger.error("MainApp", "Error en start", t);
             }
 
             // Añadir favicon
@@ -71,7 +72,7 @@ public class MainApp extends Application {
 
         } catch (Exception e) {
             System.out.println("Exception during FXML loading or stage setup:");
-            e.printStackTrace();
+            AppLogger.error("MainApp", "Error en start", e);
         }
     }
 
@@ -80,6 +81,7 @@ public class MainApp extends Application {
      * Entry point.
      */
     public static void main(String[] args) {
+        com.retroeditor.service.AppLogger.installUncaughtExceptionHandler();
         launch(args);
     }
 

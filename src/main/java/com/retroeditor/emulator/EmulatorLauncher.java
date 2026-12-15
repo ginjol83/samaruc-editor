@@ -1,5 +1,6 @@
 package com.retroeditor.emulator;
 
+import com.retroeditor.service.AppLogger;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
@@ -85,7 +86,7 @@ public class EmulatorLauncher {
                     }
                 }
             } catch (IOException ex) {
-                ex.printStackTrace();
+                AppLogger.error("EmulatorLauncher", "Error en launchJSpeccy", ex);
             }
         });
         es.shutdown();
@@ -134,7 +135,7 @@ public class EmulatorLauncher {
                     }
                 }
             } catch (IOException ex) {
-                ex.printStackTrace();
+                AppLogger.error("EmulatorLauncher", "Error en launchAltirra", ex);
             }
         });
         es.shutdown();
@@ -187,7 +188,7 @@ public class EmulatorLauncher {
                     }
                 }
             } catch (IOException ex) {
-                ex.printStackTrace();
+                AppLogger.error("EmulatorLauncher", "Error en launchVice", ex);
             }
         });
         es.shutdown();
@@ -285,7 +286,7 @@ public class EmulatorLauncher {
                     }
                 }
             } catch (IOException ex) {
-                ex.printStackTrace();
+                AppLogger.error("EmulatorLauncher", "Error en launchCap32", ex);
             }
         });
         es.shutdown();
@@ -348,7 +349,7 @@ public class EmulatorLauncher {
                     }
                 }
             } catch (IOException ex) {
-                ex.printStackTrace();
+                AppLogger.error("EmulatorLauncher", "Error en launchEmulicious", ex);
             }
         });
         es.shutdown();
@@ -436,7 +437,7 @@ public class EmulatorLauncher {
                     }
                 }
             } catch (IOException ex) {
-                ex.printStackTrace();
+                AppLogger.error("EmulatorLauncher", "Error en launchOpenMsx", ex);
             }
         });
         es.shutdown();
@@ -485,7 +486,7 @@ public class EmulatorLauncher {
                     }
                 }
             } catch (IOException ex) {
-                ex.printStackTrace();
+                AppLogger.error("EmulatorLauncher", "Error en launchMesen", ex);
             }
         });
         es.shutdown();

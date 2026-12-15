@@ -1,6 +1,7 @@
 
 package com.retroeditor.controller.projectExplorer;
 
+import com.retroeditor.service.AppLogger;
 import java.awt.Desktop;
 import java.io.File;
 import java.io.IOException;
@@ -216,7 +217,7 @@ public class ProjectExplorerController {
                                 });
 
                             } catch (IOException ex) {
-                                ex.printStackTrace();
+                                AppLogger.error("ProjectExplorerController", "Error en setRootDirectory", ex);
                                 showError("Error al crear archivo: " + ex.getMessage());
                             }
                         });
@@ -275,7 +276,7 @@ public class ProjectExplorerController {
                                 });
 
                             } catch (IOException ex) {
-                                ex.printStackTrace();
+                                AppLogger.error("ProjectExplorerController", "Error en setRootDirectory", ex);
                                 showError("Error al crear carpeta: " + ex.getMessage());
                             }
                         });
@@ -340,7 +341,7 @@ public class ProjectExplorerController {
                         cellMenu.show(this, evt.getScreenX(), evt.getScreenY());
                         evt.consume();
                     } catch (Exception ex) {
-                        ex.printStackTrace();
+                        AppLogger.error("ProjectExplorerController", "Error en setRootDirectory", ex);
                     }
                 });
             }

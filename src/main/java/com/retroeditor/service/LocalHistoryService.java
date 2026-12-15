@@ -43,7 +43,7 @@ public class LocalHistoryService {
                 }
             }
         } catch (Exception ex) {
-            ex.printStackTrace();
+            AppLogger.error("LocalHistoryService", "Error en recordSnapshot", ex);
         }
     }
 
@@ -63,7 +63,7 @@ public class LocalHistoryService {
                 }
             }
         } catch (Exception ex) {
-            ex.printStackTrace();
+            AppLogger.error("LocalHistoryService", "Error en getSnapshots", ex);
         }
         return entries;
     }

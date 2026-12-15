@@ -3,6 +3,7 @@ package com.retroeditor.controller.help;
 import java.net.URL;
 import java.util.ResourceBundle;
 
+import com.retroeditor.service.AppLogger;
 import com.retroeditor.service.UserActionMonitor;
 import com.retroeditor.util.AppInfo;
 
@@ -163,6 +164,36 @@ public class HelpController {
             1200,
             800
         );
+    }
+
+    /**
+     * Abre en el explorador de archivos la carpeta con {@code samaruc.log}, para adjuntarlo
+     * al informar de un fallo. Se hace en segundo plano: el explorador puede tardar en responder.
+     */
+    public void onOpenLogsFolder() {
+        java.nio.file.Path dir = AppLogger.logFile().directory();
+        Thread opener = new Thread(() -> {
+            try {
+                java.nio.file.Files.createDirectories(dir);
+                if (!java.awt.Desktop.isDesktopSupported()
+                        || !java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.OPEN)) {
+                    throw new java.io.IOException("Desktop.open no soportado");
+                }
+                java.awt.Desktop.getDesktop().open(dir.toFile());
+            } catch (Exception ex) {
+                AppLogger.error("HelpController", "No se pudo abrir la carpeta de registros " + dir, ex);
+                javafx.application.Platform.runLater(() -> {
+                    javafx.scene.control.Alert alert =
+                        new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+                    alert.setTitle(msg("menu.help.openLogs", "Abrir carpeta de registros"));
+                    alert.setHeaderText(null);
+                    alert.setContentText(msg("help.logs.location", "Los registros de Samaruc están en:") + "\n" + dir);
+                    alert.showAndWait();
+                });
+            }
+        }, "samaruc-open-logs");
+        opener.setDaemon(true);
+        opener.start();
     }
 
     private String fallbackHtml(String key, String fallback) {

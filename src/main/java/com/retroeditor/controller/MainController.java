@@ -335,6 +335,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     @FXML private MenuItem menuItemPluginManual;
     @FXML private MenuItem menuItemLicenses;
     @FXML private MenuItem menuItemCheckUpdates;
+    @FXML private MenuItem menuItemOpenLogs;
     @FXML private MenuItem menuItemCreditos;
     @FXML private MenuItem menuItemNuevoProyecto;
     @FXML private MenuItem menuItemAbrirProyecto;
@@ -584,7 +585,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                     gitPanelController.refreshLanguage();
                 });
             } catch (Exception ex) {
-                ex.printStackTrace();
+                AppLogger.error("MainController", "Error en initialize", ex);
             }
         });
         configModel.editorAppearanceProperty().addListener((obs, oldV, newV) -> {
@@ -653,7 +654,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             projectExplorerController.setMainController(this);
             mountInAnchor(projectExplorerAnchor, explorer);
         } catch (Exception e) {
-            e.printStackTrace();
+            AppLogger.error("MainController", "Error en initialize", e);
         }
 
         // Cargar StructureView
@@ -665,7 +666,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 mountInAnchor(structureViewAnchor, structure);
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            AppLogger.error("MainController", "Error en initialize", e);
         }
 
         // Cargar TodoView (TODO/FIXME del proyecto)
@@ -680,7 +681,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 todoViewController.setOnTodoSelectedCallback(this::openTodoItem);
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            AppLogger.error("MainController", "Error en initialize", e);
         }
 
         // Cargar el panel del asistente IA. El servicio vive aqui y no dentro del panel
@@ -705,7 +706,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 aiChatController.setLanguageService(new LanguageService(i18nDir));
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            AppLogger.error("MainController", "Error en initialize", e);
         }
 
         // Construir el menú Ver (visibilidad de menús, botones y panel inferior)
@@ -729,7 +730,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                     Stage owner = (Stage) scene.getWindow();
                     searchController = new SearchController(owner, tabPane, tabFileMap, editorModel, this, this, projectSearchService, textSearchService, fxUtils);
                 } catch (Exception ex) {
-                    ex.printStackTrace();
+                    AppLogger.error("MainController", "Error en initialize", ex);
                 }
             }
         });
@@ -937,6 +938,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemMesenDocs     != null) menuItemMesenDocs.setText(bundle.getString("menu.help.mesenDocs"));
         if (menuItemPluginManual  != null) menuItemPluginManual.setText(bundle.getString("menu.help.pluginsManual"));
         if (menuItemLicenses      != null) menuItemLicenses.setText(bundle.getString("menu.help.licenses"));
+        if (menuItemOpenLogs      != null) menuItemOpenLogs.setText(bundle.getString("menu.help.openLogs"));
         if (menuItemCheckUpdates  != null) menuItemCheckUpdates.setText(bundle.getString("menu.help.checkUpdates"));
         if (menuItemCreditos      != null) menuItemCreditos.setText(bundle.getString("menu.help.credits"));
         
@@ -1628,7 +1630,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                     persistSessionState();
                 }
             } catch (Exception ex) {
-                ex.printStackTrace();
+                AppLogger.error("MainController", "Error en setProyectoActual", ex);
             }
     }
 
@@ -1725,7 +1727,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 }
             }
         } catch (IOException ex) {
-            ex.printStackTrace();
+            AppLogger.error("MainController", "Error en openTodoItem", ex);
         }
     }
 
@@ -1866,7 +1868,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 }
             });
         } catch (Exception ex) {
-            ex.printStackTrace();
+            AppLogger.error("MainController", "Error en openFileInSecondaryTab", ex);
         }
     }
 
@@ -1969,7 +1971,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private void showOpenFileError(File file, Exception e) {
         String message = e != null && e.getMessage() != null ? e.getMessage() : "Error desconocido al abrir el archivo.";
         UserActionMonitor.errorOccurred("FILE_OPEN_EXPLORER", message);
-        if (e != null) e.printStackTrace();
+        if (e != null) AppLogger.error("MainController", "Error en showOpenFileError", e);
 
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle("Error al abrir archivo");
@@ -2160,7 +2162,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 try {
                     openFileInEditorTab(file, false);
                 } catch (IOException ex) {
-                    ex.printStackTrace();
+                    AppLogger.error("MainController", "Error en restoreSessionState", ex);
                 }
             }
 
@@ -2174,7 +2176,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 }
             }
         } catch (Exception ex) {
-            ex.printStackTrace();
+            AppLogger.error("MainController", "Error en restoreSessionState", ex);
         }
 
         // La pantalla de inicio solo se abre si no se ha restaurado ni proyecto
@@ -2294,7 +2296,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             try {
                 openFileInEditorTab(original, false);
             } catch (IOException ex) {
-                ex.printStackTrace();
+                AppLogger.error("MainController", "Error en restoreAutosavedFile", ex);
             }
             tab = findTabForFile(original);
         }
@@ -2346,7 +2348,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             configModel.setConfigProperty(LAST_SESSION_ACTIVE_FILE_PROPERTY, activeFilePath);
             configRepository.save(userConfigFile, configModel.toProperties());
         } catch (Exception ex) {
-            ex.printStackTrace();
+            AppLogger.error("MainController", "Error en persistSessionState", ex);
         }
     }
 
@@ -2651,7 +2653,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             e -> {
                 UserActionMonitor.errorOccurred("CONFIG_OPEN", e.getMessage());
                 System.err.println("[ERROR] No se pudo abrir la configuración:");
-                e.printStackTrace();
+                AppLogger.error("MainController", "Error en onOpenConfig", e);
                 Alert alert = new Alert(Alert.AlertType.ERROR);
                 alert.setTitle(bundle.getString("alert.config.open.title"));
                 alert.setHeaderText(bundle.getString("alert.config.open.header"));
@@ -2773,7 +2775,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 codeArea.setStyleSpans(0, syntaxHighlighter.computeHighlighting(
                         codeArea.getText(), file.getName(), dialect));
             } catch (Exception ex) {
-                ex.printStackTrace();
+                AppLogger.error("MainController", "Error en applyBasicDialectToTab", ex);
             }
         }
     }
@@ -4810,6 +4812,9 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private void onOpenLicenses()                             { helpController.onOpenThirdPartyLicenses(); }
 
     @FXML
+    private void onOpenLogsFolder()                           { helpController.onOpenLogsFolder(); }
+
+    @FXML
     private void onCheckForUpdates()                          { updateController.checkManually(); }
 
     @FXML
@@ -4915,7 +4920,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             }
             applyAiAvailability();
         } catch (Exception e) {
-            e.printStackTrace();
+            AppLogger.error("MainController", "Error en initAiFromSettings", e);
         }
     }
 
@@ -5835,7 +5840,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             if (in == null) return "";
             template = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException ex) {
-            ex.printStackTrace();
+            AppLogger.error("MainController", "Error en buildHomeHtml", ex);
             return "";
         }
 
@@ -5974,7 +5979,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 tab.setText(getHomeTabTitle());
                 hookHomeExternalLinks(tab);
             } catch (Exception ex) {
-                ex.printStackTrace();
+                AppLogger.error("MainController", "Error en refreshHomeTabLanguage", ex);
             }
             return;
         }

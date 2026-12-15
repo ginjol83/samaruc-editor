@@ -1,5 +1,6 @@
 package com.retroeditor.controller.tools;
 
+import com.retroeditor.service.AppLogger;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -349,7 +350,7 @@ public class TilemapEditorController {
                     markDirty();
                 }
             } catch (Exception ex) {
-                ex.printStackTrace();
+                AppLogger.error("TilemapEditorController", "Error en loadTileset", ex);
             }
         }
     }
@@ -610,7 +611,7 @@ public class TilemapEditorController {
                     onExported.accept(file);
                 }
             } catch (Exception ex) {
-                ex.printStackTrace();
+                AppLogger.error("TilemapEditorController", "Error en exportCode", ex);
             }
         }
     }

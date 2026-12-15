@@ -64,7 +64,7 @@ public class AutoSaveService {
             Files.writeString(snapshotPath, content, StandardCharsets.UTF_8);
             Files.writeString(metaPath, originalFile.getAbsolutePath(), StandardCharsets.UTF_8);
         } catch (IOException ex) {
-            ex.printStackTrace();
+            AppLogger.error("AutoSaveService", "Error en saveSnapshot", ex);
         }
     }
 
@@ -108,7 +108,7 @@ public class AutoSaveService {
                 }
             }
         } catch (IOException ex) {
-            ex.printStackTrace();
+            AppLogger.error("AutoSaveService", "Error en listRecoverable", ex);
         }
         return result;
     }

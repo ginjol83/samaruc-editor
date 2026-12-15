@@ -1,5 +1,6 @@
 package com.retroeditor.controller.editor;
 
+import com.retroeditor.service.AppLogger;
 import java.io.File;
 import java.io.IOException;
 import java.util.Map;
@@ -88,7 +89,7 @@ public class FileOptionsController {
                 editorModel.openFile(file);
             } catch (IOException e) {
                 UserActionMonitor.errorOccurred("FILE_OPEN", e.getMessage());
-                e.printStackTrace();
+                AppLogger.error("FileOptionsController", "Error en onOpenFile", e);
                 return null;
             }
 
@@ -139,7 +140,7 @@ public class FileOptionsController {
                 fxUtils.markTabSaved(tab, file.getName(), codeArea.getText());
                 return true;
             } catch (IOException e) {
-                e.printStackTrace();
+                AppLogger.error("FileOptionsController", "Error en onSaveFile", e);
                 return false;
             }
         } else {
@@ -195,7 +196,7 @@ public class FileOptionsController {
                 return true;
             } catch (IOException e) {
                 UserActionMonitor.errorOccurred("FILE_SAVE_AS", e.getMessage());
-                e.printStackTrace();
+                AppLogger.error("FileOptionsController", "Error en onSaveAsFile", e);
                 return false;
             }
         }

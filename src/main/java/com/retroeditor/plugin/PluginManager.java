@@ -129,12 +129,12 @@ public class PluginManager {
                         log("Loaded plugin: " + plugin.getName());
                     } catch (Throwable t) {
                         log("Failed to initialize plugin from " + jar.getName() + " -> " + t.getMessage());
-                        t.printStackTrace();
+                        AppLogger.error("PluginManager", "Error en loadPlugins", t);
                     }
                 }
             } catch (MalformedURLException e) {
                 log("Invalid plugin jar URL: " + jar.getAbsolutePath());
-                e.printStackTrace();
+                AppLogger.error("PluginManager", "Error en loadPlugins", e);
             }
         }
     }
@@ -242,7 +242,7 @@ public class PluginManager {
             log("Saved plugins properties to " + propsFile.getAbsolutePath());
         } catch (IOException e) {
             log("Failed to save plugins properties: " + e.getMessage());
-            e.printStackTrace();
+            AppLogger.error("PluginManager", "Error en setJarEnabled", e);
         }
     }
 

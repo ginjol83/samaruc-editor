@@ -7,19 +7,16 @@ import com.techsenger.jeditermfx.core.TtyConnector;
 import com.techsenger.jeditermfx.ui.JediTermFxWidget;
 
 import java.io.File;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import com.retroeditor.service.AppLogger;
 import com.retroeditor.util.BatchedLineDispatcher;
 
 import javafx.application.Platform;
@@ -44,44 +41,22 @@ public class TerminalController {
     /** Un despachador por área de salida (consola y debugger, que viven toda la sesión). */
     private final Map<StyleClassedTextArea, BatchedLineDispatcher> outputDispatchers = new HashMap<>();
 
-    private boolean enableLogging = false;
-    private PrintWriter logWriter;
-    private static final String LOG_FILE = "samaruc.log";
-    private static final DateTimeFormatter ISO_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    /** Copia las líneas de la consola al fichero de registro del usuario ({@link AppLogger#logFile()}). */
+    private volatile boolean enableLogging = false;
 
     public void setEnableLogging(boolean enabled) {
-        this.enableLogging = enabled;
+        if (enabled == enableLogging) return;
         if (enabled) {
-            initLogFile();
-        } else {
-            closeLogFile();
-        }
-    }
-
-    private void initLogFile() {
-        if (logWriter != null) return;
-        try {
-            logWriter = new PrintWriter(new FileWriter(LOG_FILE, true));
+            enableLogging = true;
             writeLog("--- SESION INICIADA ---");
-        } catch (IOException e) {
-            System.err.println("Error inicializando archivo de log: " + e.getMessage());
-        }
-    }
-
-    private void closeLogFile() {
-        if (logWriter != null) {
+        } else {
             writeLog("--- SESION FINALIZADA ---");
-            logWriter.close();
-            logWriter = null;
+            enableLogging = false;
         }
     }
 
-    private synchronized void writeLog(String text) {
-        if (logWriter != null) {
-            String timestamp = LocalDateTime.now().format(ISO_FORMATTER);
-            logWriter.println("[" + timestamp + "] " + text);
-            logWriter.flush();
-        }
+    private void writeLog(String text) {
+        AppLogger.logFile().append("CONSOLA", text);
     }
 
     /**

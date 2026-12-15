@@ -1,5 +1,6 @@
 package com.retroeditor.service.gameboy;
 
+import com.retroeditor.service.AppLogger;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ public class ModVgmImportService {
                 return parseGenericTracker(data);
             }
         } catch (Exception ex) {
-            ex.printStackTrace();
+            AppLogger.error("ModVgmImportService", "Error en importFile", ex);
             return List.of();
         }
     }

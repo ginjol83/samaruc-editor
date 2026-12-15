@@ -1,5 +1,6 @@
 package com.retroeditor.util;
 
+import com.retroeditor.service.AppLogger;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import java.io.File;
@@ -766,7 +767,7 @@ public class FXUtils {
                 }
                 applyBreadcrumbOverflow.run();
             } catch (Exception ex) {
-                ex.printStackTrace();
+                AppLogger.error("FXUtils", "Error en addTab", ex);
             }
         };
         Runnable refreshBreadcrumbIndex = () -> {
@@ -805,7 +806,7 @@ public class FXUtils {
                 StyleSpans<Collection<String>> combined = applyExtraStyles(baseSpans.get(), extras);
                 EditorViewport.preserve(area, () -> area.setStyleSpans(0, combined));
             } catch (Exception ex) {
-                ex.printStackTrace();
+                AppLogger.error("FXUtils", "Error en addTab", ex);
             }
         };
 
@@ -838,7 +839,7 @@ public class FXUtils {
                 refreshBreadcrumbIndex.run();
                 refreshExtras.run();
             } catch (Exception ex) {
-                ex.printStackTrace();
+                AppLogger.error("FXUtils", "Error en addTab", ex);
             } finally {
                 EditorViewport.restore(area, viewport);
             }
@@ -938,7 +939,7 @@ public class FXUtils {
                         codeArea.setStyleSpans(0, highlightingFor(syntaxHighlighter, tab, codeArea.getText(), title)));
                     updateMarkdownPreview(previewView, codeArea.getText(), title);
                 } catch (Exception ex) {
-                    ex.printStackTrace();
+                    AppLogger.error("FXUtils", "Error en addMarkdownTab", ex);
                 }
             });
 
@@ -1164,7 +1165,7 @@ public class FXUtils {
             return tab;
 
         } catch (Exception ex) {
-            ex.printStackTrace();
+            AppLogger.error("FXUtils", "Error en addHomeTab", ex);
             return null;
         }
     }
@@ -1193,7 +1194,7 @@ public class FXUtils {
             return tab;
 
         } catch (Exception ex) {
-            ex.printStackTrace();
+            AppLogger.error("FXUtils", "Error en addHomeTabContent", ex);
             return null;
         }
     }

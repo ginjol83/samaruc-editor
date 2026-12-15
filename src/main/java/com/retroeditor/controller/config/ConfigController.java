@@ -831,7 +831,7 @@ public class ConfigController {
 
             Desktop.getDesktop().open(pluginsDir);
 
-        } catch (Exception e) { e.printStackTrace(); }
+        } catch (Exception e) { AppLogger.error("ConfigController", "Error en onOpenPluginsFolder", e); }
     }
 
     /**
@@ -855,7 +855,7 @@ public class ConfigController {
 
                 refreshPluginsList();
 
-            } catch (Exception e) { e.printStackTrace(); }
+            } catch (Exception e) { AppLogger.error("ConfigController", "Error en onInstallPlugin", e); }
         }
     }
 
@@ -1123,7 +1123,7 @@ public class ConfigController {
                 });
             } catch (Exception e) {
                 System.err.println("Error al obtener catálogo de idiomas: " + e.getMessage());
-                e.printStackTrace();
+                AppLogger.error("ConfigController", "Error en onRefreshMarketplaceIdiomas", e);
                 Platform.runLater(() -> {
                     if (progressIdiomas != null) {
                         progressIdiomas.setVisible(false);
@@ -1185,7 +1185,7 @@ public class ConfigController {
                 });
             } catch (Exception e) {
                 System.err.println("Error al instalar idioma: " + e.getMessage());
-                e.printStackTrace();
+                AppLogger.error("ConfigController", "Error en onInstallMarketplaceIdioma", e);
                 Platform.runLater(() -> {
                     if (progressIdiomas != null) {
                         progressIdiomas.setVisible(false);
@@ -3228,7 +3228,7 @@ public class ConfigController {
             try {
                 area.setStyleSpans(0, previewHighlighter.computeHighlighting(sample, "preview." + extension));
             } catch (Exception ex) {
-                ex.printStackTrace();
+                AppLogger.error("ConfigController", "Error en buildThemePreview", ex);
             }
 
             Label caption = new Label(extension.toUpperCase(Locale.ROOT));
@@ -3447,7 +3447,7 @@ public class ConfigController {
             AppLogger.logMonitor("CONFIG", "Modo duplicado: " + created.getId());
         } catch (Exception ex) {
             AppLogger.logMonitor("CONFIG", "Error al duplicar modo: " + ex.getMessage());
-            ex.printStackTrace();
+            AppLogger.error("ConfigController", "Error en onDuplicateTheme", ex);
             showError("Error al duplicar modo: " + ex.getMessage());
         }
     }
@@ -3508,7 +3508,7 @@ public class ConfigController {
             showError("");
         } catch (Exception ex) {
             AppLogger.logMonitor("CONFIG", "Error al eliminar modo: " + ex.getMessage());
-            ex.printStackTrace();
+            AppLogger.error("ConfigController", "Error en onDeleteTheme", ex);
             showError("Error al eliminar modo: " + ex.getMessage());
         }
     }

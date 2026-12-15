@@ -14,6 +14,7 @@ public final class AppLogger {
     private static StyleClassedTextArea consoleArea;
     private static StyleClassedTextArea monitorArea;
     private static volatile ResourceBundle bundle;
+    private static volatile LogFile logFile = LogFile.atDefaultLocation();
 
     /* Constructor privado para evitar la instanciación */
     private AppLogger() {}
@@ -76,6 +77,48 @@ public final class AppLogger {
      * @param message Mensaje a registrar.
      */
     public static void logConsole(String message) { logConsole(i18n("log.tag.console.default", "consola"), message); }
+
+    /**
+     * Registra un error con su traza en la salida de error y, siempre, en el fichero de
+     * registro del usuario (aunque el guardado de logs de la consola esté desactivado).
+     *
+     * @param tag     origen del error, normalmente el nombre de la clase
+     * @param message qué se estaba haciendo; puede ser {@code null}
+     * @param error   la excepción; puede ser {@code null}
+     */
+    public static void error(String tag, String message, Throwable error) {
+        String text = "[" + (tag != null ? tag : "error") + "] "
+            + (message != null && !message.isBlank() ? message : String.valueOf(error));
+        System.err.println(text);
+        if (error != null) {
+            error.printStackTrace();
+        }
+        logFile.appendError(text, error);
+    }
+
+    /** Igual que {@link #error(String, String, Throwable)}, con el texto de la excepción como mensaje. */
+    public static void error(String tag, Throwable error) {
+        error(tag, null, error);
+    }
+
+    /** Fichero de registro en uso. */
+    public static LogFile logFile() {
+        return logFile;
+    }
+
+    /** Solo para tests: redirige el fichero de registro. */
+    static void setLogFile(LogFile file) {
+        logFile = java.util.Objects.requireNonNull(file, "file");
+    }
+
+    /**
+     * Registra en el fichero las excepciones que ningún código captura, incluidas las del
+     * hilo de JavaFX, sin cambiar lo que ya se hacía con ellas (mostrarlas por la salida de error).
+     */
+    public static void installUncaughtExceptionHandler() {
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) ->
+            error("uncaught", "Excepción no capturada en el hilo " + thread.getName(), error));
+    }
 
     static String i18n(String key, String fallback, Object... args) {
         String pattern = fallback;
