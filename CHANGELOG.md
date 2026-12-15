@@ -1,5 +1,23 @@
 # Changelog
 
+## Sin publicar
+
+### Añadido
+- **Actualizaciones desde la aplicación**: Samaruc comprueba al arrancar, como mucho una vez al día y sin avisos si no hay conexión, si hay una versión nueva en el repositorio de releases, y también desde **Ayuda > Buscar actualizaciones...**. El aviso muestra versión, fecha y novedades con las opciones *Actualizar ahora*, *Ver en la web*, *Omitir esta versión* y *Más tarde*. La comprobación al iniciar se puede desactivar en Configuración → Apariencia.
+- **Instalación de la actualización** (solo instalaciones hechas con el instalador de Windows): descarga el `.msi` con progreso y cancelación, lo verifica con el SHA-256 publicado por GitHub, ofrece guardar los archivos pendientes y cierra Samaruc para instalarlo con `msiexec /passive`. Sin huella publicada no se instala nada automáticamente. La propiedad `samaruc.update.repo` permite probarlo contra otro repositorio.
+- **CI de tests** en cada push y pull request a `develop` y `main`.
+
+### Cambiado
+- **El instalador fija su `UpgradeCode`** (`--win-upgrade-uuid`), el mismo que llevan todos los MSI publicados desde 1.2.0: una versión nueva sustituye siempre a la instalada.
+- **F6 (compilar y ejecutar)** decide lanzar el emulador por el código de salida del compilador, no por el texto de la consola, y la salida larga del compilador se pinta por lotes sin saturar la interfaz.
+- **Mensajes de compilación traducidos** a los cinco idiomas; los errores y avisos se colorean también en alemán, francés e italiano.
+- `BuildController` reparte su lógica en servicios con tests (`ToolchainLocator`, `CompileCommandService`, `CompilationRunner`, `CpcDiskImageService`, `MakeBuildService`, `BasicBuildService`, `RunTargetService`).
+
+### Corregido
+- **Imágenes de disco CPC estándar**: se lee el tamaño de pista de 16 bits, así que el catálogo y el comando de autoarranque de Caprice32 salen del directorio también en discos `MV - CPC`.
+- **`.sna` de Spectrum y `.dsk` de MSX**: se buscan con el nombre del fuente, no con el nombre recortado a 4 caracteres de CPC.
+- Apóstrofos en textos con parámetros de francés e italiano que se mostraban mal.
+
 ## 1.3.7 - 2026-12-10
 
 ### Añadido

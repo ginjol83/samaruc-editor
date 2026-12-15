@@ -75,6 +75,24 @@ No se publica ZIP porque `build-release.ps1` no genera ZIP. Tampoco se publican 
 - La versión de cada release debe ser **mayor** que la anterior: el instalador no sustituye una versión igual.
 - Para comprobarlo en un MSI generado: tabla `Property`, clave `UpgradeCode` (por ejemplo, con el objeto COM `WindowsInstaller.Installer` de PowerShell).
 
+### Actualización desde la aplicación
+
+Desde la versión que incluye **Ayuda > Buscar actualizaciones...**, Samaruc consulta `https://api.github.com/repos/ginjol83/samaruc-releases/releases/latest` (sin token) y depende de que cada release cumpla esto:
+
+- Tag `vX.Y.Z` con una versión **mayor** que la anterior. Los borradores y las prereleases se ignoran.
+- Un único asset `.msi` (`Samaruc-Setup-X.Y.Z.msi`), con un nombre simple, sin rutas.
+- El campo `digest` (`sha256:...`) que GitHub calcula para cada asset. Sin él, la aplicación no descarga nada y solo ofrece "Ver en la web".
+- El cuerpo de la release se muestra como "Novedades" en el aviso.
+
+El MSI se descarga en `%TEMP%\samaruc-updates\`, y el log de `msiexec` queda al lado (`Samaruc-Setup-X.Y.Z-install.log`). Ahí hay que mirar primero si una instalación falla.
+
+**Prueba de punta a punta** (máquina virtual o Windows Sandbox):
+
+1. Instalar la versión N (la primera que trae el actualizador) con su MSI.
+2. Publicar una versión N+1 en un repositorio de pruebas con la misma forma (tag, MSI y release no marcada como prerelease).
+3. Añadir `java-options=-Dsamaruc.update.repo=propietario/repositorio` en la sección `[JavaOptions]` de `C:\Program Files\Samaruc\app\Samaruc.cfg` de la instalación de pruebas.
+4. En Samaruc: **Ayuda > Buscar actualizaciones... > Actualizar ahora**. Al terminar debe quedar **un solo** Samaruc en "Aplicaciones", con la versión N+1, y conservarse `~/.retroeditor.properties` y `~/.samaruc-editor/`.
+
 ## Web de descargas
 
 El contenido está en `site/` y se publica tal cual en `gh-pages`:

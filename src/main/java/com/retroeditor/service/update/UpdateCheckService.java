@@ -32,9 +32,20 @@ import com.retroeditor.service.update.UpdateCheckResult.UpToDate;
  */
 public class UpdateCheckService {
 
+    /** Repositorio público donde se publican las releases. */
+    public static final String DEFAULT_REPOSITORY = "ginjol83/samaruc-releases";
+
+    private static final Pattern REPOSITORY_NAME = Pattern.compile("[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}");
+
     /** Release estable más reciente del repositorio público de distribución. */
-    public static final URI LATEST_RELEASE_URI =
-        URI.create("https://api.github.com/repos/ginjol83/samaruc-releases/releases/latest");
+    public static final URI LATEST_RELEASE_URI = latestReleaseUriFor(DEFAULT_REPOSITORY);
+
+    /**
+     * Propiedad de sistema para probar las actualizaciones contra otro repositorio de GitHub
+     * ({@code propietario/repositorio}), p. ej. con {@code java-options=-Dsamaruc.update.repo=...}
+     * en {@code app/Samaruc.cfg} de una instalación de pruebas. Un valor mal formado se ignora.
+     */
+    public static final String REPOSITORY_PROPERTY = "samaruc.update.repo";
 
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(20);
@@ -50,7 +61,19 @@ public class UpdateCheckService {
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build(),
             new ObjectMapper(),
-            LATEST_RELEASE_URI);
+            latestReleaseUriFor(System.getProperty(REPOSITORY_PROPERTY)));
+    }
+
+    /**
+     * Endpoint {@code releases/latest} de {@code repository}; el repositorio oficial si viene
+     * vacío o no tiene la forma {@code propietario/repositorio}.
+     */
+    static URI latestReleaseUriFor(String repository) {
+        String repo = repository == null ? "" : repository.strip();
+        if (!REPOSITORY_NAME.matcher(repo).matches() || repo.contains("..")) {
+            repo = DEFAULT_REPOSITORY;
+        }
+        return URI.create("https://api.github.com/repos/" + repo + "/releases/latest");
     }
 
     UpdateCheckService(HttpClient httpClient, ObjectMapper objectMapper, URI latestReleaseUri) {

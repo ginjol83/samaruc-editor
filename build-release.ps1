@@ -463,6 +463,17 @@ if (-not $SkipMvn) {
     Write-Host "[build-release] Copiando JAR a ${InputDir}: $MainJar"
 }
 
+# jpackage empaqueta todo lo que hay en --input: los JAR de versiones anteriores
+# acabarian en el classpath y en el instalador.
+if (Test-Path -LiteralPath $inputDirAbs) {
+    Get-ChildItem -LiteralPath $inputDirAbs -Filter 'samaruc-*.jar' -File |
+        Where-Object { $_.Name -ne $MainJar } |
+        ForEach-Object {
+            Write-Host "[build-release] Eliminando JAR antiguo de ${InputDir}: $($_.Name)"
+            Remove-Item -LiteralPath $_.FullName -Force
+        }
+}
+
 # ── PASO 2: validaciones ──────────────────────────────────────────────────────
 if (!(Test-Path -LiteralPath $mainJarAbs))    { throw "No existe el jar principal: $mainJarAbs" }
 if (!(Test-Path -LiteralPath $libsDirAbs))    { throw "No existe el directorio de librerias: $libsDirAbs" }

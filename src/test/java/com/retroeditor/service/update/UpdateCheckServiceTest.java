@@ -262,4 +262,26 @@ class UpdateCheckServiceTest {
         Failed failed = assertInstanceOf(Failed.class, offline.check("1.3.7"));
         assertEquals(Reason.NETWORK, failed.reason());
     }
+
+    @Test
+    void officialRepositoryIsTheDefault() {
+        assertEquals(URI.create("https://api.github.com/repos/ginjol83/samaruc-releases/releases/latest"),
+            UpdateCheckService.LATEST_RELEASE_URI);
+        assertEquals(UpdateCheckService.LATEST_RELEASE_URI, UpdateCheckService.latestReleaseUriFor(null));
+        assertEquals(UpdateCheckService.LATEST_RELEASE_URI, UpdateCheckService.latestReleaseUriFor("  "));
+    }
+
+    @Test
+    void aTestRepositoryCanBeChosen() {
+        assertEquals(URI.create("https://api.github.com/repos/someone/samaruc-test.releases/releases/latest"),
+            UpdateCheckService.latestReleaseUriFor(" someone/samaruc-test.releases "));
+    }
+
+    @Test
+    void malformedRepositoryNamesFallBackToTheOfficialOne() {
+        for (String bad : List.of("solo-nombre", "a/b/c", "../evil", "a/..", "a/b?x=1", "a/b#f", "evil.com/a b",
+                "https://evil.com/x")) {
+            assertEquals(UpdateCheckService.LATEST_RELEASE_URI, UpdateCheckService.latestReleaseUriFor(bad), bad);
+        }
+    }
 }

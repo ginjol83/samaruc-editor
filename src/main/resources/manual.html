@@ -112,7 +112,12 @@
   <h2>Contenido</h2>
   <ul>
     <li><a href="#introduccion">Introducción</a></li>
-    <li><a href="#instalacion">Instalación</a></li>
+    <li>
+      <a href="#instalacion">Instalación</a>
+      <ul>
+        <li><a href="#actualizaciones">Actualizaciones</a></li>
+      </ul>
+    </li>
     <li><a href="#interfaz">Interfaz</a></li>
     <li><a href="#gestion-proyectos">Gestión de proyectos</a></li>
     <li><a href="#edicion-codigo">Edición de código</a></li>
@@ -173,12 +178,24 @@ mvn install
 mvn javafx:run</code></pre>
 
 <h3>Instalación desde ejecutable</h3>
-<p>Si tienes el paquete ejecutable (.exe en Windows):</p>
+<p>En Windows, descarga el instalador de la última versión (<code>Samaruc-Setup-X.Y.Z.msi</code> o <code>.exe</code>) desde la página de releases:</p>
 <ul>
-  <li>Extrae el archivo <code>RetroEditor-win.zip</code>.</li>
-  <li>Ejecuta <code>RetroEditor.exe</code>.</li>
-  <li>No requiere instalación de Java (incluye runtime embebido).</li>
+  <li>Ejecuta el instalador y sigue los pasos. Windows pedirá permiso de administrador.</li>
+  <li>No requiere instalación de Java (incluye runtime embebido) y ya trae los kits de desarrollo y los emuladores.</li>
+  <li>Instalar una versión nueva sustituye a la anterior; no hace falta desinstalarla antes.</li>
+  <li>También se publica un <code>.jar</code> que se ejecuta con <code>java -jar samaruc-X.Y.Z.jar</code> (requiere Java 17 o superior).</li>
 </ul>
+
+<h3 id="actualizaciones">Actualizaciones</h3>
+<p>Samaruc comprueba al arrancar, como mucho una vez al día, si hay una versión nueva publicada. Si no hay conexión no muestra nada y lo vuelve a intentar en el siguiente arranque. También puedes comprobarlo cuando quieras desde <strong>Ayuda &gt; Buscar actualizaciones...</strong>.</p>
+<p>Cuando hay una versión nueva se muestra su número, la fecha y las novedades, con estas opciones:</p>
+<ul>
+  <li><strong>Actualizar ahora</strong> (solo si Samaruc se instaló con el instalador de Windows): descarga el instalador mostrando el progreso, comprueba que es exactamente el publicado (huella SHA-256) y, tras confirmar, cierra Samaruc e instala la versión nueva. Si hay archivos sin guardar, ofrece guardarlos antes. Windows puede pedir permiso de administrador; al terminar, vuelve a abrir Samaruc.</li>
+  <li><strong>Ver en la web</strong>: abre la página de la versión para descargarla a mano. Es la opción disponible si usas el <code>.jar</code>.</li>
+  <li><strong>Omitir esta versión</strong>: no vuelve a avisar de esa versión, pero sí de las siguientes.</li>
+  <li><strong>Más tarde</strong>: vuelve a avisar en otro arranque.</li>
+</ul>
+<p>La comprobación al iniciar se puede desactivar en <strong>Configuración &gt; Apariencia &gt; Buscar actualizaciones al iniciar</strong>. Al actualizar se conservan la configuración y los proyectos; los cambios hechos a mano dentro de la carpeta de instalación (por ejemplo, la configuración de un emulador incluido) pueden perderse.</p>
 
 <p class="back-to-index"><a href="#indice">↑ Volver al índice</a></p>
 
