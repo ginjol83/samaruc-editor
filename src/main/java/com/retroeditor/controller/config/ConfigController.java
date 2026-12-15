@@ -819,6 +819,10 @@ public class ConfigController {
         return bundle.containsKey(key) ? bundle.getString(key) : fallback;
     }
 
+    private String trFmt(String key, String fallback, Object... args) {
+        return java.text.MessageFormat.format(tr(key, fallback), args);
+    }
+
     /**
      * Abrir la carpeta de plugins en el explorador de archivos.
      * @param event
@@ -1131,8 +1135,8 @@ public class ConfigController {
                     }
                     btnRefreshIdiomas.setDisable(false);
                     Alert alert = new Alert(Alert.AlertType.ERROR);
-                    alert.setTitle("Error Marketplace");
-                    alert.setHeaderText("No se pudo descargar el catálogo de idiomas");
+                    alert.setTitle(tr("config.languages.downloadError.title", "Error Marketplace"));
+                    alert.setHeaderText(tr("config.languages.downloadError.header", "No se pudo descargar el catálogo de idiomas"));
                     alert.setContentText(e.getMessage());
                     alert.showAndWait();
                 });
@@ -1178,9 +1182,9 @@ public class ConfigController {
                     loadLanguageSelectionsFromConfig();
 
                     Alert alert = new Alert(Alert.AlertType.INFORMATION);
-                    alert.setTitle("Idioma instalado");
+                    alert.setTitle(tr("config.languages.installed.title", "Idioma instalado"));
                     alert.setHeaderText(null);
-                    alert.setContentText("El idioma " + item.name() + " ha sido instalado correctamente. Ya puedes seleccionarlo en el menú desplegable.");
+                    alert.setContentText(trFmt("config.languages.installed.content", "El idioma {0} ha sido instalado correctamente. Ya puedes seleccionarlo en el menú desplegable.", item.name()));
                     alert.showAndWait();
                 });
             } catch (Exception e) {
@@ -1193,8 +1197,8 @@ public class ConfigController {
                     }
                     btnInstallIdioma.setDisable(false);
                     Alert alert = new Alert(Alert.AlertType.ERROR);
-                    alert.setTitle("Error de instalación");
-                    alert.setHeaderText("No se pudo instalar el idioma");
+                    alert.setTitle(tr("config.languages.installError.title", "Error de instalación"));
+                    alert.setHeaderText(tr("config.languages.installError.header", "No se pudo instalar el idioma"));
                     alert.setContentText(e.getMessage());
                     alert.showAndWait();
                 });
@@ -1294,7 +1298,7 @@ public class ConfigController {
     @FXML
     public void onSaveWorkspace(ActionEvent event) {
         if (projectRoot == null || !projectRoot.isDirectory()) {
-            showError("No hay un proyecto activo para guardar el workspace.");
+            showError(tr("config.workspace.noProject", "No hay un proyecto activo para guardar el workspace."));
             return;
         }
 
@@ -1312,9 +1316,9 @@ public class ConfigController {
         showError("");
         
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Workspace Guardado");
+        alert.setTitle(tr("config.workspace.saved.title", "Workspace guardado"));
         alert.setHeaderText(null);
-        alert.setContentText("La configuración se ha guardado en workspace.json del proyecto.");
+        alert.setContentText(tr("config.workspace.saved.content", "La configuración se ha guardado en workspace.json del proyecto."));
         alert.showAndWait();
     }
 
@@ -1437,14 +1441,14 @@ public class ConfigController {
         String z88dkProfile     = resolveZ88dkProfileFromSelection(selectedCompilerLabel, getSelectedZ88dkProfile());
 
         if (selectedCompiler == null || selectedCompiler.isEmpty()) {
-            showError("Debe seleccionar un compilador.");
+            showError(tr("config.compiler.required", "Debe seleccionar un compilador."));
             return;
         }
 
         if (COMPILER_Z88DK.equals(selectedCompiler)) {
             String requiredPath = Z88DK_PROFILE_CPC.equals(z88dkProfile) ? cpcPath : spectrumPath;
             if (!requiredPath.isEmpty() && !(new File(requiredPath).exists())) {
-                showError("Debe especificar una ruta valida para el bin de Z88DK del perfil activo, o dejarla vacia para usar la copia integrada en libs/devkits/z88dk.");
+                showError(tr("config.compiler.z88dk.invalidPath", "Debe especificar una ruta válida para el bin de Z88DK del perfil activo, o dejarla vacía para usar la copia integrada en libs/devkits/z88dk."));
                 return;
             }
         }
@@ -2028,7 +2032,7 @@ public class ConfigController {
     public void onSeleccionarGccBin(ActionEvent event) {
         javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
 
-        chooser.setTitle("Seleccionar carpeta bin de GCC");
+        chooser.setTitle(trFmt("config.chooser.binFolder", "Seleccionar carpeta bin de {0}", "GCC"));
 
         File selectedDir = chooser.showDialog(txtGccBin.getScene().getWindow());
 
@@ -2095,7 +2099,7 @@ public class ConfigController {
     @FXML
     public void onSeleccionarCc65Bin(ActionEvent event) {
         javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
-        chooser.setTitle("Seleccionar carpeta bin de CC65");
+        chooser.setTitle(trFmt("config.chooser.binFolder", "Seleccionar carpeta bin de {0}", "CC65"));
         File selectedDir = chooser.showDialog(txtCc65Bin.getScene().getWindow());
         if (selectedDir != null) {
             txtCc65Bin.setText(selectedDir.getAbsolutePath());
@@ -2106,7 +2110,7 @@ public class ConfigController {
     @FXML
     public void onSeleccionarAltirraBin(ActionEvent event) {
         javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
-        chooser.setTitle("Seleccionar ejecutable de Altirra");
+        chooser.setTitle(trFmt("config.chooser.executable", "Seleccionar ejecutable de {0}", "Altirra"));
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Altirra Executable", "altirra64.exe", "altirra.exe", "*.exe"));
         File selectedFile = chooser.showOpenDialog(txtAltirraBin.getScene().getWindow());
         if (selectedFile != null) {
@@ -2118,7 +2122,7 @@ public class ConfigController {
     @FXML
     public void onSeleccionarViceBin(ActionEvent event) {
         javafx.stage.FileChooser chooser = new javafx.stage.FileChooser();
-        chooser.setTitle("Seleccionar ejecutable de VICE");
+        chooser.setTitle(trFmt("config.chooser.executable", "Seleccionar ejecutable de {0}", "VICE"));
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("VICE Executable", "x64sc.exe", "x64.exe", "x64sc", "x64", "*.exe"));
         File selectedFile = chooser.showOpenDialog(txtViceBin.getScene().getWindow());
         if (selectedFile != null) {
@@ -2436,7 +2440,7 @@ public class ConfigController {
     public void onSeleccionarSpectrumBin(ActionEvent event) {
         javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
 
-        chooser.setTitle("Seleccionar carpeta bin de Z88DK");
+        chooser.setTitle(trFmt("config.chooser.binFolder", "Seleccionar carpeta bin de {0}", "Z88DK"));
 
         File selectedDir = chooser.showDialog(txtSpectrumBin.getScene().getWindow());
 
@@ -2450,7 +2454,7 @@ public class ConfigController {
     public void onSeleccionarCpcBin(ActionEvent event) {
         javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
 
-        chooser.setTitle("Seleccionar carpeta bin de Z88DK (CPC)");
+        chooser.setTitle(trFmt("config.chooser.binFolder", "Seleccionar carpeta bin de {0}", "Z88DK (CPC)"));
 
         File selectedDir = chooser.showDialog(txtCpcBin.getScene().getWindow());
 
@@ -2464,7 +2468,7 @@ public class ConfigController {
     public void onSeleccionarSmsBin(ActionEvent event) {
         javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
 
-        chooser.setTitle("Seleccionar carpeta bin de Z88DK (SMS)");
+        chooser.setTitle(trFmt("config.chooser.binFolder", "Seleccionar carpeta bin de {0}", "Z88DK (SMS)"));
 
         File selectedDir = chooser.showDialog(txtSmsBin.getScene().getWindow());
 
@@ -2478,7 +2482,7 @@ public class ConfigController {
     public void onSeleccionarGgBin(ActionEvent event) {
         javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
 
-        chooser.setTitle("Seleccionar carpeta bin de Z88DK (Game Gear)");
+        chooser.setTitle(trFmt("config.chooser.binFolder", "Seleccionar carpeta bin de {0}", "Z88DK (Game Gear)"));
 
         File selectedDir = chooser.showDialog(txtGgBin.getScene().getWindow());
 
@@ -2492,7 +2496,7 @@ public class ConfigController {
     public void onSeleccionarMsxBin(ActionEvent event) {
         javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
 
-        chooser.setTitle("Seleccionar carpeta bin de Z88DK (MSX)");
+        chooser.setTitle(trFmt("config.chooser.binFolder", "Seleccionar carpeta bin de {0}", "Z88DK (MSX)"));
 
         File selectedDir = chooser.showDialog(txtMsxBin.getScene().getWindow());
 
@@ -2976,9 +2980,8 @@ public class ConfigController {
                 if (idx >= 0 && idx < marketplaceLanguages.size()) {
                     LanguageMarketplaceItem item = marketplaceLanguages.get(idx);
                     lblMarketplaceIdiomasInfo.setText(
-                        item.name() + " (" + item.languageCode() + ") v" + item.version() + "\n" +
-                        "Autor: " + item.author() + "\n" +
-                        "Descripción: " + item.description()
+                        trFmt("config.languages.details", "{0} ({1}) v{2}\nAutor: {3}\nDescripción: {4}",
+                            item.name(), item.languageCode(), item.version(), item.author(), item.description())
                     );
                 } else {
                     lblMarketplaceIdiomasInfo.setText(bundle.containsKey("marketplace.idiomas.select.info") 
@@ -3448,7 +3451,7 @@ public class ConfigController {
         } catch (Exception ex) {
             AppLogger.logMonitor("CONFIG", "Error al duplicar modo: " + ex.getMessage());
             AppLogger.error("ConfigController", "Error en onDuplicateTheme", ex);
-            showError("Error al duplicar modo: " + ex.getMessage());
+            showError(trFmt("config.theme.duplicate.error", "Error al duplicar modo: {0}", String.valueOf(ex.getMessage())));
         }
     }
 
@@ -3509,7 +3512,7 @@ public class ConfigController {
         } catch (Exception ex) {
             AppLogger.logMonitor("CONFIG", "Error al eliminar modo: " + ex.getMessage());
             AppLogger.error("ConfigController", "Error en onDeleteTheme", ex);
-            showError("Error al eliminar modo: " + ex.getMessage());
+            showError(trFmt("config.theme.delete.error", "Error al eliminar modo: {0}", String.valueOf(ex.getMessage())));
         }
     }
 

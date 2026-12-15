@@ -945,7 +945,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemCreditos      != null) menuItemCreditos.setText(bundle.getString("menu.help.credits"));
         
         if (lblFooter != null) {
-            lblFooter.setText("Desarrollado por Andres Gimenez © 2025 - v" + AppInfo.getVersion());
+            lblFooter.setText(msg("footer.copyright", "Desarrollado por Andres Gimenez © 2025") + " - v" + AppInfo.getVersion());
         }
         if (lblCursorPos != null) {
             fxUtils.setCursorStatusLabel(lblCursorPos);
@@ -1162,14 +1162,14 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         try {
             editorModel.openFile(file);
         } catch (IOException ex) {
-            terminalController.appendConsoleOutput("No se pudo recargar el archivo desde disco: " + ex.getMessage(), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("main.external.reloadFailed", "No se pudo recargar el archivo desde disco: {0}", String.valueOf(ex.getMessage())), consoleOutputArea);
             return false;
         }
         String fresh = editorModel.getFileContent(file);
         String reloaded = fresh != null ? fresh : "";
         codeArea.replaceText(reloaded);
         fxUtils.markTabSaved(tab, fxUtils.getDefaultFileName(tab), reloaded);
-        terminalController.appendConsoleOutput("Archivo recargado desde disco: " + file.getName(), consoleOutputArea);
+        terminalController.appendConsoleOutput(msgFmt("main.external.reloaded", "Archivo recargado desde disco: {0}", file.getName()), consoleOutputArea);
         return true;
     }
 
@@ -1206,14 +1206,14 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             case OVERWRITE -> {
                 boolean saved = fileOptionsController.onSaveFile(null, tabPane, tabFileMap, editorModel);
                 if (!saved) {
-                    terminalController.appendConsoleOutput("No se pudo guardar la versión del editor sobre el disco.", consoleOutputArea);
+                    terminalController.appendConsoleOutput(msg("main.external.overwriteFailed", "No se pudo guardar la versión del editor sobre el disco."), consoleOutputArea);
                     yield BuildSync.ABORT;
                 }
-                terminalController.appendConsoleOutput("Versión del editor guardada sobre el disco: " + file.getName(), consoleOutputArea);
+                terminalController.appendConsoleOutput(msgFmt("main.external.overwritten", "Versión del editor guardada sobre el disco: {0}", file.getName()), consoleOutputArea);
                 yield BuildSync.PROCEED_SYNCED;
             }
             case DISK_ONLY -> {
-                terminalController.appendConsoleOutput("Se compilará la versión del disco (el editor no se modifica): " + file.getName(), consoleOutputArea);
+                terminalController.appendConsoleOutput(msgFmt("main.external.diskOnly", "Se compilará la versión del disco (el editor no se modifica): {0}", file.getName()), consoleOutputArea);
                 yield BuildSync.PROCEED_SYNCED;
             }
             case CANCEL -> BuildSync.ABORT;
@@ -1227,7 +1227,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (sync == BuildSync.PROCEED_UNCHANGED) {
             boolean saved = fileOptionsController.onSaveFile(event, tabPane, tabFileMap, editorModel);
             if (!saved) {
-                terminalController.appendConsoleOutput("No se puede compilar: el archivo no está guardado.", consoleOutputArea);
+                terminalController.appendConsoleOutput(msg("build.compile.unsaved", "No se puede compilar: el archivo no está guardado."), consoleOutputArea);
                 return;
             }
         }
@@ -1258,7 +1258,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (sync == BuildSync.PROCEED_UNCHANGED) {
             boolean saved = fileOptionsController.onSaveFile(event, tabPane, tabFileMap, editorModel);
             if (!saved) {
-                terminalController.appendConsoleOutput("No se puede compilar: el archivo no está guardado.", consoleOutputArea);
+                terminalController.appendConsoleOutput(msg("build.compile.unsaved", "No se puede compilar: el archivo no está guardado."), consoleOutputArea);
                 return;
             }
         }
@@ -1939,14 +1939,14 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     }
 
     private OpenChoice askHowToOpenFile(File file) {
-        ButtonType openAsTextButton = new ButtonType("Abrir como texto");
-        ButtonType openWithSystemButton = new ButtonType("Abrir con aplicación del sistema");
+        ButtonType openAsTextButton = new ButtonType(msg("main.openMode.text", "Abrir como texto"));
+        ButtonType openWithSystemButton = new ButtonType(msg("main.openMode.system", "Abrir con aplicación del sistema"));
         ButtonType cancelButton = ButtonType.CANCEL;
 
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        alert.setTitle("Abrir archivo");
-        alert.setHeaderText("Selecciona cómo abrir: " + file.getName());
-        alert.setContentText("Este archivo puede no ser de texto. ¿Cómo quieres abrirlo?");
+        alert.setTitle(msg("main.openMode.title", "Abrir archivo"));
+        alert.setHeaderText(msgFmt("main.openMode.header", "Selecciona cómo abrir: {0}", file.getName()));
+        alert.setContentText(msg("main.openMode.content", "Este archivo puede no ser de texto. ¿Cómo quieres abrirlo?"));
         alert.getButtonTypes().setAll(openAsTextButton, openWithSystemButton, cancelButton);
 
         Optional<ButtonType> result = alert.showAndWait();
@@ -1971,13 +1971,13 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     }
 
     private void showOpenFileError(File file, Exception e) {
-        String message = e != null && e.getMessage() != null ? e.getMessage() : "Error desconocido al abrir el archivo.";
+        String message = e != null && e.getMessage() != null ? e.getMessage() : msg("main.openError.unknown", "Error desconocido al abrir el archivo.");
         UserActionMonitor.errorOccurred("FILE_OPEN_EXPLORER", message);
         if (e != null) AppLogger.error("MainController", "Error en showOpenFileError", e);
 
         Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle("Error al abrir archivo");
-        alert.setHeaderText(file != null ? file.getName() : "Archivo no disponible");
+        alert.setTitle(msg("main.openError.title", "Error al abrir archivo"));
+        alert.setHeaderText(file != null ? file.getName() : msg("main.openError.noFile", "Archivo no disponible"));
         alert.setContentText(message);
         alert.showAndWait();
     }
@@ -3238,7 +3238,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             fxUtils.markTabSaved(tab, fxUtils.getDefaultFileName(tab), codeArea.getText());
             return true;
         } catch (IOException ex) {
-            terminalController.appendConsoleOutput("No se conservar la versión del editor: " + ex.getMessage(), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("main.external.keepFailed", "No se pudo conservar la versión del editor: {0}", String.valueOf(ex.getMessage())), consoleOutputArea);
             return false;
         }
     }
@@ -3329,8 +3329,8 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (cap32Exe == null) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
             alert.setTitle("Caprice32");
-            alert.setHeaderText("No se encontró el emulador de CPC");
-            alert.setContentText("Ruta esperada: libs/emulators/cap32/cap32.exe");
+            alert.setHeaderText(msg("main.cap32.notFound.header", "No se encontró el emulador de CPC"));
+            alert.setContentText(msg("main.cap32.notFound.content", "Ruta esperada: libs/emulators/cap32/cap32.exe"));
             alert.showAndWait();
             return;
         }
@@ -3340,7 +3340,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         } catch (Exception ex) {
             Alert alert = new Alert(Alert.AlertType.ERROR);
             alert.setTitle("Caprice32");
-            alert.setHeaderText("No se pudo iniciar Caprice32");
+            alert.setHeaderText(msg("main.cap32.startFailed", "No se pudo iniciar Caprice32"));
             alert.setContentText(String.valueOf(ex.getMessage()));
             alert.showAndWait();
         }
@@ -3964,13 +3964,13 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         ZxScreenEditorController controller = getZxScreenEditorController(tab);
         if (controller == null || !controller.hasUnsavedChanges()) return true;
 
-        ButtonType save = new ButtonType("Guardar", ButtonBar.ButtonData.OK_DONE);
-        ButtonType discard = new ButtonType("Descartar", ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancel = new ButtonType("Cancelar", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType save = new ButtonType(msg("button.save", "Guardar"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType discard = new ButtonType(msg("main.unsaved.discard", "Descartar"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancel = new ButtonType(msg("dialog.template.cancel", "Cancelar"), ButtonBar.ButtonData.CANCEL_CLOSE);
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        alert.setTitle("Cerrar pantalla ZX");
-        alert.setHeaderText("Hay cambios sin guardar");
-        alert.setContentText("¿Qué quieres hacer con los cambios de la pantalla?");
+        alert.setTitle(msg("main.zxScreen.close.title", "Cerrar pantalla ZX"));
+        alert.setHeaderText(msg("main.unsaved.header", "Hay cambios sin guardar"));
+        alert.setContentText(msg("main.zxScreen.close.content", "¿Qué quieres hacer con los cambios de la pantalla?"));
         alert.getButtonTypes().setAll(save, discard, cancel);
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isEmpty() || result.get() == cancel) return false;
@@ -3987,13 +3987,13 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         TilemapEditorController tilemap = getTilemapEditorController(tab);
         if (tilemap == null || !tilemap.hasUnsavedChanges()) return true;
 
-        ButtonType save = new ButtonType("Guardar", ButtonBar.ButtonData.OK_DONE);
-        ButtonType discard = new ButtonType("Descartar", ButtonBar.ButtonData.OK_DONE);
-        ButtonType cancel = new ButtonType("Cancelar", ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonType save = new ButtonType(msg("button.save", "Guardar"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType discard = new ButtonType(msg("main.unsaved.discard", "Descartar"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancel = new ButtonType(msg("dialog.template.cancel", "Cancelar"), ButtonBar.ButtonData.CANCEL_CLOSE);
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        alert.setTitle("Cerrar tilemap");
-        alert.setHeaderText("Hay cambios sin guardar");
-        alert.setContentText("¿Qué quieres hacer con los cambios del tilemap?");
+        alert.setTitle(msg("main.tilemap.close.title", "Cerrar tilemap"));
+        alert.setHeaderText(msg("main.unsaved.header", "Hay cambios sin guardar"));
+        alert.setContentText(msg("main.tilemap.close.content", "¿Qué quieres hacer con los cambios del tilemap?"));
         alert.getButtonTypes().setAll(save, discard, cancel);
         Optional<ButtonType> result = alert.showAndWait();
         if (result.isEmpty() || result.get() == cancel) return false;
@@ -4030,10 +4030,10 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         ProjectStatisticsService.ProjectStats stats = statsService.calculateStats(currentProjectDir);
 
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Estadísticas del proyecto");
-        alert.setHeaderText("Estadísticas para: " + currentProjectDir.getName());
-        alert.setContentText(String.format(
-            "Archivos totales: %d\nLíneas de código (LOC): %d\nTamaño ROM / binarios: %d bytes\nArchivos de tiles/sprites: %d",
+        alert.setTitle(msg("main.stats.title", "Estadísticas del proyecto"));
+        alert.setHeaderText(msgFmt("main.stats.header", "Estadísticas para: {0}", currentProjectDir.getName()));
+        alert.setContentText(msgFmt("main.stats.content",
+            "Archivos totales: {0}\nLíneas de código (LOC): {1}\nTamaño ROM / binarios: {2} bytes\nArchivos de tiles/sprites: {3}",
             stats.getTotalFiles(),
             stats.getTotalLinesOfCode(),
             stats.getRomSizeBytes(),
@@ -5038,7 +5038,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         Optional<Path> executable = new OpenCodeRuntime(aiSettings).resolveExecutable();
         if (executable.isEmpty()) {
             terminalController.appendConsoleOutput(
-                    "opencode no esta instalado. Usa el menu IA para ver como instalarlo.", consoleOutputArea);
+                    msg("main.opencode.missing", "opencode no está instalado. Usa el menú IA para ver cómo instalarlo."), consoleOutputArea);
             return;
         }
         terminalController.executeCommandInTerminal(executable.get().toString());
@@ -5162,7 +5162,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemCreditos    != null) menuItemCreditos.setText(bundle.getString("menu.help.credits"));
         
         if (lblFooter != null) {
-            lblFooter.setText("Desarrollado por Andres Gimenez © 2025 - v" + AppInfo.getVersion());
+            lblFooter.setText(msg("footer.copyright", "Desarrollado por Andres Gimenez © 2025") + " - v" + AppInfo.getVersion());
         }
 
         updateOutputTabsI18n();
