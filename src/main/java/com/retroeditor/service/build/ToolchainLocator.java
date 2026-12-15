@@ -296,8 +296,9 @@ public final class ToolchainLocator {
         Process probe = null;
         try {
             ProcessBuilder pb = windows
-                ? new ProcessBuilder("cmd", "/c", "where", command)
-                : new ProcessBuilder("sh", "-c", "command -v " + command);
+                // El nombre va como argumento propio, nunca dentro del texto que interpreta un shell.
+                ? new ProcessBuilder("where", command)
+                : new ProcessBuilder("sh", "-c", "command -v \"$1\"", "sh", command);
             pb.redirectErrorStream(true);
             probe = pb.start();
             return probe.waitFor() == 0;

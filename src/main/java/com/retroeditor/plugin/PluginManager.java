@@ -311,7 +311,7 @@ public class PluginManager {
             PluginContext ctx = pluginContexts.get(p);
 
             if (ctx != null) {
-                try { ctx.unregisterAll(); } catch (Throwable ignored) {}
+                try { ctx.unregisterAll(); } catch (Throwable t) { log("Error unregistering " + p.getName() + ": " + t.getMessage()); }
             }
 
             URLClassLoader loader = pluginLoaders.get(p);
@@ -409,7 +409,9 @@ public class PluginManager {
 
         try {
             disablePlugins();
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            log("Error disabling plugins before reload: " + t.getMessage());
+        }
 
         loaded.clear();
         loadPlugins();
