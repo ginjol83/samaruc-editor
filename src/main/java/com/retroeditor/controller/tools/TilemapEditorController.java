@@ -67,6 +67,7 @@ public class TilemapEditorController {
     private File currentFile;
     private File sourceTilesetFile;
     private boolean dirty;
+    private ResourceBundle bundle;
     private boolean applyingDocument;
     private Runnable stateListener;
     private Node rootNode;
@@ -78,6 +79,7 @@ public class TilemapEditorController {
      * Crea la UI de la herramienta para mostrarla como pestaña del editor.
      */
     public Node createNode(File projectDir, ResourceBundle bundle, Consumer<File> onExported) {
+        this.bundle = bundle;
         return buildUi(projectDir, bundle, onExported);
     }
 
@@ -111,7 +113,7 @@ public class TilemapEditorController {
             applyDocument(document, file);
             return true;
         } catch (Exception ex) {
-            showError("Error al abrir", ex.getMessage());
+            showError(t("tool.tileEditor.openErrorTitle", "Error al abrir"), ex.getMessage());
             return false;
         }
     }
@@ -123,7 +125,7 @@ public class TilemapEditorController {
 
     public boolean saveProjectAs() {
         FileChooser chooser = new FileChooser();
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Tilemap Project (*.tilemap)", "*.tilemap"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(t("tool.tilemap.filter", "Tilemap Project (*.tilemap)"), "*.tilemap"));
         chooser.setInitialFileName("map.tilemap");
         File initialDirectory = currentFile != null ? currentFile.getParentFile() : null;
         if (initialDirectory != null && initialDirectory.isDirectory()) {
@@ -135,7 +137,7 @@ public class TilemapEditorController {
 
     private Node buildUi(File projectDir, ResourceBundle bundle, Consumer<File> onExported) {
         // Controles superiores
-        Button btnClear = new Button("Limpiar Mapa");
+        Button btnClear = new Button(t("tool.tilemap.clear", "Limpiar Mapa"));
         btnClear.setOnAction(e -> {
             for (int r = 0; r < mapHeight; r++) {
                 for (int c = 0; c < mapWidth; c++) {
@@ -148,19 +150,19 @@ public class TilemapEditorController {
             markDirty();
         });
 
-        Button btnLoadTileset = new Button("Cargar Tileset (PNG)");
+        Button btnLoadTileset = new Button(t("tool.tilemap.loadTileset", "Cargar Tileset (PNG)"));
         btnLoadTileset.setOnAction(e -> loadTileset(projectDir));
 
-        Button btnOpenProject = new Button("Abrir Proyecto");
+        Button btnOpenProject = new Button(t("tool.tilemap.open", "Abrir Proyecto"));
         btnOpenProject.setOnAction(e -> openProjectWithChooser(projectDir));
 
-        Button btnSaveProject = new Button("Guardar Proyecto");
+        Button btnSaveProject = new Button(t("tool.tilemap.save", "Guardar Proyecto"));
         btnSaveProject.setOnAction(e -> saveCurrentProject());
 
-        ToggleButton btnToggleCollision = new ToggleButton("Modo Colisión");
+        ToggleButton btnToggleCollision = new ToggleButton(t("tool.tilemap.collision", "Modo Colisión"));
         btnToggleCollision.selectedProperty().addListener((obs, oldV, newV) -> collisionMode = newV);
 
-        Button btnExportC = new Button("Exportar Código C");
+        Button btnExportC = new Button(t("tool.tilemap.exportC", "Exportar Código C"));
         btnExportC.setOnAction(e -> exportCode(projectDir, onExported));
 
         platformChoice = new ChoiceBox<>(FXCollections.observableArrayList(TilemapPlatform.values()));
@@ -180,11 +182,11 @@ public class TilemapEditorController {
         mapHeightSpinner = new Spinner<>(MIN_MAP_DIMENSION, MAX_MAP_DIMENSION, mapHeight);
         mapWidthSpinner.setPrefWidth(72);
         mapHeightSpinner.setPrefWidth(72);
-        Button btnApplySize = new Button("Aplicar Tamaño");
+        Button btnApplySize = new Button(t("tool.tilemap.applySize", "Aplicar Tamaño"));
         btnApplySize.setOnAction(e -> applyMapSize(mapWidthSpinner.getValue(), mapHeightSpinner.getValue()));
 
-        HBox toolbar = new HBox(10, new Label("Plataforma:"), platformChoice,
-                new Label("Mapa:"), mapWidthSpinner, new Label("x"), mapHeightSpinner, btnApplySize,
+        HBox toolbar = new HBox(10, new Label(t("tool.tileEditor.platform", "Plataforma:")), platformChoice,
+                new Label(t("tool.tilemap.map", "Mapa:")), mapWidthSpinner, new Label("x"), mapHeightSpinner, btnApplySize,
                 btnOpenProject, btnSaveProject, btnClear, btnLoadTileset, btnToggleCollision, btnExportC);
         toolbar.setPadding(new Insets(8));
 
@@ -201,7 +203,7 @@ public class TilemapEditorController {
         // Panel de selección de tile / paleta lateral
         VBox sidebar = new VBox(10);
         sidebar.setPadding(new Insets(10));
-        sidebar.getChildren().add(new Label("Seleccionar Tile:"));
+        sidebar.getChildren().add(new Label(t("tool.tilemap.selectTile", "Seleccionar Tile:")));
         
         tileListView.getItems().clear();
         refreshTileList();
@@ -250,7 +252,7 @@ public class TilemapEditorController {
         root.setTop(toolbar);
         root.setCenter(scrollMap);
         root.setRight(sidebar);
-        root.setBottom(new VBox(5, new Label("Código C Generado:"), codeOutputArea));
+        root.setBottom(new VBox(5, new Label(t("tool.tilemap.generatedCode", "Código C Generado:")), codeOutputArea));
         ((VBox)root.getBottom()).setPadding(new Insets(8));
         rootNode = root;
 
@@ -259,7 +261,7 @@ public class TilemapEditorController {
 
     private void openProjectWithChooser(File projectDir) {
         FileChooser chooser = new FileChooser();
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Tilemap Project (*.tilemap)", "*.tilemap"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(t("tool.tilemap.filter", "Tilemap Project (*.tilemap)"), "*.tilemap"));
         if (projectDir != null && projectDir.isDirectory()) {
             chooser.setInitialDirectory(projectDir);
         }
@@ -270,7 +272,9 @@ public class TilemapEditorController {
     private void applyMapSize(int newWidth, int newHeight) {
         if (newWidth < MIN_MAP_DIMENSION || newWidth > MAX_MAP_DIMENSION
                 || newHeight < MIN_MAP_DIMENSION || newHeight > MAX_MAP_DIMENSION) {
-            showError("Tamaño no válido", "Las dimensiones deben estar entre 1 y " + MAX_MAP_DIMENSION + ".");
+            showError(t("tool.tilemap.invalidSize.title", "Tamaño no válido"),
+                t("tool.tilemap.invalidSize.body", "Las dimensiones deben estar entre 1 y {0}.")
+                    .replace("{0}", String.valueOf(MAX_MAP_DIMENSION)));
             return;
         }
         if (newWidth == mapWidth && newHeight == mapHeight) return;
@@ -323,7 +327,7 @@ public class TilemapEditorController {
 
     private void loadTileset(File projectDir) {
         FileChooser chooser = new FileChooser();
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PNG Images", "*.png"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(t("tool.png.filterPng", "Imágenes PNG"), "*.png"));
         if (projectDir != null && projectDir.exists()) {
             chooser.setInitialDirectory(projectDir);
         }
@@ -573,7 +577,7 @@ public class TilemapEditorController {
             notifyStateChanged();
             return true;
         } catch (Exception ex) {
-            showError("Error al guardar", ex.getMessage());
+            showError(t("tool.tileEditor.saveErrorTitle", "Error al guardar"), ex.getMessage());
             return false;
         }
     }
@@ -588,17 +592,25 @@ public class TilemapEditorController {
         if (stateListener != null) stateListener.run();
     }
 
+    private String t(String key, String fallback) {
+        try {
+            if (bundle != null && bundle.containsKey(key)) return bundle.getString(key);
+        } catch (Exception ignored) {
+        }
+        return fallback;
+    }
+
     private void showError(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.ERROR);
         alert.setTitle(title);
         alert.setHeaderText(null);
-        alert.setContentText(message != null ? message : "Error desconocido.");
+        alert.setContentText(message != null ? message : t("tool.tilemap.unknownError", "Error desconocido."));
         alert.showAndWait();
     }
 
     private void exportCode(File projectDir, Consumer<File> onExported) {
         FileChooser chooser = new FileChooser();
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("C Source", "*.c"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(t("tool.tilemap.filterC", "C Source"), "*.c"));
         chooser.setInitialFileName("map.c");
         if (projectDir != null && projectDir.exists()) {
             chooser.setInitialDirectory(projectDir);

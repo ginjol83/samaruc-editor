@@ -100,11 +100,13 @@ public class GameBoyAudioEditorController {
     private boolean msxMode = false;
     private boolean nesMode = false;
     private boolean c64Mode = false;
+    private ResourceBundle bundle;
 
     /**
      * Crea la UI de la herramienta para mostrarla como pestaña del editor.
      */
     public Node createNode(File currentProjectDir, ResourceBundle bundle, Consumer<File> onExported) {
+        this.bundle = bundle;
         return buildUi(currentProjectDir, onExported);
     }
 
@@ -180,7 +182,7 @@ public class GameBoyAudioEditorController {
         comboPlatform.setPrefWidth(180);
 
         // ================= TAB 1: EFECTO DE SONIDO (SFX) =================
-        Tab tabSfx = new Tab("Efecto de Sonido (SFX)");
+        Tab tabSfx = new Tab(t("tool.gbAudio.tabSfx", "Efecto de Sonido (SFX)"));
         
         ComboBox<String> comboChannel = new ComboBox<>();
         comboChannel.getItems().addAll(GB_SFX_CHANNELS);
@@ -211,7 +213,7 @@ public class GameBoyAudioEditorController {
         spinDuration.setPrefWidth(100);
 
         TextField txtSymbol = new TextField("jump_sound");
-        CheckBox chkConst = new CheckBox("Incluir const");
+        CheckBox chkConst = new CheckBox(t("tool.gbAudio.includeConst", "Incluir const"));
         chkConst.setSelected(true);
 
         TextArea outputAreaSfx = new TextArea();
@@ -238,7 +240,7 @@ public class GameBoyAudioEditorController {
         spinDuration.valueProperty().addListener((obs, oldV, newV) -> updateSfxAction.run());
         chkConst.selectedProperty().addListener((obs, oldV, newV) -> updateSfxAction.run());
 
-        Button btnPlaySfx = new Button("Probar sonido (Preview)");
+        Button btnPlaySfx = new Button(t("tool.gbAudio.playSfx", "Probar sonido (Preview)"));
         btnPlaySfx.setOnAction(e -> {
             GameBoyAudioPlayer.SoundEngine engine = previewEngine();
             String ch = comboChannel.getValue();
@@ -249,23 +251,23 @@ public class GameBoyAudioEditorController {
             }
         });
 
-        Button btnCopySfx = new Button("Copiar código");
+        Button btnCopySfx = new Button(t("tool.tileEditor.copyCode", "Copiar código"));
         btnCopySfx.setOnAction(e -> {
             ClipboardContent content = new ClipboardContent();
             content.putString(outputAreaSfx.getText());
             Clipboard.getSystemClipboard().setContent(content);
         });
 
-        Button btnExportSfx = new Button("Exportar al proyecto");
+        Button btnExportSfx = new Button(t("tool.tileEditor.exportProject", "Exportar al proyecto"));
         btnExportSfx.setOnAction(e -> exportCode(currentProjectDir, txtSymbol.getText(), outputAreaSfx.getText(), onExported));
 
         VBox formSfx = new VBox(10,
-            new HBox(10, new Label("Canal APU:"), comboChannel),
-            new HBox(10, new Label("Frecuencia:"), sliderFreq, lblFreqVal),
-            new HBox(10, new Label("Volumen (0-15):"), sliderVol, lblVolVal),
-            new HBox(10, new Label("Duty Cycle:"), comboDuty),
-            new HBox(10, new Label("Duración (ms):"), spinDuration),
-            new HBox(10, new Label("Símbolo C:"), txtSymbol, chkConst),
+            new HBox(10, new Label(t("tool.gbAudio.apuChannel", "Canal APU:")), comboChannel),
+            new HBox(10, new Label(t("tool.gbAudio.frequency", "Frecuencia:")), sliderFreq, lblFreqVal),
+            new HBox(10, new Label(t("tool.gbAudio.volume015", "Volumen (0-15):")), sliderVol, lblVolVal),
+            new HBox(10, new Label(t("tool.gbAudio.dutyCycle", "Duty Cycle:")), comboDuty),
+            new HBox(10, new Label(t("tool.gbAudio.durationMs", "Duración (ms):")), spinDuration),
+            new HBox(10, new Label(t("tool.gbAudio.symbol", "Símbolo C:")), txtSymbol, chkConst),
             new HBox(10, btnPlaySfx, btnCopySfx, btnExportSfx)
         );
         formSfx.setPadding(new Insets(12));
@@ -274,7 +276,7 @@ public class GameBoyAudioEditorController {
 
 
         // ================= TAB 2: TRACKER / TIMELINE INTERACTIVO + IMPORTADOR =================
-        Tab tabMelody = new Tab("Tracker / Importador .MOD/.VGM");
+        Tab tabMelody = new Tab(t("tool.gbAudio.tabTracker", "Tracker / Importador .MOD/.VGM"));
 
         ComboBox<String> comboMelodyChannel = new ComboBox<>();
         comboMelodyChannel.getItems().addAll(CHANNELS);
@@ -506,12 +508,12 @@ public class GameBoyAudioEditorController {
             }
         };
 
-        Button btnAddNote = new Button("Añadir Nota");
-        Button btnRemoveNote = new Button("Eliminar Nota");
-        Button btnClearMelody = new Button("Limpiar Tracker");
-        Button btnImportTracker = new Button("📥 Importar Tracker (.mod / .vgm)...");
-        Button btnMoveUp = new Button("▲ Subir");
-        Button btnMoveDown = new Button("▼ Bajar");
+        Button btnAddNote = new Button(t("tool.gbAudio.addNote", "Añadir Nota"));
+        Button btnRemoveNote = new Button(t("tool.gbAudio.removeNote", "Eliminar Nota"));
+        Button btnClearMelody = new Button(t("tool.gbAudio.clearTracker", "Limpiar Tracker"));
+        Button btnImportTracker = new Button(t("tool.gbAudio.importTracker", "📥 Importar Tracker (.mod / .vgm)..."));
+        Button btnMoveUp = new Button(t("tool.gbAudio.moveUp", "▲ Subir"));
+        Button btnMoveDown = new Button(t("tool.gbAudio.moveDown", "▼ Bajar"));
 
         btnAddNote.setOnAction(e -> {
             String ch = comboMelodyChannel.getValue();
@@ -558,10 +560,10 @@ public class GameBoyAudioEditorController {
 
         btnImportTracker.setOnAction(e -> {
             FileChooser chooser = new FileChooser();
-            chooser.setTitle("Importar archivo Tracker (.mod / .vgm)");
+            chooser.setTitle(t("tool.gbAudio.importTitle", "Importar archivo Tracker (.mod / .vgm)"));
             chooser.getExtensionFilters().addAll(
-                new FileChooser.ExtensionFilter("Tracker Files (*.mod, *.vgm, *.vgz)", "*.mod", "*.vgm", "*.vgz"),
-                new FileChooser.ExtensionFilter("Todos los archivos (*.*)", "*.*")
+                new FileChooser.ExtensionFilter(t("tool.gbAudio.trackerFilter", "Tracker Files (*.mod, *.vgm, *.vgz)"), "*.mod", "*.vgm", "*.vgz"),
+                new FileChooser.ExtensionFilter(t("tool.gbAudio.allFiles", "Todos los archivos (*.*)"), "*.*")
             );
             File initialDir = currentProjectDir;
             if (initialDir == null || !initialDir.exists() || !initialDir.isDirectory()) {
@@ -575,9 +577,9 @@ public class GameBoyAudioEditorController {
                 if (imported != null && !imported.isEmpty()) {
                     melodyNotesList.setAll(imported);
                     drawTrackerGrid.run();
-                    showAlert("Importación exitosa", "Se han importado " + imported.size() + " notas del archivo tracker.", Alert.AlertType.INFORMATION, currentWindow());
+                    showAlert(t("tool.gbAudio.imported.title", "Importación completada"), fmt(t("tool.gbAudio.imported.body", "Se han importado {0} notas del archivo tracker."), imported.size()), Alert.AlertType.INFORMATION, currentWindow());
                 } else {
-                    showAlert("Aviso", "No se pudieron extraer notas del archivo seleccionado.", Alert.AlertType.WARNING, currentWindow());
+                    showAlert(t("tool.gbAudio.noNotes.title", "Aviso"), t("tool.gbAudio.noNotes.body", "No se pudieron extraer notas del archivo seleccionado."), Alert.AlertType.WARNING, currentWindow());
                 }
             }
         });
@@ -603,7 +605,7 @@ public class GameBoyAudioEditorController {
         });
 
         TextField txtMelodySymbol = new TextField("background_music");
-        CheckBox chkMelodyConst = new CheckBox("Incluir const");
+        CheckBox chkMelodyConst = new CheckBox(t("tool.gbAudio.includeConst", "Incluir const"));
         chkMelodyConst.setSelected(true);
 
         TextArea outputAreaMelody = new TextArea();
@@ -621,7 +623,7 @@ public class GameBoyAudioEditorController {
         txtMelodySymbol.textProperty().addListener((obs, oldV, newV) -> updateMelodyCode.run());
         chkMelodyConst.selectedProperty().addListener((obs, oldV, newV) -> updateMelodyCode.run());
 
-        Button btnPlayMelody = new Button("▶ Reproducir Tracker (Timeline)");
+        Button btnPlayMelody = new Button(t("tool.gbAudio.playTracker", "▶ Reproducir Tracker (Timeline)"));
         btnPlayMelody.setOnAction(e -> {
             audioPlayer.playMelody(melodyNotesList, previewEngine());
             startTime[0] = System.nanoTime();
@@ -629,23 +631,23 @@ public class GameBoyAudioEditorController {
             playheadTimer.start();
         });
 
-        Button btnCopyMelody = new Button("Copiar código");
+        Button btnCopyMelody = new Button(t("tool.tileEditor.copyCode", "Copiar código"));
         btnCopyMelody.setOnAction(e -> {
             ClipboardContent content = new ClipboardContent();
             content.putString(outputAreaMelody.getText());
             Clipboard.getSystemClipboard().setContent(content);
         });
 
-        Button btnExportMelody = new Button("Exportar melodía al proyecto");
+        Button btnExportMelody = new Button(t("tool.gbAudio.exportMelody", "Exportar melodía al proyecto"));
         btnExportMelody.setOnAction(e -> exportCode(currentProjectDir, txtMelodySymbol.getText(), outputAreaMelody.getText(), onExported));
 
         VBox formMelody = new VBox(10,
-            new HBox(10, new Label("Canal:"), comboMelodyChannel, new Label("Nota:"), comboNotes),
-            new HBox(10, new Label("Duración(ms):"), spinMelodyDuration, new Label("Volumen:"), spinMelodyVol, new Label("Duty:"), comboMelodyDuty, btnAddNote),
+            new HBox(10, new Label(t("tool.gbAudio.channel", "Canal:")), comboMelodyChannel, new Label(t("tool.gbAudio.note", "Nota:")), comboNotes),
+            new HBox(10, new Label(t("tool.gbAudio.durationMsShort", "Duración(ms):")), spinMelodyDuration, new Label(t("tool.gbAudio.volume", "Volumen:")), spinMelodyVol, new Label(t("tool.gbAudio.duty", "Duty:")), comboMelodyDuty, btnAddNote),
             new HBox(10, btnRemoveNote, btnImportTracker, btnMoveUp, btnMoveDown, btnClearMelody),
             listViewNotes,
             trackerScroll,
-            new HBox(10, new Label("Símbolo C:"), txtMelodySymbol, chkMelodyConst),
+            new HBox(10, new Label(t("tool.gbAudio.symbol", "Símbolo C:")), txtMelodySymbol, chkMelodyConst),
             new HBox(10, btnPlayMelody, btnCopyMelody, btnExportMelody)
         );
         formMelody.setPadding(new Insets(12));
@@ -698,7 +700,7 @@ public class GameBoyAudioEditorController {
         };
         comboPlatform.setOnAction(e -> applyPlatform.run());
 
-        HBox platformBar = new HBox(10, new Label("Plataforma:"), comboPlatform);
+        HBox platformBar = new HBox(10, new Label(t("tool.tileEditor.platform", "Plataforma:")), comboPlatform);
         platformBar.setPadding(new Insets(12, 12, 0, 12));
 
         BorderPane root = new BorderPane(tabPane);
@@ -725,7 +727,7 @@ public class GameBoyAudioEditorController {
         }
 
         FileChooser chooser = new FileChooser();
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("C / Header", "*.c", "*.h"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(t("tool.png.filterC", "Cabecera / fuente C"), "*.c", "*.h"));
         try { chooser.setInitialDirectory(initialDir); } catch (Exception ignored) {}
         chooser.setInitialFileName((symbol == null || symbol.isBlank() ? "sound" : symbol) + ".c");
 
@@ -737,8 +739,24 @@ public class GameBoyAudioEditorController {
             lastUsedDirectory = selected.getParentFile();
             if (onExported != null) onExported.accept(selected);
         } catch (Exception ex) {
-            showAlert("Error de exportación", "No se pudo exportar: " + ex.getMessage(), Alert.AlertType.ERROR, currentWindow());
+            showAlert(t("tool.tileEditor.exportErrorTitle", "Error de exportación"), t("tool.png.exportError", "No se pudo exportar: ") + ex.getMessage(), Alert.AlertType.ERROR, currentWindow());
         }
+    }
+
+    private static String fmt(String pattern, Object... args) {
+        try {
+            return java.text.MessageFormat.format(pattern, args);
+        } catch (IllegalArgumentException ex) {
+            return pattern;
+        }
+    }
+
+    private String t(String key, String fallback) {
+        try {
+            if (bundle != null && bundle.containsKey(key)) return bundle.getString(key);
+        } catch (Exception ignored) {
+        }
+        return fallback;
     }
 
     private void showAlert(String title, String content, Alert.AlertType type, Window owner) {

@@ -195,7 +195,7 @@ public class PngToRetroConverterController {
 
         selectButton.setOnAction(e -> {
             FileChooser chooser = new FileChooser();
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PNG images", "*.png"));
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(msg("tool.png.filterPng", "Imágenes PNG"), "*.png"));
             if (currentProjectDir != null && currentProjectDir.isDirectory()) {
                 chooser.setInitialDirectory(currentProjectDir);
             }
@@ -371,17 +371,17 @@ public class PngToRetroConverterController {
 
     private void exportToProject(File currentProjectDir, TextArea output, Consumer<File> onExported) {
         if (currentProjectDir == null || !currentProjectDir.exists()) {
-            showAlert(Alert.AlertType.WARNING, "Proyecto no abierto",
-                    "Abre un proyecto para poder exportar el codigo.");
+            showAlert(Alert.AlertType.WARNING, msg("alert.project.notOpen.title", "Proyecto no abierto"),
+                    msg("tool.png.noProject", "Abre un proyecto para poder exportar el código."));
             return;
         }
         if (generatedCode.isEmpty()) {
-            showAlert(Alert.AlertType.WARNING, "Conversion no valida",
-                    "Selecciona un PNG y espera a que termine la conversion.");
+            showAlert(Alert.AlertType.WARNING, msg("tool.png.invalidConversion.title", "Conversión no válida"),
+                    msg("tool.png.invalidConversion.wait", "Selecciona un PNG y espera a que termine la conversión."));
             return;
         }
         FileChooser chooser = new FileChooser();
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("C Header / Source", "*.h", "*.c"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(msg("tool.png.filterC", "Cabecera / fuente C"), "*.h", "*.c"));
         chooser.setInitialDirectory(currentProjectDir);
         chooser.setInitialFileName("image_data.h");
         File selected = chooser.showSaveDialog(currentWindow());
@@ -390,13 +390,14 @@ public class PngToRetroConverterController {
         }
         try {
             Files.write(selected.toPath(), output.getText().getBytes(StandardCharsets.UTF_8));
-            showAlert(Alert.AlertType.INFORMATION, "Exportado", "Codigo exportado a: " + selected.getName());
+            showAlert(Alert.AlertType.INFORMATION, msg("tool.png.exported.title", "Exportado"),
+                msg("tool.png.exported.code", "Código exportado a: ") + selected.getName());
             if (onExported != null) {
                 onExported.accept(selected);
             }
             requestClose();
         } catch (IOException ex) {
-            showAlert(Alert.AlertType.ERROR, "Error", "No se pudo exportar: " + ex.getMessage());
+            showAlert(Alert.AlertType.ERROR, "Error", msg("tool.png.exportError", "No se pudo exportar: ") + ex.getMessage());
         }
     }
 

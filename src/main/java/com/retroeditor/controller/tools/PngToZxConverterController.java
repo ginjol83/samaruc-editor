@@ -53,11 +53,13 @@ public class PngToZxConverterController {
 
     private Node rootNode;
     private Runnable closeHandler;
+    private ResourceBundle bundle;
 
     /**
      * Crea la UI de la herramienta para mostrarla como pestaña del editor.
      */
     public Node createNode(File currentProjectDir, ResourceBundle bundle, Consumer<File> onExported) {
+        this.bundle = bundle;
         return buildUi(currentProjectDir, bundle, onExported);
     }
 
@@ -174,7 +176,7 @@ public class PngToZxConverterController {
         // === EVENT HANDLERS ===
         btnSelectFile.setOnAction(e -> {
             FileChooser chooser = new FileChooser();
-            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PNG images", "*.png"));
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(t("tool.png.filterPng", "Imágenes PNG"), "*.png"));
             if (currentProjectDir != null && currentProjectDir.isDirectory()) {
                 chooser.setInitialDirectory(currentProjectDir);
             }
@@ -264,7 +266,7 @@ public class PngToZxConverterController {
                               CheckBox chkIncludeConst, CheckBox chkIncludeDefines,
                               ComboBox<ConversionMode> comboMode, CheckBox chkUseBrightPalette) {
         if (selectedPng == null) {
-            outputArea.setText("Selecciona un PNG primero");
+            outputArea.setText(t("tool.png.selectFirst", "Selecciona un PNG primero"));
             drawPreviewError(canvas);
             return;
         }
@@ -381,7 +383,7 @@ public class PngToZxConverterController {
         gc.fillRect(0, 0, canvas.getWidth(), canvas.getHeight());
         gc.setFill(Color.GRAY);
         gc.setFont(javafx.scene.text.Font.font(12));
-        gc.fillText("PNG no válido", 50, 50);
+        gc.fillText(t("tool.png.invalid", "PNG no válido"), 50, 50);
     }
 
     private void copyToClipboard(TextArea outputArea) {
@@ -398,24 +400,24 @@ private void exportToProject(File currentProjectDir, TextArea outputArea,
         if (currentProjectDir == null || !currentProjectDir.exists()) {
             Alert alert = new Alert(Alert.AlertType.WARNING);
             alert.initOwner(currentWindow());
-            alert.setTitle("Proyecto no abierto");
-            alert.setContentText("Abre un proyecto para poder exportar el código.");
+            alert.setTitle(t("alert.project.notOpen.title", "Proyecto no abierto"));
+            alert.setContentText(t("tool.png.noProject", "Abre un proyecto para poder exportar el código."));
             alert.showAndWait();
             return;
         }
 
         String code = outputArea.getText();
-        if (code.isEmpty() || code.startsWith("ERROR")) {
+        if (selectedPng == null || code.isEmpty() || code.startsWith("ERROR")) {
             Alert alert = new Alert(Alert.AlertType.WARNING);
             alert.initOwner(currentWindow());
-            alert.setTitle("Conversión no válida");
-            alert.setContentText("Realiza una conversión válida antes de exportar.");
+            alert.setTitle(t("tool.png.invalidConversion.title", "Conversión no válida"));
+            alert.setContentText(t("tool.png.invalidConversion.body", "Realiza una conversión válida antes de exportar."));
             alert.showAndWait();
             return;
         }
 
         FileChooser chooser = new FileChooser();
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("C Header / Source", "*.h", "*.c"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(t("tool.png.filterC", "Cabecera / fuente C"), "*.h", "*.c"));
         chooser.setInitialDirectory(currentProjectDir);
         chooser.setInitialFileName("bitmap.h");
 
@@ -426,8 +428,8 @@ private void exportToProject(File currentProjectDir, TextArea outputArea,
             Files.write(selected.toPath(), code.getBytes(StandardCharsets.UTF_8));
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
             alert.initOwner(currentWindow());
-            alert.setTitle("Exportado");
-            alert.setContentText("Código exportado a: " + selected.getName());
+            alert.setTitle(t("tool.png.exported.title", "Exportado"));
+            alert.setContentText(t("tool.png.exported.code", "Código exportado a: ") + selected.getName());
             alert.showAndWait();
 
             onExported.accept(selected);
@@ -436,9 +438,13 @@ private void exportToProject(File currentProjectDir, TextArea outputArea,
             Alert alert = new Alert(Alert.AlertType.ERROR);
             alert.initOwner(currentWindow());
             alert.setTitle("Error");
-            alert.setContentText("No se pudo exportar: " + ex.getMessage());
+            alert.setContentText(t("tool.png.exportError", "No se pudo exportar: ") + ex.getMessage());
             alert.showAndWait();
         }
+    }
+
+    private String t(String key, String defaultValue) {
+        return msg(bundle, key, defaultValue);
     }
 
     private String msg(ResourceBundle bundle, String key, String defaultValue) {
