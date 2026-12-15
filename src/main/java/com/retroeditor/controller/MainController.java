@@ -59,6 +59,7 @@ import com.retroeditor.controller.search.SearchController;
 import com.retroeditor.controller.build.BuildController;
 import com.retroeditor.controller.build.CompilationListener;
 import com.retroeditor.controller.help.HelpController;
+import com.retroeditor.controller.update.UpdateController;
 import com.retroeditor.controller.search.FileOpenPort;
 
 import com.retroeditor.service.CompilationDiagnosticParserService;
@@ -216,6 +217,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private final TerminalController      terminalController      = new TerminalController();
     private final BuildController         buildController         = new BuildController();
     private final HelpController          helpController          = new HelpController();
+    private UpdateController              updateController;
     private final ConfigDialogCoordinator configDialogCoordinator = new ConfigDialogCoordinator();
     private final CompilationDiagnosticParserService compilationDiagnosticParserService = new CompilationDiagnosticParserService();
     private final CompilationDiagnosticsUiHelper compilationDiagnosticsUiHelper = new CompilationDiagnosticsUiHelper();
@@ -332,6 +334,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     @FXML private MenuItem menuItemMesenDocs;
     @FXML private MenuItem menuItemPluginManual;
     @FXML private MenuItem menuItemLicenses;
+    @FXML private MenuItem menuItemCheckUpdates;
     @FXML private MenuItem menuItemCreditos;
     @FXML private MenuItem menuItemNuevoProyecto;
     @FXML private MenuItem menuItemAbrirProyecto;
@@ -524,6 +527,12 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         bundle          = langService.getBundleForCode(lang);
         buildController.setBundle(bundle);
         helpController.setBundle(bundle);
+        updateController = new UpdateController(
+            configModel,
+            () -> configRepository.save(userConfigFile, configModel.toProperties()),
+            () -> tabPane.getScene() != null ? tabPane.getScene().getWindow() : null,
+            this::openInSystemBrowser);
+        updateController.setBundle(bundle);
 
         AppLogger.setBundle(bundle);
 
@@ -555,6 +564,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 AppLogger.setBundle(bundle);
                 buildController.setBundle(bundle);
                 helpController.setBundle(bundle);
+                updateController.setBundle(bundle);
                 Platform.runLater(() -> {
                     fxUtils.refreshLanguage(getUIElements(), bundle);
                     applyBundleToUI();
@@ -917,6 +927,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemMesenDocs     != null) menuItemMesenDocs.setText(bundle.getString("menu.help.mesenDocs"));
         if (menuItemPluginManual  != null) menuItemPluginManual.setText(bundle.getString("menu.help.pluginsManual"));
         if (menuItemLicenses      != null) menuItemLicenses.setText(bundle.getString("menu.help.licenses"));
+        if (menuItemCheckUpdates  != null) menuItemCheckUpdates.setText(bundle.getString("menu.help.checkUpdates"));
         if (menuItemCreditos      != null) menuItemCreditos.setText(bundle.getString("menu.help.credits"));
         
         if (lblFooter != null) {
@@ -2165,6 +2176,10 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         persistSessionState();
 
         promptAutosaveRecovery();
+
+        // Después de la recuperación para no encadenar dos diálogos a la vez:
+        // la consulta va en segundo plano y solo avisa si hay versión nueva.
+        updateController.checkOnStartup();
     }
 
     /**
@@ -4769,6 +4784,9 @@ public class MainController implements ProjectContextPort, FileOpenPort {
 
     @FXML
     private void onOpenLicenses()                             { helpController.onOpenThirdPartyLicenses(); }
+
+    @FXML
+    private void onCheckForUpdates()                          { updateController.checkManually(); }
 
     @FXML
     private void onShowCredits()                              { helpController.onShowCredits(); }

@@ -79,6 +79,7 @@
                     <ComboBox fx:id="comboTerminalShell" prefWidth="260" />
                     <CheckBox fx:id="chkEnableLogs" text="Habilitar guardado de logs en archivo (samaruc.log)" />
                     <CheckBox fx:id="chkShowHomeOnStartup" text="Mostrar página de inicio al arrancar" />
+                    <CheckBox fx:id="chkCheckUpdatesOnStartup" selected="true" text="Buscar actualizaciones al iniciar" />
                     <CheckBox fx:id="chkSyntaxCheckOnSave" selected="true" text="Comprobar errores de sintaxis al guardar (GCC)" />
                     <CheckBox fx:id="chkShowLineNumbers" selected="true" text="Mostrar números de línea" />
                     <CheckBox fx:id="chkShowMinimap" selected="true" text="Mostrar minimapa" />

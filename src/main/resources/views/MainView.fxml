@@ -113,6 +113,8 @@
                         <MenuItem fx:id="menuItemMesenDocs" text="Documentación Mesen" onAction="#onOpenMesenDocs" />
                         <MenuItem fx:id="menuItemPluginManual" text="Manual de plugins" onAction="#onOpenPluginManual" />
                         <MenuItem fx:id="menuItemLicenses" text="Licencias" onAction="#onOpenLicenses" />
+                        <SeparatorMenuItem />
+                        <MenuItem fx:id="menuItemCheckUpdates" text="Buscar actualizaciones..." onAction="#onCheckForUpdates" />
                         <MenuItem fx:id="menuItemCreditos" text="Créditos" onAction="#onShowCredits" />
                     </Menu>
                 </menus>

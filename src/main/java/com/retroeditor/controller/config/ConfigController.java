@@ -37,6 +37,7 @@ import com.retroeditor.service.github.GitHubAuthService;
 import com.retroeditor.service.ai.AiSettings;
 import com.retroeditor.service.ai.AiSettingsRepository;
 import com.retroeditor.service.syntax.SyntaxHighlighter;
+import com.retroeditor.service.update.UpdatePreferences;
 import com.retroeditor.util.LineNumberGutter;
 
 import javafx.application.Platform;
@@ -142,6 +143,7 @@ public class ConfigController {
     @FXML private CheckBox         chkProjectDetectAutoApply;
     @FXML private CheckBox         chkEnableLogs;
     @FXML private CheckBox         chkShowHomeOnStartup;
+    @FXML private CheckBox         chkCheckUpdatesOnStartup;
     @FXML private CheckBox         chkSyntaxCheckOnSave;
     @FXML private CheckBox         chkShowLineNumbers;
     @FXML private CheckBox         chkShowMinimap;
@@ -544,6 +546,9 @@ public class ConfigController {
         }
         if (chkShowHomeOnStartup != null) {
             chkShowHomeOnStartup.setSelected(configModel.isShowHomeOnStartup());
+        }
+        if (chkCheckUpdatesOnStartup != null) {
+            chkCheckUpdatesOnStartup.setSelected(UpdatePreferences.load(configModel).checkOnStartup());
         }
         if (chkSyntaxCheckOnSave != null) {
             chkSyntaxCheckOnSave.setSelected(configModel.isSyntaxCheckOnSave());
@@ -2576,6 +2581,11 @@ public class ConfigController {
         if (chkShowHomeOnStartup != null) {
             configModel.setShowHomeOnStartup(chkShowHomeOnStartup.isSelected());
         }
+        if (chkCheckUpdatesOnStartup != null) {
+            UpdatePreferences.load(configModel)
+                .withCheckOnStartup(chkCheckUpdatesOnStartup.isSelected())
+                .store(configModel);
+        }
         if (chkSyntaxCheckOnSave != null) {
             configModel.setSyntaxCheckOnSave(chkSyntaxCheckOnSave.isSelected());
         }
@@ -2929,6 +2939,7 @@ public class ConfigController {
         if (btnGuardarAppearance != null) btnGuardarAppearance .setText(bundle.getString("button.saveAppearance"));
         if (chkEnableLogs != null) chkEnableLogs.setText(bundle.containsKey("config.appearance.enable_logs") ? bundle.getString("config.appearance.enable_logs") : "Habilitar guardado de logs en archivo (samaruc.log)");
         if (chkShowHomeOnStartup != null) chkShowHomeOnStartup.setText(bundle.containsKey("config.appearance.show_home_on_startup") ? bundle.getString("config.appearance.show_home_on_startup") : "Mostrar página de inicio al arrancar");
+        if (chkCheckUpdatesOnStartup != null) chkCheckUpdatesOnStartup.setText(bundle.containsKey("config.appearance.check_updates_on_startup") ? bundle.getString("config.appearance.check_updates_on_startup") : "Buscar actualizaciones al iniciar");
         if (chkSyntaxCheckOnSave != null) chkSyntaxCheckOnSave.setText(bundle.containsKey("config.appearance.syntax_check_on_save") ? bundle.getString("config.appearance.syntax_check_on_save") : "Comprobar errores de sintaxis al guardar (GCC)");
         if (chkShowLineNumbers != null) chkShowLineNumbers.setText(bundle.containsKey("config.appearance.show_line_numbers") ? bundle.getString("config.appearance.show_line_numbers") : "Mostrar numeros de linea");
         if (chkShowMinimap != null) chkShowMinimap.setText(bundle.containsKey("config.appearance.show_minimap") ? bundle.getString("config.appearance.show_minimap") : "Mostrar minimapa");
