@@ -180,6 +180,24 @@ class MessagesBundleParityTest {
         }
     }
 
+    /** U+FFFD es lo que queda de un acento guardado con otra codificación: el original ya no se puede recuperar. */
+    @Test
+    void noBundleContainsReplacementCharacters() throws IOException {
+        for (String resource : resourceNames) {
+            String raw = Files.readString(i18nDir().resolve(resource.substring(resource.indexOf('/') + 1)),
+                StandardCharsets.UTF_8);
+            Properties properties = readBundle(resource);
+            List<String> broken = new ArrayList<>();
+            for (String key : new TreeSet<>(properties.stringPropertyNames())) {
+                if (properties.getProperty(key).indexOf('\uFFFD') >= 0) {
+                    broken.add(key);
+                }
+            }
+            Assertions.assertEquals(List.of(), broken, "caracteres U+FFFD en " + resource);
+            Assertions.assertEquals(-1, raw.indexOf('\uFFFD'), "caracteres U+FFFD (p. ej. en comentarios) en " + resource);
+        }
+    }
+
     @Test
     void languageServiceResolvesEveryKeyInEveryDeclaredLocale() {
         LanguageService languageService = new LanguageService();
