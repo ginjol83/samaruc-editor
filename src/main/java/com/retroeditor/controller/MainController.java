@@ -57,6 +57,7 @@ import com.retroeditor.controller.terminal.TerminalController;
 import com.retroeditor.controller.search.ProjectContextPort;
 import com.retroeditor.controller.search.SearchController;
 import com.retroeditor.controller.build.BuildController;
+import com.retroeditor.controller.build.CompilationListener;
 import com.retroeditor.controller.help.HelpController;
 import com.retroeditor.controller.search.FileOpenPort;
 
@@ -1216,7 +1217,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             tabFileMap,
             configModel,
             currentProjectDir,
-            this::onCompilerOutputLine
+            compilationListener
         );
     }
 
@@ -2324,16 +2325,25 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         }
     }
 
-    private void onCompilerOutputLine(File sourceFile, String outputLine) {
-        if (outputLine == null || outputLine.isBlank()) return;
+    /** Recibe la salida y el código de salida de cada compilación lanzada desde el IDE. */
+    private final CompilationListener compilationListener = new CompilationListener() {
+        @Override
+        public void onOutputLine(File buildSubject, String line) {
+            onCompilerOutputLine(buildSubject, line);
+        }
 
-        Integer exitCode = compilationDiagnosticParserService.parseCompilationExitCode(outputLine);
-        if (exitCode != null && exitCode.intValue() != 0) {
+        @Override
+        public void onFinished(File buildSubject, int exitCode) {
+            if (exitCode == 0) return;
             Platform.runLater(() -> {
                 lastCompilationHasErrors = true;
                 updateCompileStatusUI();
             });
         }
+    };
+
+    private void onCompilerOutputLine(File sourceFile, String outputLine) {
+        if (outputLine == null || outputLine.isBlank()) return;
 
         CompilationDiagnosticParserService.DiagnosticLocation location =
             compilationDiagnosticParserService.parseCompilerDiagnosticLocation(sourceFile, outputLine, this::resolveConsoleFileReference);

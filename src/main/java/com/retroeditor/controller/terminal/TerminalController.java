@@ -428,12 +428,20 @@ public class TerminalController {
         area.requestFollowCaret();
     }
 
+    /**
+     * Palabras que marcan una línea como error o aviso: las de los compiladores (en inglés)
+     * y las que usan los mensajes de Samaruc en cada idioma de la interfaz
+     * ("error"/"errore", "Fehler", "erreur"; "warn"/"Warnung", "aviso"/"avviso", "avertissement").
+     */
+    private static final List<String> ERROR_MARKERS = List.of("error", "fehler", "erreur");
+    private static final List<String> WARNING_MARKERS = List.of("warn", "aviso", "avviso", "avertissement");
+
     private String resolveLineStyle(String line) {
         if (line == null) return null;
         String normalized = line.toLowerCase(Locale.ROOT);
 
-        if (normalized.contains("error")) return "console-line-error";
-        if (normalized.contains("warning") || normalized.contains("warn")) return "console-line-warning";
+        if (ERROR_MARKERS.stream().anyMatch(normalized::contains)) return "console-line-error";
+        if (WARNING_MARKERS.stream().anyMatch(normalized::contains)) return "console-line-warning";
         return null;
     }
 }

@@ -5,11 +5,14 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
@@ -87,6 +90,80 @@ class MessagesBundleParityTest {
             Assertions.assertEquals(Set.of(), extra,
                 resource + " define claves que el bundle base no tiene; la clave deberia existir tambien en MessagesBundle.properties");
         }
+    }
+
+    /**
+     * Claves que el código pide con {@code msg}/{@code msgFmt} y que el bundle base no tiene:
+     * la interfaz mostraría el texto de reserva en español en todos los idiomas. Las claves que
+     * terminan en punto son prefijos que se completan en tiempo de ejecución.
+     */
+    @Test
+    void everyKeyUsedInTheCodeExistsInTheBaseBundle() throws IOException {
+        // palette.hint es opcional a propósito: msg("palette.hint", null) oculta la pista si falta.
+        Set<String> optional = Set.of("palette.hint");
+        Pattern keyUse = Pattern.compile("\\bmsg(?:Fmt)?\\(\\s*\"([A-Za-z0-9_.\\-]+)\"");
+        Set<String> missing = new TreeSet<>();
+        try (Stream<Path> sources = Files.walk(Path.of("src", "main", "java"))) {
+            for (Path source : sources.filter(p -> p.toString().endsWith(".java")).toList()) {
+                Matcher matcher = keyUse.matcher(Files.readString(source, StandardCharsets.UTF_8));
+                while (matcher.find()) {
+                    String key = matcher.group(1);
+                    if (!key.endsWith(".") && !optional.contains(key) && !base.containsKey(key)) {
+                        missing.add(key + " (" + source.getFileName() + ")");
+                    }
+                }
+            }
+        }
+        Assertions.assertEquals(Set.of(), missing, "claves usadas en el código que no existen en " + BASE_RESOURCE);
+    }
+
+    /**
+     * Los textos que el código pasa por {@code msgFmt} usan MessageFormat, donde un apóstrofo
+     * suelto abre una cita: en "l'exécution de {0}" el {0} no se sustituye y en "n'a" el
+     * apóstrofo desaparece. En esas claves el apóstrofo se escribe ''. Las claves que solo
+     * usan {@code msg} (con {@code replace("{0}", ...)}) llevan el apóstrofo simple.
+     */
+    @Test
+    void messageFormatTextsEscapeTheirApostrophes() throws IOException {
+        Set<String> formatKeys = keysUsedWith("msgFmt");
+        Assertions.assertFalse(formatKeys.isEmpty(), "no se encontraron usos de msgFmt");
+        Pattern loneApostrophe = Pattern.compile("(?<!')'(?!')");
+        Pattern placeholder = Pattern.compile("\\{\\d+\\}");
+        for (String resource : resourceNames) {
+            Properties properties = readBundle(resource);
+            List<String> broken = new ArrayList<>();
+            for (String key : new TreeSet<>(formatKeys)) {
+                String value = properties.getProperty(key);
+                if (value == null) continue;
+                if (loneApostrophe.matcher(value).find()) {
+                    broken.add(key + " (apóstrofo sin duplicar)");
+                    continue;
+                }
+                try {
+                    if (placeholder.matcher(MessageFormat.format(value, "A", "B", "C", "D")).find()) {
+                        broken.add(key + " (parámetro sin sustituir)");
+                    }
+                } catch (IllegalArgumentException ex) {
+                    broken.add(key + " (" + ex.getMessage() + ")");
+                }
+            }
+            Assertions.assertEquals(List.of(), broken, "textos de msgFmt que MessageFormat estropea en " + resource);
+        }
+    }
+
+    /** Claves literales que el código fuente pasa a {@code method("clave", ...)}. */
+    private static Set<String> keysUsedWith(String method) throws IOException {
+        Pattern use = Pattern.compile("\\b" + method + "\\(\\s*\"([A-Za-z0-9_.\\-]+)\"");
+        Set<String> keys = new TreeSet<>();
+        try (Stream<Path> sources = Files.walk(Path.of("src", "main", "java"))) {
+            for (Path source : sources.filter(p -> p.toString().endsWith(".java")).toList()) {
+                Matcher matcher = use.matcher(Files.readString(source, StandardCharsets.UTF_8));
+                while (matcher.find()) {
+                    keys.add(matcher.group(1));
+                }
+            }
+        }
+        return keys;
     }
 
     @Test

@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BiConsumer;
 import java.util.function.IntConsumer;
 
 import com.retroeditor.controller.terminal.TerminalController;
@@ -117,7 +116,7 @@ public class BuildController {
                           Map<Tab, File> tabFileMap,
                           ConfigModel configModel,
                           File projectRootDir,
-                          BiConsumer<File, String> compilerOutputListener) {
+                          CompilationListener compilerOutputListener) {
         compileCurrentFile(consoleOutputArea, tabPane, tabFileMap, configModel, projectRootDir, compilerOutputListener, null);
     }
 
@@ -130,11 +129,11 @@ public class BuildController {
                                     Map<Tab, File> tabFileMap,
                                     ConfigModel configModel,
                                     File projectRootDir,
-                                    BiConsumer<File, String> compilerOutputListener,
+                                    CompilationListener compilerOutputListener,
                                     IntConsumer onFinish) {
 
         if (isCompilationRunning()) {
-            terminalController.appendConsoleOutput("Ya hay una compilación en curso. Espera a que termine antes de iniciar otra.", consoleOutputArea);
+            terminalController.appendConsoleOutput(msg("build.compile.alreadyRunning", "Ya hay una compilación en curso. Espera a que termine antes de iniciar otra."), consoleOutputArea);
             return;
         }
 
@@ -153,11 +152,11 @@ public class BuildController {
             }
             if (dialect != null && dialect.isConcrete()) {
                 terminalController.appendConsoleOutput(
-                        "La integración de " + basicDialectLabel(dialect) + " aún no está disponible en Samaruc.", consoleOutputArea);
+                        msgFmt("build.basic.unsupported", "La integración de {0} aún no está disponible en Samaruc.", basicDialectLabel(dialect)), consoleOutputArea);
                 return;
             }
             terminalController.appendConsoleOutput(
-                    "El dialecto BASIC de '" + selectedFile.getName() + "' no está fijado. Usa 'Herramientas > Dialecto BASIC...' para elegirlo.",
+                    msgFmt("build.basic.dialectNotSet", "El dialecto BASIC de ''{0}'' no está fijado. Usa ''Herramientas > Dialecto BASIC...'' para elegirlo.", selectedFile.getName()),
                     consoleOutputArea);
             return;
         }
@@ -179,7 +178,7 @@ public class BuildController {
 
         if (tab == null) {
             UserActionMonitor.errorOccurred("COMPILE", "Sin archivo abierto");
-            terminalController.appendConsoleOutput("No hay archivo abierto para compilar.",consoleOutputArea);
+            terminalController.appendConsoleOutput(msg("build.compile.noFile", "No hay archivo abierto para compilar."),consoleOutputArea);
             return;
         }
 
@@ -187,7 +186,7 @@ public class BuildController {
 
         if (file == null) {
             UserActionMonitor.errorOccurred("COMPILE", "Archivo no guardado");
-            terminalController.appendConsoleOutput("No se puede compilar: el archivo no está guardado.",consoleOutputArea);
+            terminalController.appendConsoleOutput(msg("build.compile.unsaved", "No se puede compilar: el archivo no está guardado."),consoleOutputArea);
             return;
         }
 
@@ -231,28 +230,28 @@ public class BuildController {
 
         if (ready.nativeBuild().isPresent()) {
             CompilePlan.NativeBuild nativeBuild = ready.nativeBuild().get();
-            terminalController.appendConsoleOutput("Compilando con: " + nativeBuild.compiler(), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("build.compile.with", "Compilando con: {0}", nativeBuild.compiler()), consoleOutputArea);
             if (workingDirectory != null) {
-                terminalController.appendConsoleOutput("Directorio de compilacion: " + workingDirectory.getAbsolutePath(), consoleOutputArea);
+                terminalController.appendConsoleOutput(msgFmt("build.compile.workingDir", "Directorio de compilación: {0}", workingDirectory.getAbsolutePath()), consoleOutputArea);
             }
-            terminalController.appendConsoleOutput("Salida de compilacion: " + outputDir.getAbsolutePath(), consoleOutputArea);
-            terminalController.appendConsoleOutput("Salida del binario: " + nativeBuild.outputFile().getAbsolutePath(), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("build.compile.outputDir", "Salida de compilación: {0}", outputDir.getAbsolutePath()), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("build.compile.binary", "Salida del binario: {0}", nativeBuild.outputFile().getAbsolutePath()), consoleOutputArea);
 
             if (nativeBuild.changedSources().isEmpty()) {
-                terminalController.appendConsoleOutput("Nada que recompilar: todos los .o están actualizados.", consoleOutputArea);
+                terminalController.appendConsoleOutput(msg("build.compile.upToDate", "Nada que recompilar: todos los .o están actualizados."), consoleOutputArea);
             }
             for (File source : nativeBuild.changedSources()) {
-                terminalController.appendConsoleOutput("Compilando: " + source.getName(), consoleOutputArea);
+                terminalController.appendConsoleOutput(msgFmt("build.compile.source", "Compilando: {0}", source.getName()), consoleOutputArea);
             }
-            terminalController.appendConsoleOutput("Enlazando: " + nativeBuild.outputFile().getName(), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("build.compile.linking", "Enlazando: {0}", nativeBuild.outputFile().getName()), consoleOutputArea);
             return;
         }
 
-        terminalController.appendConsoleOutput("Compilando con: " + CompileCommandService.formatCommandForDisplay(ready.commands().get(0)), consoleOutputArea);
+        terminalController.appendConsoleOutput(msgFmt("build.compile.with", "Compilando con: {0}", CompileCommandService.formatCommandForDisplay(ready.commands().get(0))), consoleOutputArea);
         if (workingDirectory != null) {
-            terminalController.appendConsoleOutput("Directorio de compilacion: " + workingDirectory.getAbsolutePath(), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("build.compile.workingDir", "Directorio de compilación: {0}", workingDirectory.getAbsolutePath()), consoleOutputArea);
         }
-        terminalController.appendConsoleOutput("Salida de compilacion: " + outputDir.getAbsolutePath(), consoleOutputArea);
+        terminalController.appendConsoleOutput(msgFmt("build.compile.outputDir", "Salida de compilación: {0}", outputDir.getAbsolutePath()), consoleOutputArea);
     }
 
     /** Muestra el aviso y la línea de consola de cada motivo por el que no se puede compilar. */
@@ -263,36 +262,35 @@ public class BuildController {
         switch (failed.problem()) {
             case Z88DK_NOT_CONFIGURED -> {
                 String profileLabel = failed.detail();
-                header = "No se ha configurado la ruta de Z88DK para " + profileLabel;
-                content = "No se ha configurado la ruta del bin de Z88DK para " + profileLabel + " y no se encuentra la copia integrada en libs/devkits/z88dk.";
-                consoleLine = "ERROR: No se ha configurado la ruta del bin de Z88DK para " + profileLabel + ".";
+                header = msgFmt("build.problem.z88dk.header", "No se ha configurado la ruta de Z88DK para {0}", profileLabel);
+                content = msgFmt("build.problem.z88dk.content", "No se ha configurado la ruta del bin de Z88DK para {0} y no se encuentra la copia integrada en libs/devkits/z88dk.", profileLabel);
+                consoleLine = msgFmt("build.problem.z88dk.console", "ERROR: No se ha configurado la ruta del bin de Z88DK para {0}.", profileLabel);
             }
             case GCC_NOT_FOUND -> {
-                header = "No se encontró el compilador GCC";
-                content = "GCC no está disponible en el PATH. Configura la ruta del bin de GCC en las opciones de configuración.";
-                consoleLine = "ERROR: No se encontró GCC. Configura la ruta del bin de GCC o añádelo al PATH.";
+                header = msg("build.problem.gcc.header", "No se encontró el compilador GCC");
+                content = msg("build.problem.gcc.content", "GCC no está disponible en el PATH. Configura la ruta del bin de GCC en las opciones de configuración.");
+                consoleLine = msg("build.problem.gcc.console", "ERROR: No se encontró GCC. Configura la ruta del bin de GCC o añádelo al PATH.");
             }
             case CC65_NOT_FOUND -> {
-                header = "No se encontró CC65 integrado";
-                content = "No se ha encontrado la distribución de CC65 incluida con Samaruc en la carpeta libs/devkits/cc65/bin.";
-                consoleLine = "ERROR: No se encontró la distribución de CC65 integrada en libs/devkits/cc65/bin.";
+                header = msg("build.problem.cc65.header", "No se encontró CC65 integrado");
+                content = msg("build.problem.cc65.content", "No se ha encontrado la distribución de CC65 incluida con Samaruc en la carpeta libs/devkits/cc65/bin.");
+                consoleLine = msg("build.problem.cc65.console", "ERROR: No se encontró la distribución de CC65 integrada en libs/devkits/cc65/bin.");
             }
             case CC65_ATARI_ASM_CONFIG_MISSING -> {
-                header = "No se encontró la configuración de Atari ASM";
-                content = "No se ha encontrado atari-asm-xex.cfg en la distribución de CC65. "
-                        + "Se esperaba en <cc65>/cfg/atari-asm-xex.cfg.";
-                consoleLine = "ERROR: No se encontró <cc65>/cfg/atari-asm-xex.cfg para compilar ensamblador de Atari.";
+                header = msg("build.problem.atariAsm.header", "No se encontró la configuración de Atari ASM");
+                content = msg("build.problem.atariAsm.content", "No se ha encontrado atari-asm-xex.cfg en la distribución de CC65. Se esperaba en <cc65>/cfg/atari-asm-xex.cfg.");
+                consoleLine = msg("build.problem.atariAsm.console", "ERROR: No se encontró <cc65>/cfg/atari-asm-xex.cfg para compilar ensamblador de Atari.");
             }
             case GBDK_NOT_FOUND -> {
-                header = "No se encontró GBDK integrado";
-                content = "No se ha encontrado la distribución de GBDK incluida con Samaruc en la carpeta libs/devkits/gbdk/bin.";
-                consoleLine = "ERROR: No se encontró la distribución de GBDK integrada en libs/devkits/gbdk/bin.";
+                header = msg("build.problem.gbdk.header", "No se encontró GBDK integrado");
+                content = msg("build.problem.gbdk.content", "No se ha encontrado la distribución de GBDK incluida con Samaruc en la carpeta libs/devkits/gbdk/bin.");
+                consoleLine = msg("build.problem.gbdk.console", "ERROR: No se encontró la distribución de GBDK integrada en libs/devkits/gbdk/bin.");
             }
             default -> throw new IllegalStateException("Problema de compilación sin mensaje: " + failed.problem());
         }
 
         Alert alert = new Alert(AlertType.ERROR);
-        alert.setTitle("Error de compilación");
+        alert.setTitle(msg("build.problem.title", "Error de compilación"));
         alert.setHeaderText(header);
         alert.setContentText(content);
         alert.showAndWait();
@@ -310,11 +308,11 @@ public class BuildController {
 
     public void cancelActiveCompilation(StyleClassedTextArea consoleOutputArea) {
         if (!isCompilationRunning()) {
-            terminalController.appendConsoleOutput("No hay ninguna compilación activa para cancelar.", consoleOutputArea);
+            terminalController.appendConsoleOutput(msg("build.cancel.none", "No hay ninguna compilación activa para cancelar."), consoleOutputArea);
             return;
         }
 
-        terminalController.appendConsoleOutput("Cancelando compilación en curso...", consoleOutputArea);
+        terminalController.appendConsoleOutput(msg("build.cancel.running", "Cancelando compilación en curso..."), consoleOutputArea);
         stopActiveCompilation();
     }
 
@@ -328,7 +326,7 @@ public class BuildController {
                                               String selectedCompiler,
                                               ConfigModel configModel,
                                               StyleClassedTextArea consoleOutputArea,
-                                              BiConsumer<File, String> compilerOutputListener,
+                                              CompilationListener compilerOutputListener,
                                               Map<String, String> extraEnvironment,
                                               IntConsumer onFinish) {
         startCompilationStepsInBackground(
@@ -350,7 +348,7 @@ public class BuildController {
                                                    String selectedCompiler,
                                                    ConfigModel configModel,
                                                    StyleClassedTextArea consoleOutputArea,
-                                                   BiConsumer<File, String> compilerOutputListener,
+                                                   CompilationListener compilerOutputListener,
                                                    Map<String, String> extraEnvironment,
                                                    IntConsumer onFinish) {
         updateCompilationRunning(true);
@@ -376,23 +374,22 @@ public class BuildController {
                 terminalController.appendConsoleOutput(line, consoleOutputArea);
                 if (!missingMainHintShown && line.contains("undefined symbol: _main")) {
                     terminalController.appendConsoleOutput(
-                        "Pista: no se detecta la función main en el .c compilado. Revisa que el archivo no esté vacío y que defina 'void main(void)' o 'int main(void)'.",
+                        msg("build.compile.missingMain", "Pista: no se detecta la función main en el .c compilado. Revisa que el archivo no esté vacío y que defina 'void main(void)' o 'int main(void)'."),
                         consoleOutputArea
                     );
                     missingMainHintShown = true;
                 }
                 if (compilerOutputListener != null) {
-                    compilerOutputListener.accept(buildSubject, line);
+                    compilerOutputListener.onOutputLine(buildSubject, line);
                 }
             }
 
             @Override
             public void onFinished(int exitCode) {
-                // MainController lee el código de salida de esta línea para marcar errores.
-                String compilationEndLine = "Compilación finalizada. Código de salida: " + exitCode;
-                terminalController.appendConsoleOutput(compilationEndLine, consoleOutputArea);
+                terminalController.appendConsoleOutput(
+                    msgFmt("build.compile.finished", "Compilación finalizada. Código de salida: {0}", String.valueOf(exitCode)), consoleOutputArea);
                 if (compilerOutputListener != null) {
-                    compilerOutputListener.accept(buildSubject, compilationEndLine);
+                    compilerOutputListener.onFinished(buildSubject, exitCode);
                 }
                 UserActionMonitor.compilationFinished(exitCode, buildSubject.getName());
                 if (onFinish != null) {
@@ -402,14 +399,14 @@ public class BuildController {
 
             @Override
             public void onInterrupted() {
-                terminalController.appendConsoleOutput("Compilación interrumpida.", consoleOutputArea);
+                terminalController.appendConsoleOutput(msg("build.compile.interrupted", "Compilación interrumpida."), consoleOutputArea);
                 UserActionMonitor.compilationError("Compilación interrumpida");
             }
 
             @Override
             public void onFailed(Exception error) {
                 UserActionMonitor.compilationError(error.getMessage());
-                terminalController.appendConsoleOutput("Error al ejecutar el compilador: " + error.getMessage(), consoleOutputArea);
+                terminalController.appendConsoleOutput(msgFmt("build.compile.failed", "Error al ejecutar el compilador: {0}", error.getMessage()), consoleOutputArea);
             }
 
             @Override
@@ -475,16 +472,16 @@ public class BuildController {
             }
             if (dialect != null && dialect.isConcrete()) {
                 terminalController.appendConsoleOutput(
-                        "La integración de " + basicDialectLabel(dialect) + " aún no está disponible en Samaruc.", consoleOutputArea);
+                        msgFmt("build.basic.unsupported", "La integración de {0} aún no está disponible en Samaruc.", basicDialectLabel(dialect)), consoleOutputArea);
                 return;
             }
             terminalController.appendConsoleOutput(
-                    "El dialecto BASIC de '" + selectedFile.getName() + "' no está fijado. Usa 'Herramientas > Dialecto BASIC...' para elegirlo.",
+                    msgFmt("build.basic.dialectNotSet", "El dialecto BASIC de ''{0}'' no está fijado. Usa ''Herramientas > Dialecto BASIC...'' para elegirlo.", selectedFile.getName()),
                     consoleOutputArea);
             return;
         }
 
-        terminalController.appendConsoleOutput("Compilando y ejecutando...", consoleOutputArea);
+        terminalController.appendConsoleOutput(msg("build.run.compiling", "Compilando y ejecutando..."), consoleOutputArea);
 
         if (shouldUseMakeBuild(selectedCompiler, selectedFile, projectRootDir)) {
             runMakeTarget(
@@ -504,7 +501,7 @@ public class BuildController {
 
         if (file == null) {
             UserActionMonitor.errorOccurred("EXECUTION", "Sin archivo para ejecutar");
-            terminalController.appendConsoleOutput("No hay archivo abierto para ejecutar.", consoleOutputArea);
+            terminalController.appendConsoleOutput(msg("build.run.noFile", "No hay archivo abierto para ejecutar."), consoleOutputArea);
             return;
         }
 
@@ -799,14 +796,14 @@ public class BuildController {
                            StyleClassedTextArea consoleOutputArea,
                            Stage ownerStage) {
         if (romFile == null || !romFile.isFile()) {
-            terminalController.appendConsoleOutput("No se puede ejecutar ROM: archivo no válido.", consoleOutputArea);
+            terminalController.appendConsoleOutput(msg("build.rom.invalid", "No se puede ejecutar ROM: archivo no válido."), consoleOutputArea);
             return;
         }
 
         RunTargetService.Platform platform = runTargets.platformForRom(romFile).orElse(null);
         if (platform == null) {
             terminalController.appendConsoleOutput(
-                "Extensión de ROM no soportada para ejecución directa: ." + RunTargetService.extensionOf(romFile),
+                msgFmt("build.rom.unsupported", "Extensión de ROM no soportada para ejecución directa: .{0}", RunTargetService.extensionOf(romFile)),
                 consoleOutputArea
             );
             return;
@@ -855,20 +852,20 @@ public class BuildController {
                                String target,
                                String monitorAction,
                                StyleClassedTextArea consoleOutputArea,
-                               BiConsumer<File, String> compilerOutputListener) {
+                               CompilationListener compilerOutputListener) {
         MakeBuildService.MakePlan plan = makeBuildService.plan(
             selectedFile, projectRootDir, configModel, selectedCompiler, target);
 
         if (plan instanceof MakeBuildService.MakePlan.Failed failed) {
             if (failed.problem() == BuildProblem.MAKEFILE_NOT_FOUND) {
                 terminalController.appendConsoleOutput(
-                    "No se encontró Makefile en: " + (failed.detail().isEmpty() ? "(sin directorio)" : failed.detail()),
+                    msgFmt("build.make.notFound", "No se encontró Makefile en: {0}", failed.detail().isEmpty() ? msg("build.make.noDirectory", "(sin directorio)") : failed.detail()),
                     consoleOutputArea
                 );
                 UserActionMonitor.errorOccurred(monitorAction, "Makefile no encontrado");
             } else {
                 terminalController.appendConsoleOutput(
-                    "No se encontró una herramienta make. Configura 'make_executable' (por ejemplo: mingw32-make).",
+                    msg("build.make.toolNotFound", "No se encontró una herramienta make. Configura 'make_executable' (por ejemplo: mingw32-make)."),
                     consoleOutputArea
                 );
                 UserActionMonitor.errorOccurred(monitorAction, "make no encontrado");
@@ -886,14 +883,14 @@ public class BuildController {
 
         if (ready.z88dkConfigMissing()) {
             terminalController.appendConsoleOutput(
-                "Aviso: no se pudo resolver ZCCCFG desde spectrum_bin. Revisa la ruta de Z88DK (bin o raíz).",
+                msg("build.make.zcccfg", "Aviso: no se pudo resolver ZCCCFG desde spectrum_bin. Revisa la ruta de Z88DK (bin o raíz)."),
                 consoleOutputArea
             );
         }
 
         UserActionMonitor.compilationStarted("Makefile", makefile.getName());
-        terminalController.appendConsoleOutput("Ejecutando Makefile con: " + CompileCommandService.formatCommandForDisplay(ready.command()), consoleOutputArea);
-        terminalController.appendConsoleOutput("Directorio de trabajo: " + workingDirectory.getAbsolutePath(), consoleOutputArea);
+        terminalController.appendConsoleOutput(msgFmt("build.make.running", "Ejecutando Makefile con: {0}", CompileCommandService.formatCommandForDisplay(ready.command())), consoleOutputArea);
+        terminalController.appendConsoleOutput(msgFmt("build.make.workingDir", "Directorio de trabajo: {0}", workingDirectory.getAbsolutePath()), consoleOutputArea);
         terminalController.appendConsoleOutput("OUT_DIR: " + outputDir.getAbsolutePath(), consoleOutputArea);
         if (ready.environment().containsKey("ZCCCFG")) {
             terminalController.appendConsoleOutput("ZCCCFG: " + ready.environment().get("ZCCCFG"), consoleOutputArea);
@@ -919,11 +916,11 @@ public class BuildController {
 
     private void reportRelocation(MakeBuildService.Relocation relocation, StyleClassedTextArea consoleOutputArea) {
         for (String failure : relocation.failures()) {
-            terminalController.appendConsoleOutput("Aviso: no se pudo mover artefacto a out/: " + failure, consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("build.make.moveFailed", "Aviso: no se pudo mover artefacto a out/: {0}", failure), consoleOutputArea);
         }
         if (relocation.moved() > 0) {
             terminalController.appendConsoleOutput(
-                "Artefactos de Makefile movidos a out/: " + relocation.moved(),
+                msgFmt("build.make.moved", "Artefactos de Makefile movidos a out/: {0}", String.valueOf(relocation.moved())),
                 consoleOutputArea
             );
         }
@@ -933,12 +930,19 @@ public class BuildController {
         return toolchains.isWindows();
     }
 
+    /** "Lanzando X con ROM: ..." al abrir una ROM; "Lanzando X con: ..." tras compilar. */
+    private String launchingMessage(String emulator, File romFile, boolean fromRomFile) {
+        return fromRomFile
+            ? msgFmt("build.emu.launchingRom", "Lanzando {0} con ROM: {1}", emulator, romFile.getName())
+            : msgFmt("build.emu.launching", "Lanzando {0} con: {1}", emulator, romFile.getName());
+    }
+
     private void launchCoffeeGbRom(File romFile, boolean fromRomFile, StyleClassedTextArea consoleOutputArea, Stage ownerStage) {
         File emuliciousJar = toolchains.bundledEmulatorJar("Emulicious").orElse(null);
 
         if (emuliciousJar == null) {
             terminalController.appendConsoleOutput(
-                "No se encontró Emulicious.jar en la carpeta libs.",
+                msg("build.emu.emuliciousMissing", "No se encontró Emulicious.jar en la carpeta libs."),
                 consoleOutputArea
             );
             return;
@@ -951,12 +955,12 @@ public class BuildController {
             monitorEmulatorStartup("Emulicious", launch.process, ownerStage, consoleOutputArea);
             handoffFocusToEmulator(ownerStage, consoleOutputArea);
             terminalController.appendConsoleOutput(
-                (fromRomFile ? "Lanzando Emulicious con ROM: " : "Lanzando Emulicious con: ") + romFile.getName(),
+                launchingMessage("Emulicious", romFile, fromRomFile),
                 consoleOutputArea
             );
         } catch (Exception e) {
             UserActionMonitor.executionError("Emulicious: " + e.getMessage());
-            terminalController.appendConsoleOutput("Error al lanzar Emulicious: " + e.getMessage(), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("build.emu.launchError", "Error al lanzar {0}: {1}", "Emulicious", e.getMessage()), consoleOutputArea);
         }
     }
 
@@ -967,17 +971,17 @@ public class BuildController {
             UserActionMonitor.emulatorRunning("JSpeccy");
             handoffFocusToEmulator(ownerStage, consoleOutputArea);
             terminalController.appendConsoleOutput(
-                (fromRomFile ? "Lanzando JSpeccy con ROM: " : "Lanzando JSpeccy con: ") + romFile.getName(),
+                launchingMessage("JSpeccy", romFile, fromRomFile),
                 consoleOutputArea
             );
         } catch (Exception ex) {
             UserActionMonitor.executionError("JSpeccy: " + ex.getMessage());
             Alert alert = new Alert(AlertType.ERROR);
-            alert.setTitle("Error al ejecutar emulador Spectrum");
-            alert.setHeaderText("No se pudo iniciar JSpeccy integrado");
-            alert.setContentText("Revisa que JSpeccy esté disponible en el classpath de la aplicación.");
+            alert.setTitle(msg("build.emu.jspeccy.title", "Error al ejecutar emulador Spectrum"));
+            alert.setHeaderText(msg("build.emu.jspeccy.header", "No se pudo iniciar JSpeccy integrado"));
+            alert.setContentText(msg("build.emu.jspeccy.content", "Revisa que JSpeccy esté disponible en el classpath de la aplicación."));
             alert.showAndWait();
-            terminalController.appendConsoleOutput("Error al lanzar JSpeccy: " + ex.getMessage(), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("build.emu.launchError", "Error al lanzar {0}: {1}", "JSpeccy", ex.getMessage()), consoleOutputArea);
         }
     }
 
@@ -986,7 +990,7 @@ public class BuildController {
 
         if (emuliciousJar == null) {
             terminalController.appendConsoleOutput(
-                "No se encontró Emulicious.jar en la carpeta libs.",
+                msg("build.emu.emuliciousMissing", "No se encontró Emulicious.jar en la carpeta libs."),
                 consoleOutputArea
             );
             return;
@@ -999,12 +1003,12 @@ public class BuildController {
             monitorEmulatorStartup(EMULATOR_EMULICIOUS, launch.process, ownerStage, consoleOutputArea);
             handoffFocusToEmulator(ownerStage, consoleOutputArea);
             terminalController.appendConsoleOutput(
-                "Lanzando Emulicious con ROM SMS/Game Gear: " + romFile.getName(),
+                msgFmt("build.emu.launchingSms", "Lanzando Emulicious con ROM SMS/Game Gear: {0}", romFile.getName()),
                 consoleOutputArea
             );
         } catch (Exception e) {
             UserActionMonitor.executionError(EMULATOR_EMULICIOUS + ": " + e.getMessage());
-            terminalController.appendConsoleOutput("Error al lanzar Emulicious: " + e.getMessage(), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("build.emu.launchError", "Error al lanzar {0}: {1}", "Emulicious", e.getMessage()), consoleOutputArea);
         }
     }
 
@@ -1013,7 +1017,7 @@ public class BuildController {
             File openMsxExe = EmulatorLauncher.resolveBundledOpenMsxExecutable();
             if (openMsxExe == null) {
                 terminalController.appendConsoleOutput(
-                    "No se encontró openMSX en libs/emulators/openmsx/openmsx.exe.",
+                    msg("build.emu.openMsxMissing", "No se encontró openMSX en libs/emulators/openmsx/openmsx.exe."),
                     consoleOutputArea
                 );
                 return;
@@ -1025,13 +1029,13 @@ public class BuildController {
             monitorEmulatorStartup(EMULATOR_OPENMSX, launch.process, ownerStage, consoleOutputArea);
             handoffFocusToEmulator(ownerStage, consoleOutputArea);
             terminalController.appendConsoleOutput(
-                "Lanzando openMSX con: " + romFile.getName(),
+                msgFmt("build.emu.launching", "Lanzando {0} con: {1}", "openMSX", romFile.getName()),
                 consoleOutputArea
             );
         } catch (Exception ex) {
             UserActionMonitor.executionError(EMULATOR_OPENMSX + ": " + ex.getMessage());
             terminalController.appendConsoleOutput(
-                "Error al lanzar openMSX: " + ex.getMessage(),
+                msgFmt("build.emu.launchError", "Error al lanzar {0}: {1}", "openMSX", ex.getMessage()),
                 consoleOutputArea
             );
         }
@@ -1042,7 +1046,7 @@ public class BuildController {
             File mesenExe = EmulatorLauncher.resolveBundledMesenExecutable();
             if (mesenExe == null) {
                 terminalController.appendConsoleOutput(
-                    "No se encontró Mesen en libs/emulators/mesen/Mesen.exe.",
+                    msg("build.emu.mesenMissing", "No se encontró Mesen en libs/emulators/mesen/Mesen.exe."),
                     consoleOutputArea
                 );
                 return;
@@ -1054,13 +1058,13 @@ public class BuildController {
             monitorEmulatorStartup(EMULATOR_MESEN, launch.process, ownerStage, consoleOutputArea);
             handoffFocusToEmulator(ownerStage, consoleOutputArea);
             terminalController.appendConsoleOutput(
-                "Lanzando Mesen con: " + romFile.getName(),
+                msgFmt("build.emu.launching", "Lanzando {0} con: {1}", "Mesen", romFile.getName()),
                 consoleOutputArea
             );
         } catch (Exception ex) {
             UserActionMonitor.executionError(EMULATOR_MESEN + ": " + ex.getMessage());
             terminalController.appendConsoleOutput(
-                "Error al lanzar Mesen: " + ex.getMessage(),
+                msgFmt("build.emu.launchError", "Error al lanzar {0}: {1}", "Mesen", ex.getMessage()),
                 consoleOutputArea
             );
         }
@@ -1071,7 +1075,7 @@ public class BuildController {
             File cap32Exe = resolveCap32Executable();
             if (cap32Exe == null) {
                 terminalController.appendConsoleOutput(
-                    "No se encontró Caprice32 en libs/emulators/cap32/cap32.exe.",
+                    msg("build.emu.cap32Missing", "No se encontró Caprice32 en libs/emulators/cap32/cap32.exe."),
                     consoleOutputArea
                 );
                 return;
@@ -1083,14 +1087,14 @@ public class BuildController {
 
             if ("edsk".equals(extension)) {
                 terminalController.appendConsoleOutput(
-                    "Aviso: Caprice32 no admite .edsk. Se ha abierto el emulador; convierte el disco a .dsk para cargarlo automáticamente.",
+                    msg("build.cap32.edsk", "Aviso: Caprice32 no admite .edsk. Se ha abierto el emulador; convierte el disco a .dsk para cargarlo automáticamente."),
                     consoleOutputArea
                 );
             }
 
             if (!runTargets.isCap32Medium(romFile)) {
                 terminalController.appendConsoleOutput(
-                    "Aviso: Caprice32 no admite ." + extension + " como medio (admitidos: .dsk, .cdt, .voc, .cpr, .sna, .zip). Se abrirá el emulador sin cargar el archivo.",
+                    msgFmt("build.cap32.unsupportedMedium", "Aviso: Caprice32 no admite .{0} como medio (admitidos: .dsk, .cdt, .voc, .cpr, .sna, .zip). Se abrirá el emulador sin cargar el archivo.", extension),
                     consoleOutputArea
                 );
                 loadableMedium = null;
@@ -1102,7 +1106,7 @@ public class BuildController {
             if (autoCommand != null) {
                 cap32Args.add("--autocmd=" + autoCommand);
                 terminalController.appendConsoleOutput(
-                    "Caprice32 arrancará con: " + autoCommand,
+                    msgFmt("build.cap32.autocmd", "Caprice32 arrancará con: {0}", autoCommand),
                     consoleOutputArea
                 );
             }
@@ -1111,13 +1115,13 @@ public class BuildController {
             monitorEmulatorStartup(EMULATOR_CAP32, launch.process, ownerStage, consoleOutputArea);
             handoffFocusToEmulator(ownerStage, consoleOutputArea);
             terminalController.appendConsoleOutput(
-                "Lanzando Caprice32 con: " + mediaName,
+                msgFmt("build.emu.launching", "Lanzando {0} con: {1}", "Caprice32", mediaName),
                 consoleOutputArea
             );
         } catch (Exception ex) {
             UserActionMonitor.executionError(EMULATOR_CAP32 + ": " + ex.getMessage());
             terminalController.appendConsoleOutput(
-                "Error al lanzar Caprice32: " + ex.getMessage(),
+                msgFmt("build.emu.launchError", "Error al lanzar {0}: {1}", "Caprice32", ex.getMessage()),
                 consoleOutputArea
             );
         }
@@ -1176,7 +1180,7 @@ public class BuildController {
             reportMissingArtifact(missing, consoleOutputArea);
         } else {
             terminalController.appendConsoleOutput(
-                "Emulador no soportado o no configurado: " + selectedEmulator,
+                msgFmt("build.run.unsupportedEmulator", "Emulador no soportado o no configurado: {0}", selectedEmulator),
                 consoleOutputArea
             );
         }
@@ -1186,58 +1190,58 @@ public class BuildController {
         switch (missing.platform()) {
             case GAMEBOY -> {
                 terminalController.appendConsoleOutput(
-                    "No se encontró la ROM de Game Boy para ejecutar: " + missing.expected().getAbsolutePath(),
+                    msgFmt("build.missing.gb", "No se encontró la ROM de Game Boy para ejecutar: {0}", missing.expected().getAbsolutePath()),
                     consoleOutputArea
                 );
                 terminalController.appendConsoleOutput(
-                    "Compila el proyecto con GBDK antes de lanzar Emulicious.",
+                    msg("build.missing.gb.hint", "Compila el proyecto con GBDK antes de lanzar Emulicious."),
                     consoleOutputArea
                 );
             }
             case SPECTRUM -> {
                 terminalController.appendConsoleOutput(
-                    "No se encontró un archivo compatible para JSpeccy (.tap, .sna o .z80).",
+                    msg("build.missing.spectrum", "No se encontró un archivo compatible para JSpeccy (.tap, .sna o .z80)."),
                     consoleOutputArea
                 );
                 terminalController.appendConsoleOutput(
-                    "Compila el proyecto para Spectrum antes de ejecutar con JSpeccy.",
+                    msg("build.missing.spectrum.hint", "Compila el proyecto para Spectrum antes de ejecutar con JSpeccy."),
                     consoleOutputArea
                 );
             }
             case SMS -> terminalController.appendConsoleOutput(
-                "No se encontró un archivo SMS/Game Gear (.sms o .gg). Compila el proyecto antes de ejecutar.",
+                msg("build.missing.sms", "No se encontró un archivo SMS/Game Gear (.sms o .gg). Compila el proyecto antes de ejecutar."),
                 consoleOutputArea
             );
             case MSX -> terminalController.appendConsoleOutput(
-                "No se encontró un archivo MSX (.rom/.bin/.dsk). Compila el proyecto antes de ejecutar.",
+                msg("build.missing.msx", "No se encontró un archivo MSX (.rom/.bin/.dsk). Compila el proyecto antes de ejecutar."),
                 consoleOutputArea
             );
             case NES -> terminalController.appendConsoleOutput(
-                "No se encontró un archivo NES (.nes). Compila el proyecto antes de ejecutar.",
+                msg("build.missing.nes", "No se encontró un archivo NES (.nes). Compila el proyecto antes de ejecutar."),
                 consoleOutputArea
             );
             case CPC -> {
                 terminalController.appendConsoleOutput(
-                    "No se encontró un archivo compatible para Caprice32 (.dsk, .cdt, .voc, .cpr, .sna o .zip).",
+                    msg("build.missing.cpc", "No se encontró un archivo compatible para Caprice32 (.dsk, .cdt, .voc, .cpr, .sna o .zip)."),
                     consoleOutputArea
                 );
                 if (missing.expected() != null && missing.expected().exists()) {
                     terminalController.appendConsoleOutput(
-                        "Se generó un .cpc, pero Caprice32 necesita .dsk/.cdt/.cpr. Activa -create-app y usa -subtype=dsk o -subtype=cpr.",
+                        msg("build.missing.cpc.container", "Se generó un .cpc, pero Caprice32 necesita .dsk/.cdt/.cpr. Activa -create-app y usa -subtype=dsk o -subtype=cpr."),
                         consoleOutputArea
                     );
                 }
                 terminalController.appendConsoleOutput(
-                    "Compila el proyecto para CPC antes de ejecutar en el emulador.",
+                    msg("build.missing.cpc.hint", "Compila el proyecto para CPC antes de ejecutar en el emulador."),
                     consoleOutputArea
                 );
             }
             case ATARI -> terminalController.appendConsoleOutput(
-                "No se encontró el archivo ejecutable para Atari (.xex/.atr/.com). Compila el proyecto antes de ejecutar.",
+                msg("build.missing.atari", "No se encontró el archivo ejecutable para Atari (.xex/.atr/.com). Compila el proyecto antes de ejecutar."),
                 consoleOutputArea
             );
             case C64 -> terminalController.appendConsoleOutput(
-                "No se encontró el archivo ejecutable para C64 (.prg/.d64). Compila el proyecto antes de ejecutar.",
+                msg("build.missing.c64", "No se encontró el archivo ejecutable para C64 (.prg/.d64). Compila el proyecto antes de ejecutar."),
                 consoleOutputArea
             );
         }
@@ -1265,11 +1269,11 @@ public class BuildController {
 
             if (!altirraExe.exists()) {
                 Alert alert = new Alert(AlertType.ERROR);
-                alert.setTitle("Error al ejecutar emulador Altirra");
-                alert.setHeaderText("No se encontró el ejecutable de Altirra");
-                alert.setContentText("Por favor, configura la ruta de Altirra en las opciones de configuración.");
+                alert.setTitle(msgFmt("build.emu.notFound.title", "Error al ejecutar emulador {0}", "Altirra"));
+                alert.setHeaderText(msgFmt("build.emu.notFound.header", "No se encontró el ejecutable de {0}", "Altirra"));
+                alert.setContentText(msg("build.emu.altirra.configure", "Por favor, configura la ruta de Altirra en las opciones de configuración."));
                 alert.showAndWait();
-                terminalController.appendConsoleOutput("ERROR: No se encontró el ejecutable de Altirra en: " + altirraPath, consoleOutputArea);
+                terminalController.appendConsoleOutput(msgFmt("build.emu.notFound.console", "ERROR: No se encontró el ejecutable de {0} en: {1}", "Altirra", altirraPath), consoleOutputArea);
                 return;
             }
 
@@ -1278,17 +1282,17 @@ public class BuildController {
             UserActionMonitor.emulatorRunning("Altirra");
             handoffFocusToEmulator(ownerStage, consoleOutputArea);
             terminalController.appendConsoleOutput(
-                "Lanzando Altirra con archivo: " + romFile.getName(),
+                msgFmt("build.emu.launchingFile", "Lanzando {0} con archivo: {1}", "Altirra", romFile.getName()),
                 consoleOutputArea
             );
         } catch (Exception ex) {
             UserActionMonitor.executionError("Altirra: " + ex.getMessage());
             Alert alert = new Alert(AlertType.ERROR);
-            alert.setTitle("Error al ejecutar Altirra");
-            alert.setHeaderText("No se pudo iniciar Altirra");
+            alert.setTitle(msgFmt("build.emu.failed.title", "Error al ejecutar {0}", "Altirra"));
+            alert.setHeaderText(msgFmt("build.emu.failed.header", "No se pudo iniciar {0}", "Altirra"));
             alert.setContentText(ex.getMessage());
             alert.showAndWait();
-            terminalController.appendConsoleOutput("Error al lanzar Altirra: " + ex.getMessage(), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("build.emu.launchError", "Error al lanzar {0}: {1}", "Altirra", ex.getMessage()), consoleOutputArea);
         }
     }
 
@@ -1311,11 +1315,11 @@ public class BuildController {
 
             if (viceExe == null || !viceExe.exists()) {
                 Alert alert = new Alert(AlertType.ERROR);
-                alert.setTitle("Error al ejecutar emulador VICE");
-                alert.setHeaderText("No se encontró el ejecutable de VICE");
-                alert.setContentText("Por favor, configura la ruta de VICE (x64sc.exe) en las opciones de configuración.");
+                alert.setTitle(msgFmt("build.emu.notFound.title", "Error al ejecutar emulador {0}", "VICE"));
+                alert.setHeaderText(msgFmt("build.emu.notFound.header", "No se encontró el ejecutable de {0}", "VICE"));
+                alert.setContentText(msg("build.emu.vice.configure", "Por favor, configura la ruta de VICE (x64sc.exe) en las opciones de configuración."));
                 alert.showAndWait();
-                terminalController.appendConsoleOutput("ERROR: No se encontró el ejecutable de VICE en: " + vicePath, consoleOutputArea);
+                terminalController.appendConsoleOutput(msgFmt("build.emu.notFound.console", "ERROR: No se encontró el ejecutable de {0} en: {1}", "VICE", vicePath), consoleOutputArea);
                 return;
             }
 
@@ -1324,17 +1328,17 @@ public class BuildController {
             UserActionMonitor.emulatorRunning("VICE");
             handoffFocusToEmulator(ownerStage, consoleOutputArea);
             terminalController.appendConsoleOutput(
-                "Lanzando VICE con archivo: " + romFile.getName(),
+                msgFmt("build.emu.launchingFile", "Lanzando {0} con archivo: {1}", "VICE", romFile.getName()),
                 consoleOutputArea
             );
         } catch (Exception ex) {
             UserActionMonitor.executionError("VICE: " + ex.getMessage());
             Alert alert = new Alert(AlertType.ERROR);
-            alert.setTitle("Error al ejecutar VICE");
-            alert.setHeaderText("No se pudo iniciar VICE");
+            alert.setTitle(msgFmt("build.emu.failed.title", "Error al ejecutar {0}", "VICE"));
+            alert.setHeaderText(msgFmt("build.emu.failed.header", "No se pudo iniciar {0}", "VICE"));
             alert.setContentText(ex.getMessage());
             alert.showAndWait();
-            terminalController.appendConsoleOutput("Error al lanzar VICE: " + ex.getMessage(), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("build.emu.launchError", "Error al lanzar {0}: {1}", "VICE", ex.getMessage()), consoleOutputArea);
         }
     }
 
@@ -1362,7 +1366,7 @@ public class BuildController {
                                      StyleClassedTextArea consoleOutputArea,
                                      String terminalShell) {
         if (sourceFile == null) {
-            terminalController.appendConsoleOutput("No hay archivo abierto para ejecutar.", consoleOutputArea);
+            terminalController.appendConsoleOutput(msg("build.run.noFile", "No hay archivo abierto para ejecutar."), consoleOutputArea);
             return;
         }
 
@@ -1372,23 +1376,23 @@ public class BuildController {
 
         if (!executable.exists() || !executable.isFile()) {
             terminalController.appendConsoleOutput(
-                "No se encontró el ejecutable generado: " + executable.getAbsolutePath(),
+                msgFmt("build.native.missing", "No se encontró el ejecutable generado: {0}", executable.getAbsolutePath()),
                 consoleOutputArea
             );
             terminalController.appendConsoleOutput(
-                "Compila el archivo con GCC antes de ejecutar.",
+                msg("build.native.missing.hint", "Compila el archivo con GCC antes de ejecutar."),
                 consoleOutputArea
             );
             return;
         }
 
-        terminalController.appendConsoleOutput("Ejecutando: " + executable.getAbsolutePath(), consoleOutputArea);
+        terminalController.appendConsoleOutput(msgFmt("build.native.running", "Ejecutando: {0}", executable.getAbsolutePath()), consoleOutputArea);
         UserActionMonitor.executionStarted("Native", executable.getName());
 
         if (embeddedTerminalController != null
                 && embeddedTerminalController.executeCommandInTerminal(buildTerminalCommand(executable, outputDir, terminalShell))) {
             terminalController.appendConsoleOutput(
-                "Programa lanzado en la terminal embebida. Para salir usa Ctrl+C (Windows) o Ctrl+C (Linux).",
+                msg("build.native.inTerminal", "Programa lanzado en la terminal embebida. Para salir usa Ctrl+C."),
                 consoleOutputArea
             );
             return;
@@ -1412,7 +1416,7 @@ public class BuildController {
                 try {
                     int exitCode = proc.waitFor();
                     terminalController.appendConsoleOutput(
-                        "Programa finalizado. Código de salida: " + exitCode,
+                        msgFmt("build.native.finished", "Programa finalizado. Código de salida: {0}", String.valueOf(exitCode)),
                         consoleOutputArea
                     );
                 } catch (InterruptedException ex) {
@@ -1423,7 +1427,7 @@ public class BuildController {
             runThread.start();
         } catch (Exception e) {
             UserActionMonitor.executionError("Native: " + e.getMessage());
-            terminalController.appendConsoleOutput("Error al ejecutar el programa: " + e.getMessage(), consoleOutputArea);
+            terminalController.appendConsoleOutput(msgFmt("build.native.failed", "Error al ejecutar el programa: {0}", e.getMessage()), consoleOutputArea);
         }
     }
 
@@ -1448,7 +1452,7 @@ public class BuildController {
         if (outputDir.mkdirs()) return true;
 
         terminalController.appendConsoleOutput(
-            "No se pudo crear la carpeta de salida: " + outputDir.getAbsolutePath(),
+            msgFmt("build.outputDir.failed", "No se pudo crear la carpeta de salida: {0}", outputDir.getAbsolutePath()),
             consoleOutputArea
         );
         return false;
@@ -1466,7 +1470,7 @@ public class BuildController {
                     int exitCode = process.exitValue();
                     Platform.runLater(() -> {
                         terminalController.appendConsoleOutput(
-                            emulatorName + " se cerró durante el arranque. Código de salida: " + exitCode,
+                            msgFmt("build.emu.exitedEarly", "{0} se cerró durante el arranque. Código de salida: {1}", emulatorName, String.valueOf(exitCode)),
                             consoleOutputArea
                         );
                         if (ownerStage != null) {
@@ -1499,7 +1503,7 @@ public class BuildController {
         });
 
         terminalController.appendConsoleOutput(
-            "Emulador lanzado. Si no responde al teclado, haz clic dentro de su ventana.",
+            msg("build.emu.focusHint", "Emulador lanzado. Si no responde al teclado, haz clic dentro de su ventana."),
             consoleOutputArea
         );
     }
