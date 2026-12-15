@@ -120,6 +120,18 @@ public final class AppLogger {
             error("uncaught", "Excepción no capturada en el hilo " + thread.getName(), error));
     }
 
+    /** Texto de {@code key} en el bundle activo, o {@code fallback} si no hay bundle o falta la clave. */
+    public static String text(String key, String fallback) {
+        try {
+            ResourceBundle active = bundle;
+            if (active != null && key != null && active.containsKey(key)) {
+                return active.getString(key);
+            }
+        } catch (Exception ignored) {
+        }
+        return fallback;
+    }
+
     static String i18n(String key, String fallback, Object... args) {
         String pattern = fallback;
 

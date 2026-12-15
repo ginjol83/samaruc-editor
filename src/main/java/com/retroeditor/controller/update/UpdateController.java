@@ -114,8 +114,8 @@ public class UpdateController {
         }
         runCheck(result -> {
             if (result instanceof UpdateCheckResult.Failed failed) {
-                AppLogger.logConsole(LOG_TAG, "Comprobación al iniciar sin resultado: "
-                    + failed.reason() + " (" + failed.detail() + ")");
+                AppLogger.logConsole(LOG_TAG, msgFmt("update.log.startupFailed", "Comprobación al iniciar sin resultado: {0} ({1})",
+                    failed.reason().toString(), failed.detail()));
                 return;
             }
             UpdatePreferences current = recordSuccessfulCheck();
@@ -139,7 +139,8 @@ public class UpdateController {
                     msgFmt("update.upToDate.content", "Tienes la versión {0}, la última publicada.",
                         upToDate.current().toString()));
             } else if (result instanceof UpdateCheckResult.Failed failed) {
-                AppLogger.logConsole(LOG_TAG, "Comprobación fallida: " + failed.reason() + " (" + failed.detail() + ")");
+                AppLogger.logConsole(LOG_TAG, msgFmt("update.log.checkFailed", "Comprobación fallida: {0} ({1})",
+                    failed.reason().toString(), failed.detail()));
                 showInfo(Alert.AlertType.WARNING,
                     msg("update.failed.header", "No se ha podido comprobar si hay actualizaciones."),
                     failureText(failed.reason()));
@@ -223,7 +224,7 @@ public class UpdateController {
         } else if (choice == skip) {
             UpdatePreferences.load(configModel).withSkippedVersion(release.version()).store(configModel);
             saveConfig.run();
-            AppLogger.logConsole(LOG_TAG, "Versión omitida: " + release.version());
+            AppLogger.logConsole(LOG_TAG, msgFmt("update.log.skipped", "Versión omitida: {0}", release.version().toString()));
         }
     }
 
@@ -313,12 +314,13 @@ public class UpdateController {
 
     private void onDownloadFinished(ReleaseInfo release, DownloadResult result) {
         if (result instanceof DownloadResult.Downloaded downloaded) {
-            AppLogger.logConsole(LOG_TAG, "Instalador descargado y verificado: " + downloaded.file());
+            AppLogger.logConsole(LOG_TAG, msgFmt("update.log.downloaded", "Instalador descargado y verificado: {0}", downloaded.file().toString()));
             confirmAndInstall(release, downloaded.file());
         } else if (result instanceof DownloadResult.Cancelled) {
-            AppLogger.logConsole(LOG_TAG, "Descarga cancelada por el usuario");
+            AppLogger.logConsole(LOG_TAG, msg("update.log.cancelled", "Descarga cancelada por el usuario"));
         } else if (result instanceof DownloadResult.Failed failed) {
-            AppLogger.logConsole(LOG_TAG, "Descarga fallida: " + failed.reason() + " (" + failed.detail() + ")");
+            AppLogger.logConsole(LOG_TAG, msgFmt("update.log.downloadFailed", "Descarga fallida: {0} ({1})",
+                failed.reason().toString(), failed.detail()));
             showInfo(Alert.AlertType.ERROR,
                 msg("update.download.failed.header", "No se ha podido descargar la actualización."),
                 downloadFailureText(failed));
@@ -347,10 +349,11 @@ public class UpdateController {
 
         UpdateInstaller.Result launched = installer.launch(msi, ProcessHandle.current().pid());
         if (launched instanceof UpdateInstaller.Result.Started started) {
-            AppLogger.logConsole(LOG_TAG, "Instalación de " + release.version() + " lanzada; log en " + started.log());
+            AppLogger.logConsole(LOG_TAG, msgFmt("update.log.launched", "Instalación de {0} lanzada; registro de msiexec en {1}",
+                release.version().toString(), started.log().toString()));
             appExit.exit();
         } else if (launched instanceof UpdateInstaller.Result.Failed failed) {
-            AppLogger.logConsole(LOG_TAG, "No se pudo lanzar la instalación: " + failed.detail());
+            AppLogger.logConsole(LOG_TAG, msgFmt("update.log.launchFailed", "No se pudo lanzar la instalación: {0}", failed.detail()));
             showInfo(Alert.AlertType.ERROR,
                 msg("update.install.failed.header", "No se ha podido iniciar la instalación."),
                 msgFmt("update.install.failed.content",

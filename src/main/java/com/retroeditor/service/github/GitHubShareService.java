@@ -1,5 +1,7 @@
 package com.retroeditor.service.github;
 
+import com.retroeditor.service.LocalizedIOException;
+
 import java.io.IOException;
 import java.nio.file.Path;
 
@@ -51,10 +53,10 @@ public class GitHubShareService {
             throws IOException, InterruptedException, GitOperationsException {
 
         if (token == null || token.isBlank()) {
-            throw new IOException("No hay token de GitHub configurado. Ve a Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
         }
         if (params == null || params.repoName() == null || params.repoName().isBlank()) {
-            throw new IOException("El nombre del repositorio no puede estar vacío.");
+            throw new LocalizedIOException("github.error.repoNameEmpty", "El nombre del repositorio no puede estar vacío.");
         }
 
         // 1. Crear repositorio en GitHub

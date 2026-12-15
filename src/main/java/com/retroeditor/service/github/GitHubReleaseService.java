@@ -1,5 +1,7 @@
 package com.retroeditor.service.github;
 
+import com.retroeditor.service.LocalizedIOException;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -72,13 +74,13 @@ public class GitHubReleaseService {
             throws IOException, InterruptedException {
 
         if (token == null || token.isBlank()) {
-            throw new IOException("No hay token de GitHub configurado");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
         }
         if (owner == null || owner.isBlank() || repo == null || repo.isBlank()) {
-            throw new IOException("No se pudo determinar el repositorio remoto (owner/repo)");
+            throw new LocalizedIOException("github.error.noRemote", "No se pudo determinar el repositorio remoto (propietario/repositorio).");
         }
         if (release == null || release.tagName() == null || release.tagName().isBlank()) {
-            throw new IOException("Indica un tag para el release");
+            throw new LocalizedIOException("github.error.tagRequired", "Indica un tag para el release.");
         }
 
         String tag = release.tagName().trim();
@@ -102,21 +104,19 @@ public class GitHubReleaseService {
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() == 401) {
-            throw new IOException("Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
         }
         if (response.statusCode() == 404) {
-            throw new IOException("No se encontró el repositorio " + owner + "/" + repo
-                + " (HTTP 404). Comprueba que lo hayas publicado con 'Compartir proyecto'.");
+            throw new LocalizedIOException("github.error.repoNotFound.release", "No se encontró el repositorio {0}/{1} (HTTP 404). Comprueba que lo hayas publicado con ''Compartir proyecto''.", owner, repo);
         }
         if (response.statusCode() == 403) {
-            throw new IOException("Sin permiso para publicar releases: tu token necesita el scope 'repo' (HTTP 403)");
+            throw new LocalizedIOException("github.error.forbidden.releases", "Sin permiso para publicar releases: tu token necesita el scope ''repo'' (HTTP 403).");
         }
         if (response.statusCode() == 422) {
-            throw new IOException("GitHub rechazó el release: el tag " + tag
-                + " ya existe o el cuerpo es inválido (HTTP 422)");
+            throw new LocalizedIOException("github.error.releaseRejected", "GitHub rechazó el release: el tag {0} ya existe o el contenido no es válido (HTTP 422).", tag);
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("GitHub API status: " + response.statusCode());
+            throw new LocalizedIOException("github.error.status", "GitHub ha respondido con el código HTTP {0}.", String.valueOf(response.statusCode()));
         }
 
         JsonNode node = objectMapper.readTree(response.body());
@@ -138,7 +138,7 @@ public class GitHubReleaseService {
             throws IOException, InterruptedException {
 
         if (asset == null || !java.nio.file.Files.isRegularFile(asset)) {
-            throw new IOException("Artefacto no encontrado: " + asset);
+            throw new LocalizedIOException("github.error.assetNotFound", "Artefacto no encontrado: {0}", asset);
         }
 
         String base = stripUploadTemplate(uploadUrl);
@@ -157,17 +157,16 @@ public class GitHubReleaseService {
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() == 401) {
-            throw new IOException("Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
         }
         if (response.statusCode() == 422) {
-            throw new IOException("GitHub rechazó el artefacto " + asset.getFileName()
-                + ": ya existe un asset con ese nombre en la release (HTTP 422)");
+            throw new LocalizedIOException("github.error.assetRejected", "GitHub rechazó el artefacto {0}: ya existe uno con ese nombre en la release (HTTP 422).", asset.getFileName());
         }
         if (response.statusCode() == 404) {
-            throw new IOException("No se encontró la release o su URL de subida (HTTP 404)");
+            throw new LocalizedIOException("github.error.releaseNotFound", "No se encontró la release o su URL de subida (HTTP 404).");
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("GitHub API status: " + response.statusCode());
+            throw new LocalizedIOException("github.error.status", "GitHub ha respondido con el código HTTP {0}.", String.valueOf(response.statusCode()));
         }
     }
 

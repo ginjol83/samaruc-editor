@@ -1,5 +1,7 @@
 package com.retroeditor.service.github;
 
+import com.retroeditor.service.LocalizedIOException;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -64,10 +66,10 @@ public class GitHubIssueService {
             throws IOException, InterruptedException {
 
         if (token == null || token.isBlank()) {
-            throw new IOException("No hay token de GitHub configurado");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
         }
         if (owner == null || owner.isBlank() || repo == null || repo.isBlank()) {
-            throw new IOException("No se pudo determinar el repositorio remoto");
+            throw new LocalizedIOException("github.error.noRemote", "No se pudo determinar el repositorio remoto (propietario/repositorio).");
         }
 
         String url = String.format("%s/repos/%s/%s/issues?state=%s&page=%d&per_page=%d",
@@ -77,13 +79,13 @@ public class GitHubIssueService {
             newRequest(url, token).GET().build(), HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() == 401) {
-            throw new IOException("Token de GitHub inválido o revocado (HTTP 401)");
+            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
         }
         if (response.statusCode() == 404) {
-            throw new IOException("No se encontró el repositorio " + owner + "/" + repo + " (HTTP 404)");
+            throw new LocalizedIOException("github.error.repoNotFound", "No se encontró el repositorio {0}/{1} (HTTP 404).", owner, repo);
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("GitHub API status: " + response.statusCode());
+            throw new LocalizedIOException("github.error.status", "GitHub ha respondido con el código HTTP {0}.", String.valueOf(response.statusCode()));
         }
 
         List<Issue> issues = new ArrayList<>();
@@ -114,10 +116,10 @@ public class GitHubIssueService {
             throws IOException, InterruptedException {
 
         if (token == null || token.isBlank()) {
-            throw new IOException("No hay token de GitHub configurado");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
         }
         if (title == null || title.isBlank()) {
-            throw new IOException("El título del issue no puede estar vacío");
+            throw new LocalizedIOException("github.error.issueTitleEmpty", "El título del issue no puede estar vacío.");
         }
 
         String payload = objectMapper.writeValueAsString(java.util.Map.of(
@@ -137,13 +139,13 @@ public class GitHubIssueService {
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() == 401) {
-            throw new IOException("Token de GitHub inválido o revocado (HTTP 401)");
+            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
         }
         if (response.statusCode() == 403) {
-            throw new IOException("Sin permiso para crear issues (HTTP 403)");
+            throw new LocalizedIOException("github.error.forbidden.issues", "Sin permiso para crear issues (HTTP 403).");
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("GitHub API status: " + response.statusCode());
+            throw new LocalizedIOException("github.error.status", "GitHub ha respondido con el código HTTP {0}.", String.valueOf(response.statusCode()));
         }
 
         return parseIssue(objectMapper.readTree(response.body()));

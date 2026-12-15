@@ -101,7 +101,7 @@ class MessagesBundleParityTest {
     void everyKeyUsedInTheCodeExistsInTheBaseBundle() throws IOException {
         // palette.hint es opcional a propósito: msg("palette.hint", null) oculta la pista si falta.
         Set<String> optional = Set.of("palette.hint");
-        Pattern keyUse = Pattern.compile("\\b(?:msg|msgFmt|tr|trFmt)\\(\\s*\"([A-Za-z0-9_.\\-]+)\"");
+        Pattern keyUse = Pattern.compile("\\b(?:(?:msg|msgFmt|tr|trFmt)\\(\\s*|(?:LocalizedIOException|RateLimitException)\\(\\s*(?:\\w+,\\s*)?)\"([A-Za-z0-9_.\\-]+)\"");
         Set<String> missing = new TreeSet<>();
         try (Stream<Path> sources = Files.walk(Path.of("src", "main", "java"))) {
             for (Path source : sources.filter(p -> p.toString().endsWith(".java")).toList()) {
@@ -127,6 +127,9 @@ class MessagesBundleParityTest {
     void messageFormatTextsEscapeTheirApostrophes() throws IOException {
         Set<String> formatKeys = new TreeSet<>(keysUsedWith("msgFmt"));
         formatKeys.addAll(keysUsedWith("trFmt"));
+        // LocalizedIOException pasa siempre su texto por MessageFormat, tenga o no parámetros.
+        formatKeys.addAll(keysUsedWith("LocalizedIOException"));
+        formatKeys.addAll(keysUsedWith("RateLimitException"));
         Assertions.assertFalse(formatKeys.isEmpty(), "no se encontraron usos de msgFmt");
         Pattern loneApostrophe = Pattern.compile("(?<!')'(?!')");
         Pattern placeholder = Pattern.compile("\\{\\d+\\}");
@@ -154,7 +157,9 @@ class MessagesBundleParityTest {
 
     /** Claves literales que el código fuente pasa a {@code method("clave", ...)}. */
     private static Set<String> keysUsedWith(String method) throws IOException {
-        Pattern use = Pattern.compile("\\b" + method + "\\(\\s*\"([A-Za-z0-9_.\\-]+)\"");
+        // Las excepciones pueden recibir antes la causa: new LocalizedIOException(e, "clave", ...).
+        String cause = method.endsWith("Exception") ? "(?:\\w+,\\s*)?" : "";
+        Pattern use = Pattern.compile("\\b" + method + "\\(\\s*" + cause + "\"([A-Za-z0-9_.\\-]+)\"");
         Set<String> keys = new TreeSet<>();
         try (Stream<Path> sources = Files.walk(Path.of("src", "main", "java"))) {
             for (Path source : sources.filter(p -> p.toString().endsWith(".java")).toList()) {

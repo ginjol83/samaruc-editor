@@ -1,5 +1,7 @@
 package com.retroeditor.service.github;
 
+import com.retroeditor.service.LocalizedIOException;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -37,7 +39,7 @@ public class RepoCatalogService {
 
         try (InputStream is = getClass().getResourceAsStream(CATALOG_RESOURCE)) {
             if (is == null) {
-                throw new IOException("Catálogo no encontrado: " + CATALOG_RESOURCE);
+                throw new LocalizedIOException("github.error.catalogNotFound", "Catálogo no encontrado: {0}", CATALOG_RESOURCE);
             }
             catalog = parseCatalog(is);
             return catalog;

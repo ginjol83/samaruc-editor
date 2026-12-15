@@ -6087,7 +6087,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             Platform.runLater(() -> {
                 configModel.setShowHomeOnStartup(show);
                 persistSessionState(); // Forzar guardado inmediato
-                AppLogger.logConsole("HOME", "Preferencia de inicio actualizada: " + show);
+                AppLogger.logConsole("HOME", msgFmt("main.log.homePreference", "Preferencia de inicio actualizada: {0}", String.valueOf(show)));
             });
         }
     }
@@ -6098,9 +6098,9 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 Desktop.getDesktop().browse(URI.create(url));
                 return;
             }
-            AppLogger.logConsole("HOME", "No se puede abrir navegador por defecto para: " + url);
+            AppLogger.logConsole("HOME", msgFmt("main.log.noBrowser", "No se puede abrir el navegador predeterminado para: {0}", url));
         } catch (Exception ex) {
-            AppLogger.logConsole("HOME", "Error abriendo URL externa: " + url + " | " + ex.getMessage());
+            AppLogger.logConsole("HOME", msgFmt("main.log.urlError", "Error al abrir la URL externa {0}: {1}", url, String.valueOf(ex.getMessage())));
         }
     }
 

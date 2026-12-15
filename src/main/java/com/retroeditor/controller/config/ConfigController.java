@@ -3433,9 +3433,6 @@ public class ConfigController {
     public void onDuplicateTheme(ActionEvent event) {
         if (event != null) event.consume();
         try {
-            AppLogger.logMonitor("CONFIG",
-                "Boton Duplicar pulsado (tema actual: " + currentThemeId() + ", combo items: "
-                    + (comboThemeMode == null ? "null" : comboThemeMode.getItems().size()) + ")");
             syncThemeControlsToModel();
 
             TextInputDialog dialog = new TextInputDialog(tr("config.theme.duplicate.defaultName", "Modo personalizado"));
@@ -3444,12 +3441,11 @@ public class ConfigController {
             initDialogOwner(dialog, event);
             Optional<String> result = dialog.showAndWait();
             if (result.isEmpty() || result.get().isBlank()) return;
-            AppLogger.logMonitor("CONFIG", "Nombre aceptado: " + result.get());
 
             EditorTheme created = duplicateCurrentTheme(result.get());
-            AppLogger.logMonitor("CONFIG", "Modo duplicado: " + created.getId());
+            AppLogger.logMonitor("CONFIG", trFmt("config.theme.duplicate.done", "Modo duplicado: {0}", created.getId()));
         } catch (Exception ex) {
-            AppLogger.logMonitor("CONFIG", "Error al duplicar modo: " + ex.getMessage());
+            AppLogger.logMonitor("CONFIG", trFmt("config.theme.duplicate.error", "Error al duplicar modo: {0}", String.valueOf(ex.getMessage())));
             AppLogger.error("ConfigController", "Error en onDuplicateTheme", ex);
             showError(trFmt("config.theme.duplicate.error", "Error al duplicar modo: {0}", String.valueOf(ex.getMessage())));
         }
@@ -3510,7 +3506,7 @@ public class ConfigController {
             refreshThemeComboItems();
             showError("");
         } catch (Exception ex) {
-            AppLogger.logMonitor("CONFIG", "Error al eliminar modo: " + ex.getMessage());
+            AppLogger.logMonitor("CONFIG", trFmt("config.theme.delete.error", "Error al eliminar modo: {0}", String.valueOf(ex.getMessage())));
             AppLogger.error("ConfigController", "Error en onDeleteTheme", ex);
             showError(trFmt("config.theme.delete.error", "Error al eliminar modo: {0}", String.valueOf(ex.getMessage())));
         }

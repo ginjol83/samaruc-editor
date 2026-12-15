@@ -1,5 +1,7 @@
 package com.retroeditor.service.github;
 
+import com.retroeditor.service.LocalizedIOException;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -75,12 +77,14 @@ public class GitHubApiService {
 
         HttpResponse<String> response = httpClient.send(builder.GET().build(), HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() == 403) {
-            throw new RateLimitException(token == null
-                ? "Límite de peticiones GitHub alcanzado (60/h sin autenticación)"
-                : "Límite de peticiones GitHub alcanzado");
+            throw token == null
+                ? new RateLimitException("github.error.rateLimit.anonymous",
+                    "Límite de peticiones a GitHub alcanzado (60 por hora sin autenticación). Configura un token en Ajustes > GitHub.")
+                : new RateLimitException("github.error.rateLimit",
+                    "Límite de peticiones a GitHub alcanzado. Vuelve a intentarlo más tarde.");
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("GitHub API status: " + response.statusCode());
+            throw new LocalizedIOException("github.error.status", "GitHub ha respondido con el código HTTP {0}.", String.valueOf(response.statusCode()));
         }
 
         return parseSearchResults(response.body());
@@ -94,7 +98,7 @@ public class GitHubApiService {
 
         HttpResponse<String> response = httpClient.send(newRequestBuilder(url).GET().build(), HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("GitHub API status: " + response.statusCode());
+            throw new LocalizedIOException("github.error.status", "GitHub ha respondido con el código HTTP {0}.", String.valueOf(response.statusCode()));
         }
 
         JsonNode node = objectMapper.readTree(response.body());
@@ -107,14 +111,14 @@ public class GitHubApiService {
      */
     public List<GitHubRepo> getUserRepos(int page, int perPage) throws IOException, InterruptedException {
         if (token == null) {
-            throw new IOException("Token de GitHub no configurado");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
         }
         perPage = Math.max(1, Math.min(perPage, MAX_PER_PAGE));
         String url = String.format("%s/user/repos?sort=updated&page=%d&per_page=%d", API_BASE, page, perPage);
 
         HttpResponse<String> response = httpClient.send(newRequestBuilder(url).GET().build(), HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("GitHub API status: " + response.statusCode());
+            throw new LocalizedIOException("github.error.status", "GitHub ha respondido con el código HTTP {0}.", String.valueOf(response.statusCode()));
         }
 
         List<GitHubRepo> repos = new ArrayList<>();
@@ -147,7 +151,7 @@ public class GitHubApiService {
      */
     public boolean starRepo(String owner, String repo) throws IOException, InterruptedException {
         if (token == null) {
-            throw new IOException("Token de GitHub no configurado");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
         }
         HttpRequest request = HttpRequest.newBuilder(
                 URI.create(API_BASE + "/user/starred/" + enc(owner) + "/" + enc(repo)))
@@ -161,7 +165,7 @@ public class GitHubApiService {
         if (response.statusCode() == 204 || response.statusCode() == 200) {
             return true;
         }
-        throw new IOException("GitHub API status: " + response.statusCode());
+        throw new LocalizedIOException("github.error.status", "GitHub ha respondido con el código HTTP {0}.", String.valueOf(response.statusCode()));
     }
 
     /**
@@ -171,7 +175,7 @@ public class GitHubApiService {
      */
     public boolean unstarRepo(String owner, String repo) throws IOException, InterruptedException {
         if (token == null) {
-            throw new IOException("Token de GitHub no configurado");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
         }
         HttpRequest request = HttpRequest.newBuilder(
                 URI.create(API_BASE + "/user/starred/" + enc(owner) + "/" + enc(repo)))
@@ -185,7 +189,7 @@ public class GitHubApiService {
         if (response.statusCode() == 204 || response.statusCode() == 200 || response.statusCode() == 404) {
             return true;
         }
-        throw new IOException("GitHub API status: " + response.statusCode());
+        throw new LocalizedIOException("github.error.status", "GitHub ha respondido con el código HTTP {0}.", String.valueOf(response.statusCode()));
     }
 
     /**
@@ -194,7 +198,7 @@ public class GitHubApiService {
      */
     public boolean isStarred(String owner, String repo) throws IOException, InterruptedException {
         if (token == null) {
-            throw new IOException("Token de GitHub no configurado");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
         }
         HttpRequest request = HttpRequest.newBuilder(
                 URI.create(API_BASE + "/user/starred/" + enc(owner) + "/" + enc(repo)))
@@ -273,9 +277,9 @@ public class GitHubApiService {
     /**
      * Excepción específica para rate limit de GitHub.
      */
-    public static class RateLimitException extends IOException {
-        public RateLimitException(String message) {
-            super(message);
+    public static class RateLimitException extends LocalizedIOException {
+        public RateLimitException(String key, String fallback, Object... args) {
+            super(key, fallback, args);
         }
     }
 }

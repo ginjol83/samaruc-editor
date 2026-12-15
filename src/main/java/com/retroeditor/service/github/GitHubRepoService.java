@@ -1,5 +1,7 @@
 package com.retroeditor.service.github;
 
+import com.retroeditor.service.LocalizedIOException;
+
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -52,10 +54,10 @@ public class GitHubRepoService {
             throws IOException, InterruptedException {
 
         if (token == null || token.isBlank()) {
-            throw new IOException("No hay token de GitHub configurado");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
         }
         if (name == null || name.isBlank()) {
-            throw new IOException("El nombre del repositorio no puede estar vacío");
+            throw new LocalizedIOException("github.error.repoNameEmpty", "El nombre del repositorio no puede estar vacío.");
         }
 
         String body = objectMapper.writeValueAsString(
@@ -76,16 +78,16 @@ public class GitHubRepoService {
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() == 401) {
-            throw new IOException("Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
         }
         if (response.statusCode() == 422) {
-            throw new IOException("GitHub rechazó la creación: el repositorio '" + name + "' probablemente ya existe (HTTP 422)");
+            throw new LocalizedIOException("github.error.repoRejected", "GitHub rechazó la creación: el repositorio ''{0}'' probablemente ya existe (HTTP 422).", name);
         }
         if (response.statusCode() == 403) {
-            throw new IOException("Sin permiso para crear repositorios: tu token necesita el scope 'repo' (HTTP 403)");
+            throw new LocalizedIOException("github.error.forbidden.repos", "Sin permiso para crear repositorios: tu token necesita el scope ''repo'' (HTTP 403).");
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("GitHub API status: " + response.statusCode());
+            throw new LocalizedIOException("github.error.status", "GitHub ha respondido con el código HTTP {0}.", String.valueOf(response.statusCode()));
         }
 
         JsonNode node = objectMapper.readTree(response.body());

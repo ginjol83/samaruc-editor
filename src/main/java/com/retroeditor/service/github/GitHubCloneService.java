@@ -1,5 +1,7 @@
 package com.retroeditor.service.github;
 
+import com.retroeditor.service.LocalizedIOException;
+
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -50,7 +52,7 @@ public class GitHubCloneService {
 
         Path repoDir = baseDir.resolve(repo.name());
         if (Files.exists(repoDir)) {
-            throw new IOException("El directorio ya existe: " + repoDir);
+            throw new LocalizedIOException("github.error.dirExists", "El directorio ya existe: {0}", repoDir);
         }
 
         Files.createDirectories(baseDir);
@@ -66,7 +68,7 @@ public class GitHubCloneService {
             HttpResponse.BodyHandlers.ofInputStream());
 
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IOException("Error descargando repo: HTTP " + response.statusCode());
+            throw new LocalizedIOException("github.error.download", "Error al descargar el repositorio: HTTP {0}", String.valueOf(response.statusCode()));
         }
 
         long totalBytes = response.headers().firstValueAsLong("Content-Length").orElse(-1);
@@ -96,7 +98,7 @@ public class GitHubCloneService {
 
         // Verificar que se creó el directorio
         if (!Files.isDirectory(repoDir)) {
-            throw new IOException("No se pudo extraer el repositorio a: " + repoDir);
+            throw new LocalizedIOException("github.error.extract", "No se pudo extraer el repositorio en: {0}", repoDir);
         }
 
         return repoDir;
