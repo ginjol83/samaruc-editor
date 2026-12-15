@@ -3,20 +3,32 @@ package com.retroeditor.controller.update;
 import com.retroeditor.model.ConfigModel;
 import com.retroeditor.service.AppLogger;
 import com.retroeditor.service.update.InstallationInfo;
+import com.retroeditor.service.update.ReleaseAsset;
 import com.retroeditor.service.update.ReleaseInfo;
 import com.retroeditor.service.update.UpdateCheckResult;
 import com.retroeditor.service.update.UpdateCheckService;
+import com.retroeditor.service.update.UpdateDownloadService;
+import com.retroeditor.service.update.UpdateDownloadService.DownloadResult;
+import com.retroeditor.service.update.UpdateInstaller;
 import com.retroeditor.service.update.UpdatePolicy;
 import com.retroeditor.service.update.UpdatePreferences;
 import com.retroeditor.util.AppInfo;
 import javafx.application.Platform;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonBar;
+import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TextArea;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Scene;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 
 import java.text.MessageFormat;
@@ -24,22 +36,45 @@ import java.time.Clock;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.nio.file.Path;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.ResourceBundle;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
  * Comprobación de actualizaciones desde la interfaz: al arrancar (en segundo
  * plano y sin molestar si falla) y desde Ayuda &gt; Buscar actualizaciones.
- * La consulta de red nunca corre en el hilo de JavaFX.
+ * En una instalación de Windows ofrece además descargar el MSI, verificarlo y
+ * cerrar Samaruc para instalarlo. La red nunca se usa desde el hilo de JavaFX.
  */
 public class UpdateController {
 
     private static final String LOG_TAG = "UPDATE";
+    private static final double MEGABYTE = 1024.0 * 1024.0;
+
+    /** Lo que el control de actualizaciones necesita de la ventana principal para cerrarla. */
+    public interface AppExit {
+        /** Hay pestañas con cambios sin guardar. */
+        boolean hasUnsavedChanges();
+
+        /** Guarda todas las pestañas (como Archivo &gt; Guardar todo). */
+        void saveAll();
+
+        /** Las mismas comprobaciones que al cerrar la ventana; {@code false} si el usuario cancela. */
+        boolean confirmExit();
+
+        /** Cierra Samaruc de forma ordenada. */
+        void exit();
+    }
 
     private final UpdateCheckService checkService;
+    private final UpdateDownloadService downloadService;
+    private final UpdateInstaller installer;
+    private final AppExit appExit;
     private final ConfigModel configModel;
     private final Runnable saveConfig;
     private final Supplier<Window> owner;
@@ -53,25 +88,18 @@ public class UpdateController {
     public UpdateController(ConfigModel configModel,
                             Runnable saveConfig,
                             Supplier<Window> owner,
-                            Consumer<String> openUrl) {
-        this(new UpdateCheckService(), configModel, saveConfig, owner, openUrl,
-             InstallationInfo::current, Clock.systemUTC());
-    }
-
-    UpdateController(UpdateCheckService checkService,
-                     ConfigModel configModel,
-                     Runnable saveConfig,
-                     Supplier<Window> owner,
-                     Consumer<String> openUrl,
-                     Supplier<InstallationInfo> installation,
-                     Clock clock) {
-        this.checkService = checkService;
+                            Consumer<String> openUrl,
+                            AppExit appExit) {
+        this.checkService = new UpdateCheckService();
+        this.downloadService = new UpdateDownloadService(AppInfo.getVersion());
+        this.installer = new UpdateInstaller();
+        this.appExit = appExit;
         this.configModel = configModel;
         this.saveConfig = saveConfig;
         this.owner = owner;
         this.openUrl = openUrl;
-        this.installation = installation;
-        this.clock = clock;
+        this.installation = InstallationInfo::current;
+        this.clock = Clock.systemUTC();
     }
 
     public void setBundle(ResourceBundle bundle) {
@@ -167,7 +195,10 @@ public class UpdateController {
         VBox content = new VBox(8, summary,
             new Label(msg("update.available.notes", "Novedades:")), notes);
 
-        ButtonType web = new ButtonType(msg("update.button.web", "Ver en la web"), ButtonBar.ButtonData.OK_DONE);
+        Optional<ReleaseAsset> installable = installableAsset(release);
+        ButtonType install = new ButtonType(msg("update.button.install", "Actualizar ahora"), ButtonBar.ButtonData.OK_DONE);
+        ButtonType web = new ButtonType(msg("update.button.web", "Ver en la web"),
+            installable.isPresent() ? ButtonBar.ButtonData.HELP : ButtonBar.ButtonData.OK_DONE);
         ButtonType skip = new ButtonType(msg("update.button.skip", "Omitir esta versión"), ButtonBar.ButtonData.OTHER);
         ButtonType later = new ButtonType(msg("update.button.later", "Más tarde"), ButtonBar.ButtonData.CANCEL_CLOSE);
 
@@ -178,16 +209,198 @@ public class UpdateController {
             release.version().toString(), available.current().toString()));
         alert.getDialogPane().setContent(content);
         alert.setResizable(true);
-        alert.getButtonTypes().setAll(web, skip, later);
+        if (installable.isPresent()) {
+            alert.getButtonTypes().setAll(install, web, skip, later);
+        } else {
+            alert.getButtonTypes().setAll(web, skip, later);
+        }
 
         ButtonType choice = alert.showAndWait().orElse(later);
-        if (choice == web) {
+        if (choice == install && installable.isPresent()) {
+            download(release, installable.get());
+        } else if (choice == web) {
             openUrl.accept(release.htmlUrl().toString());
         } else if (choice == skip) {
             UpdatePreferences.load(configModel).withSkippedVersion(release.version()).store(configModel);
             saveConfig.run();
             AppLogger.logConsole(LOG_TAG, "Versión omitida: " + release.version());
         }
+    }
+
+    /** El MSI se ofrece solo si Samaruc se instaló con él y la release publica su SHA-256. */
+    private Optional<ReleaseAsset> installableAsset(ReleaseInfo release) {
+        if (!installation.get().canInstallUpdates()) {
+            return Optional.empty();
+        }
+        return release.windowsInstaller().filter(asset -> asset.sha256().isPresent());
+    }
+
+    private void download(ReleaseInfo release, ReleaseAsset asset) {
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+        AtomicReference<long[]> pendingProgress = new AtomicReference<>();
+
+        Label status = new Label(msgFmt("update.download.header", "Descargando Samaruc {0}...",
+            release.version().toString()));
+        ProgressBar bar = new ProgressBar(0);
+        bar.setMaxWidth(Double.MAX_VALUE);
+        Label amount = new Label(" ");
+        Button cancel = new Button(msg("update.download.cancel", "Cancelar"));
+        cancel.setCancelButton(true);
+        HBox buttons = new HBox(cancel);
+        buttons.setAlignment(Pos.CENTER_RIGHT);
+        VBox root = new VBox(10, status, bar, amount, buttons);
+        root.setPadding(new Insets(16));
+        root.setPrefWidth(420);
+
+        Stage stage = new Stage();
+        Window ownerWindow = owner.get();
+        if (ownerWindow != null) {
+            stage.initOwner(ownerWindow);
+            stage.initModality(Modality.WINDOW_MODAL);
+            if (ownerWindow instanceof Stage ownerStage) {
+                stage.getIcons().setAll(ownerStage.getIcons());
+            }
+        }
+        stage.setTitle(msg("update.title", "Actualizaciones de Samaruc"));
+        stage.setResizable(false);
+        stage.setScene(new Scene(root));
+        cancel.setOnAction(event -> {
+            cancelled.set(true);
+            cancel.setDisable(true);
+        });
+        stage.setOnCloseRequest(event -> {
+            cancelled.set(true);
+            cancel.setDisable(true);
+            event.consume();
+        });
+        stage.show();
+
+        Thread worker = new Thread(() -> {
+            DownloadResult result = downloadService.download(asset, UpdateDownloadService.defaultDownloadDir(),
+                (done, total) -> {
+                    // Solo se encola una actualización de la interfaz a la vez.
+                    if (pendingProgress.getAndSet(new long[] {done, total}) == null) {
+                        Platform.runLater(() -> {
+                            long[] latest = pendingProgress.getAndSet(null);
+                            if (latest != null) {
+                                showProgress(bar, amount, latest[0], latest[1]);
+                            }
+                        });
+                    }
+                },
+                cancelled::get);
+            Platform.runLater(() -> {
+                stage.hide();
+                onDownloadFinished(release, result);
+            });
+        }, "samaruc-update-download");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private void showProgress(ProgressBar bar, Label amount, long done, long total) {
+        if (total > 0) {
+            bar.setProgress(Math.min(1.0, (double) done / total));
+            amount.setText(msgFmt("update.download.progress", "{0} de {1} MB",
+                String.format(locale(), "%.1f", done / MEGABYTE),
+                String.format(locale(), "%.1f", total / MEGABYTE)));
+        } else {
+            bar.setProgress(ProgressBar.INDETERMINATE_PROGRESS);
+            amount.setText(msgFmt("update.download.progressUnknown", "{0} MB",
+                String.format(locale(), "%.1f", done / MEGABYTE)));
+        }
+    }
+
+    private void onDownloadFinished(ReleaseInfo release, DownloadResult result) {
+        if (result instanceof DownloadResult.Downloaded downloaded) {
+            AppLogger.logConsole(LOG_TAG, "Instalador descargado y verificado: " + downloaded.file());
+            confirmAndInstall(release, downloaded.file());
+        } else if (result instanceof DownloadResult.Cancelled) {
+            AppLogger.logConsole(LOG_TAG, "Descarga cancelada por el usuario");
+        } else if (result instanceof DownloadResult.Failed failed) {
+            AppLogger.logConsole(LOG_TAG, "Descarga fallida: " + failed.reason() + " (" + failed.detail() + ")");
+            showInfo(Alert.AlertType.ERROR,
+                msg("update.download.failed.header", "No se ha podido descargar la actualización."),
+                downloadFailureText(failed));
+        }
+    }
+
+    private void confirmAndInstall(ReleaseInfo release, Path msi) {
+        ButtonType installNow = new ButtonType(msg("update.button.installNow", "Instalar y cerrar Samaruc"),
+            ButtonBar.ButtonData.OK_DONE);
+        ButtonType later = new ButtonType(msg("update.button.later", "Más tarde"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.initOwner(owner.get());
+        confirm.setTitle(msg("update.title", "Actualizaciones de Samaruc"));
+        confirm.setHeaderText(msgFmt("update.install.header", "La actualización a Samaruc {0} está lista.",
+            release.version().toString()));
+        confirm.setContentText(msg("update.install.content",
+            "Samaruc se cerrará para instalar la nueva versión. Windows puede pedir permiso de administrador. "
+                + "Cuando termine, vuelve a abrir Samaruc."));
+        confirm.getButtonTypes().setAll(installNow, later);
+        if (confirm.showAndWait().orElse(later) != installNow) {
+            return;
+        }
+        if (!readyToExit()) {
+            return;
+        }
+
+        UpdateInstaller.Result launched = installer.launch(msi, ProcessHandle.current().pid());
+        if (launched instanceof UpdateInstaller.Result.Started started) {
+            AppLogger.logConsole(LOG_TAG, "Instalación de " + release.version() + " lanzada; log en " + started.log());
+            appExit.exit();
+        } else if (launched instanceof UpdateInstaller.Result.Failed failed) {
+            AppLogger.logConsole(LOG_TAG, "No se pudo lanzar la instalación: " + failed.detail());
+            showInfo(Alert.AlertType.ERROR,
+                msg("update.install.failed.header", "No se ha podido iniciar la instalación."),
+                msgFmt("update.install.failed.content",
+                    "Samaruc sigue abierto. Puedes instalar a mano el fichero {0}", msi.toString()));
+        }
+    }
+
+    /** Guarda lo pendiente (si el usuario quiere) y pasa las comprobaciones de cierre. */
+    private boolean readyToExit() {
+        if (appExit.hasUnsavedChanges()) {
+            ButtonType saveAll = new ButtonType(msg("update.button.saveAll", "Guardar todo y continuar"),
+                ButtonBar.ButtonData.OK_DONE);
+            ButtonType cancel = new ButtonType(msg("update.download.cancel", "Cancelar"), ButtonBar.ButtonData.CANCEL_CLOSE);
+            Alert ask = new Alert(Alert.AlertType.WARNING);
+            ask.initOwner(owner.get());
+            ask.setTitle(msg("update.title", "Actualizaciones de Samaruc"));
+            ask.setHeaderText(msg("update.unsaved.header", "Hay archivos sin guardar."));
+            ask.setContentText(msg("update.unsaved.content", "Guárdalos antes de actualizar para no perder cambios."));
+            ask.getButtonTypes().setAll(saveAll, cancel);
+            if (ask.showAndWait().orElse(cancel) != saveAll) {
+                return false;
+            }
+            appExit.saveAll();
+            if (appExit.hasUnsavedChanges()) {
+                showInfo(Alert.AlertType.WARNING,
+                    msg("update.unsaved.header", "Hay archivos sin guardar."),
+                    msg("update.unsaved.stillDirty", "Algunos archivos siguen sin guardar. Guárdalos y vuelve a intentarlo."));
+                return false;
+            }
+        }
+        return appExit.confirmExit();
+    }
+
+    private String downloadFailureText(DownloadResult.Failed failed) {
+        return switch (failed.reason()) {
+            case NO_CHECKSUM -> msg("update.download.failed.noChecksum",
+                "La versión publicada no incluye la huella SHA-256 del instalador y no se puede comprobar. Descárgala desde la web.");
+            case INVALID_ASSET -> msg("update.download.failed.invalidAsset", "El nombre del instalador publicado no es válido.");
+            case NO_SPACE -> msgFmt("update.download.failed.noSpace", "No hay espacio suficiente en el disco ({0}).",
+                failed.detail());
+            case NETWORK -> msg("update.download.failed.network",
+                "Se ha perdido la conexión durante la descarga. Vuelve a intentarlo.");
+            case HTTP_ERROR -> msgFmt("update.download.failed.httpError",
+                "GitHub ha respondido con un error al descargar ({0}).", failed.detail());
+            case SIZE_MISMATCH -> msg("update.download.failed.sizeMismatch",
+                "El fichero descargado está incompleto. Vuelve a intentarlo.");
+            case CHECKSUM_MISMATCH -> msg("update.download.failed.checksum",
+                "El fichero descargado no coincide con el publicado y se ha borrado. Vuelve a intentarlo; si se repite, descárgalo desde la web.");
+            case IO -> msgFmt("update.download.failed.io", "No se ha podido guardar el instalador: {0}", failed.detail());
+        };
     }
 
     private String publishedText(ReleaseInfo release) {

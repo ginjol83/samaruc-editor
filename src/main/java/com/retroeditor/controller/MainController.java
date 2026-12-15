@@ -531,7 +531,17 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             configModel,
             () -> configRepository.save(userConfigFile, configModel.toProperties()),
             () -> tabPane.getScene() != null ? tabPane.getScene().getWindow() : null,
-            this::openInSystemBrowser);
+            this::openInSystemBrowser,
+            new UpdateController.AppExit() {
+                @Override public boolean hasUnsavedChanges() { return hasUnsavedEditorTabs(); }
+                @Override public void saveAll()              { onSaveAllFiles(null); }
+                @Override public boolean confirmExit()       { return confirmAllEditorTabsBeforeApplicationExit(); }
+                @Override public void exit() {
+                    shutdown();
+                    UserActionMonitor.tabClosed("Aplicación cerrada para instalar una actualización");
+                    Platform.exit();
+                }
+            });
         updateController.setBundle(bundle);
 
         AppLogger.setBundle(bundle);
@@ -2935,6 +2945,20 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             }
         }
         return true;
+    }
+
+    /** Pestañas de cualquier panel con cambios sin guardar (título marcado con «*»). */
+    private boolean hasUnsavedEditorTabs() {
+        List<Tab> tabs = new ArrayList<>();
+        if (tabPane != null) tabs.addAll(tabPane.getTabs());
+        if (secondaryTabPane != null) tabs.addAll(secondaryTabPane.getTabs());
+        for (Tab tab : tabs) {
+            String title = tab.getText();
+            if (title != null && (title.startsWith("*") || title.endsWith("*"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void shutdown() {
