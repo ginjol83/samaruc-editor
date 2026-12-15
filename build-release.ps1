@@ -25,6 +25,13 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# UpgradeCode de los instaladores de Windows. NO CAMBIAR NUNCA: es lo que permite que un
+# MSI/EXE nuevo sustituya a la version instalada en vez de instalarse a su lado (y lo que
+# usa la actualizacion desde la propia aplicacion). Es el valor que jpackage derivo para
+# las versiones publicadas hasta 1.3.7 (leido del MSI 1.3.7), fijado para que no dependa
+# de --name/--vendor ni de la version de jpackage.
+$WinUpgradeUuid = '2A905355-941A-390E-B69F-2D73E820E907'
+
 function Resolve-AbsolutePath {
     param([string]$BasePath, [string]$RelativePath)
     if ([System.IO.Path]::IsPathRooted($RelativePath)) {
@@ -117,7 +124,8 @@ function New-WindowsInstaller {
         '--app-version', '1.3.7',
         '--win-menu',
         '--win-shortcut',
-        '--win-menu-group', $Name
+        '--win-menu-group', $Name,
+        '--win-upgrade-uuid', $WinUpgradeUuid
     )
 
     if (-not [string]::IsNullOrWhiteSpace($JPackageTempRoot)) {

@@ -67,6 +67,14 @@ La etiqueta dispara `.github/workflows/release.yml` en `windows-latest`. El work
 
 No se publica ZIP porque `build-release.ps1` no genera ZIP. Tampoco se publican `original-samaruc-*.jar`, `dependency-reduced-pom.xml`, fuentes ni logs.
 
+### UpgradeCode de los instaladores (no cambiar)
+
+`build-release.ps1` fija `--win-upgrade-uuid 2A905355-941A-390E-B69F-2D73E820E907` (variable `$WinUpgradeUuid`). Es el `UpgradeCode` que jpackage derivó para todas las versiones publicadas desde 1.2.0 hasta 1.3.7 (leído de sus MSI). Gracias a él, un MSI/EXE de una versión mayor **sustituye** a la instalada: jpackage incluye una tabla `Upgrade` que desinstala las versiones anteriores y rechaza instalar encima de una más nueva.
+
+- Si este valor cambia, la nueva versión se instala **al lado** de la anterior (dos Samaruc en "Aplicaciones") y la actualización desde la propia aplicación deja de funcionar.
+- La versión de cada release debe ser **mayor** que la anterior: el instalador no sustituye una versión igual.
+- Para comprobarlo en un MSI generado: tabla `Property`, clave `UpgradeCode` (por ejemplo, con el objeto COM `WindowsInstaller.Installer` de PowerShell).
+
 ## Web de descargas
 
 El contenido está en `site/` y se publica tal cual en `gh-pages`:
