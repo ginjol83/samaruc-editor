@@ -102,3 +102,6 @@ AGENTS.md
 
 # opencode local runtime state (sessions, caches)
 /.opencode/
+
+# Emulicious guarda ahí los breakpoints de cada ROM al depurar
+libs/emulators/emulicious/projects/
