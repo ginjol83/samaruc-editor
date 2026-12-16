@@ -155,6 +155,13 @@ public final class CompilationRunner {
 
         Process proc = pb.start();
         activeProcess.set(proc);
+        // Ningun compilador necesita entrada. Si se deja abierta, una herramienta que la lea
+        // (p. ej. el enlazador de GBDK cuando recibe una opcion que no entiende pasa a modo
+        // interactivo) se queda esperando para siempre.
+        try {
+            proc.getOutputStream().close();
+        } catch (IOException ignored) {
+        }
 
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream(), outputCharset))) {
             String line;

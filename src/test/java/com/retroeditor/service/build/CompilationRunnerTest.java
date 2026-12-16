@@ -25,7 +25,8 @@ class CompilationRunnerTest {
     /**
      * Compilador falso que se lanza como proceso aparte. Argumentos:
      * {@code print:<texto>}, {@code utf8:<texto>} (bytes UTF-8 en crudo), {@code env:<VAR>},
-     * {@code cwd}, {@code sleep:<ms>}, {@code exit:<código>}.
+     * {@code cwd}, {@code sleep:<ms>}, {@code exit:<código>}, {@code stdin} (lee la entrada hasta
+     * el final, como el enlazador de GBDK en modo interactivo).
      */
     public static final class FakeCompiler {
         public static void main(String[] args) throws Exception {
@@ -41,6 +42,7 @@ class CompilationRunnerTest {
                     }
                     case "env" -> System.out.println(value + "=" + System.getenv(value));
                     case "cwd" -> System.out.println("cwd=" + new File("").getAbsolutePath());
+                    case "stdin" -> System.out.println("stdin=" + System.in.readAllBytes().length);
                     case "sleep" -> {
                         System.out.flush();
                         Thread.sleep(Long.parseLong(value));
@@ -105,6 +107,18 @@ class CompilationRunnerTest {
         assertEquals(List.of("uno", "dos", "tres"), recorder.lines);
         assertEquals("finished:0,completed", recorder.lastEvents(2));
         assertFalse(runner.isRunning());
+    }
+
+    @Test
+    void compilersThatReadStandardInputSeeItClosedInsteadOfHanging() throws Exception {
+        CompilationRunner runner = new CompilationRunner();
+        Recorder recorder = new Recorder();
+
+        runner.start(job(List.of(fake("stdin", "print:fin"))), "compiler-test", recorder);
+        recorder.await();
+
+        assertEquals(List.of("stdin=0", "fin"), recorder.lines);
+        assertEquals("finished:0,completed", recorder.lastEvents(2));
     }
 
     @Test

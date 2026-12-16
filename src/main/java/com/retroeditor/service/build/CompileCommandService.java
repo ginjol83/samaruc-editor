@@ -408,11 +408,13 @@ public final class CompileCommandService {
             if (gbdkOptLevel != null && !gbdkOptLevel.equalsIgnoreCase("none") && !gbdkOptLevel.isBlank()) {
                 cmd.add(gbdkOptLevel);
             }
+            // lcc no conoce --opt-code-*: sin -Wf las pasaba al enlazador (sdldgb), que las
+            // tomaba por un fichero de comandos y se quedaba esperando entrada. -Wf las lleva a sdcc.
             if (Boolean.parseBoolean(configModel.getConfigProperty("gbdk_opt_speed", "false"))) {
-                cmd.add("--opt-code-speed");
+                cmd.add("-Wf--opt-code-speed");
             }
             if (Boolean.parseBoolean(configModel.getConfigProperty("gbdk_opt_size", "false"))) {
-                cmd.add("--opt-code-size");
+                cmd.add("-Wf--opt-code-size");
             }
         }
 

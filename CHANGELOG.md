@@ -7,12 +7,14 @@
   - El runtime de Java empaquetado lleva solo los 24 módulos que usan Samaruc, JSpeccy y Emulicious; antes eran 71 e incluían javac, JShell y Graal.
   - El paquete deja fuera lo que Samaruc no usa de los devkits y emuladores (unos 158 MB): el código fuente de las librerías de z88dk y una copia duplicada de `z80asm.exe`, los targets de cc65 que no son C64, Atari ni NES, las máquinas de VICE que no son el C64 y el lanzador Catapult de openMSX. Las reglas están en `scripts/release-prune.txt` y `libs/` del repositorio no cambia.
   - El JAR ya no incluye las librerías nativas de JNA y pty4j de Linux, macOS y otros sistemas.
+  - Tampoco incluye lo que no se usa al compilar desde Samaruc (unos 23 MB más): `devkitSMS`, que nada usaba (SMS y Game Gear se compilan con z88dk); las utilidades de GBDK que `lcc` no invoca y sus puertos Z80 y 6502; las fuentes de terceros de z88dk; y la documentación y los ejemplos de cc65, VICE, openMSX y Altirra. Las licencias se conservan.
 - **Sin WebView**: Samaruc deja de incluir el motor web de JavaFX (WebKit, unos 96 MB instalado), y el JAR pasa de 62 a 24 MB.
   - **Ayuda**: los manuales, los atajos de teclado, las licencias y la documentación de GBDK, Z88DK, CC65, openMSX y Mesen se abren en el navegador del sistema.
   - **Pestaña de inicio**: está hecha con controles nativos, con el mismo aspecto. Los proyectos y archivos recientes **se pueden pulsar** para abrirlos, y las novedades muestran la negrita y el código del CHANGELOG.
   - **Vista previa de Markdown**: también es nativa y además une las líneas seguidas de un párrafo y muestra separadores `---`.
 
 ### Corregido
+- **Game Boy: compilar con «optimizar para velocidad» o «para tamaño» se quedaba colgado**. `lcc` no conoce `--opt-code-speed`/`--opt-code-size` y se los pasaba al enlazador, que se quedaba esperando entrada. Ahora se pasan al compilador con `-Wf`. Además, los compiladores se lanzan con la entrada cerrada, para que ninguna otra opción pueda dejar una compilación esperando.
 - **JSpeccy y Emulicious en equipos sin Java instalado**: ahora se lanzan con el `java.exe` del runtime que incluye Samaruc en lugar de buscar `java` en el `PATH`, que en la versión instalada podía no existir.
 
 ## 1.3.8 - 2026-12-15

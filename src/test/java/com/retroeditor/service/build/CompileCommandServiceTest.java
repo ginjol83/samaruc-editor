@@ -293,7 +293,7 @@ class CompileCommandServiceTest {
         File src = source("main.c");
         assertEquals(List.of(
             lib("libs/devkits/gbdk/bin/lcc.exe"), "-Wf--max-allocs-per-node50000",
-            "--opt-code-speed", "--opt-code-size",
+            "-Wf--opt-code-speed", "-Wf--opt-code-size",
             "-DGB", "-Iinc", "-Wm-yc",
             "-o", outFile("main.gb"), src.getAbsolutePath()
         ), singleCommand(service.plan(src, project, config(

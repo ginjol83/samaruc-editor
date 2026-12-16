@@ -56,3 +56,41 @@ libs/emulators/SDL2VICE/VIC20/
 
 # ── openMSX: Catapult es el lanzador grafico; Samaruc llama a openmsx.exe ───
 libs/emulators/openmsx/Catapult/
+
+# ── GBDK: Samaruc solo genera .gb (SM83) con lcc ───────────────────────────
+# Utilidades que lcc no invoca (conversores de imagen, compresor, librerian y objcopy).
+libs/devkits/gbdk/bin/png2asset.exe
+libs/devkits/gbdk/bin/png2hicolorgb.exe
+libs/devkits/gbdk/bin/gbcompress.exe
+libs/devkits/gbdk/bin/makecom.exe
+libs/devkits/gbdk/bin/sdobjcopy.exe
+libs/devkits/gbdk/bin/sdar.exe
+libs/devkits/gbdk/bin/sdranlib.exe
+libs/devkits/gbdk/bin/sdnm.exe
+# Puertos Z80 (SMS/GG/MSX-DOS) y 6502 (NES) de GBDK: Samaruc los compila con z88dk y cc65.
+libs/devkits/gbdk/bin/sdasz80.exe
+libs/devkits/gbdk/bin/sdldz80.exe
+libs/devkits/gbdk/bin/sdas6500.exe
+libs/devkits/gbdk/bin/sdld6808.exe
+libs/devkits/gbdk/lib/z80/
+libs/devkits/gbdk/lib/sms/
+libs/devkits/gbdk/lib/gg/
+libs/devkits/gbdk/lib/msxdos/
+libs/devkits/gbdk/lib/mos6502/
+libs/devkits/gbdk/lib/nes/
+
+# ── devkitSMS: no lo usa nada ───────────────────────────────────────────────
+# SMS y Game Gear se compilan con z88dk (+sms) y su <sms.h>; la plantilla avisa de que
+# SMSlib no viene incluida. Ningun codigo ni .cfg referencia esta carpeta.
+libs/devkits/devkitSMS/
+
+# ── z88dk: fuentes de terceros con las que se compilaron sus ejecutables ────
+libs/devkits/z88dk/ext/
+
+# ── Documentacion y ejemplos (las licencias se conservan) ──────────────────
+libs/devkits/cc65/html/
+libs/devkits/cc65/samples/
+libs/emulators/SDL2VICE/doc/
+libs/emulators/openmsx/doc/manual/
+libs/emulators/openmsx/doc/release-history.txt
+libs/emulators/Altirra/Altirra.chm
