@@ -6,6 +6,7 @@ import com.retroeditor.service.zxspectrum.ConversionMode;
 import com.retroeditor.service.zxspectrum.PngToZxBitmapConverter;
 import com.retroeditor.service.zxspectrum.ZxBitmapExportOptions;
 import com.retroeditor.service.zxspectrum.ZxBitmapLayout;
+import com.retroeditor.service.zxspectrum.ZxAttributeClash;
 import com.retroeditor.service.zxspectrum.ZxColorImage;
 
 import javafx.geometry.Insets;
@@ -50,6 +51,11 @@ public class PngToZxConverterController {
     private File selectedPng;
     private byte[] convertedData;
     private ZxColorImage convertedColorImage;
+    private final ZxAttributeClash attributeClash = new ZxAttributeClash();
+    /** Bloques con clash de la última conversión en color (vacío si se corrigieron). */
+    private java.util.List<ZxAttributeClash.Block> clashBlocks = java.util.List.of();
+    private CheckBox chkFixClash;
+    private Label lblClash;
 
     private Node rootNode;
     private Runnable closeHandler;
@@ -106,13 +112,25 @@ public class PngToZxConverterController {
             lblThresholdValue.setText(String.valueOf(newV.intValue()));
         });
         // Hide threshold slider for color mode
-        VBox thresholdBox = new VBox(sliderThreshold, lblThresholdValue);
+        Label lblThreshold = new Label(msg(bundle, "tool.pngToZx.threshold", "Umbral monocromo:"));
+        VBox thresholdBox = new VBox(lblThreshold, sliderThreshold, lblThresholdValue);
 
         CheckBox chkUseBrightPalette = new CheckBox(msg(bundle, "tool.pngToZx.brightPalette", "Usar colores brillantes"));
         chkUseBrightPalette.setSelected(false);
         // Hide for monocromo mode
         chkUseBrightPalette.setVisible(false);
         chkUseBrightPalette.setManaged(false);
+
+        chkFixClash = new CheckBox(msg(bundle, "tool.pngToZx.fixClash", "Corregir color clash (2 colores por bloque 8×8)"));
+        chkFixClash.setTooltip(new Tooltip(msg(bundle, "tool.pngToZx.fixClash.tooltip",
+            "El Spectrum solo tiene tinta y papel en cada bloque de 8×8: deja en cada bloque sus dos colores más frecuentes y pasa el resto al más parecido.")));
+        lblClash = new Label();
+        lblClash.setWrapText(true);
+        lblClash.setMaxWidth(220);
+        lblClash.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);
+        VBox clashBox = new VBox(4, chkFixClash, lblClash);
+        clashBox.setVisible(false);
+        clashBox.setManaged(false);
 
         ComboBox<ZxBitmapLayout> comboLayout = new ComboBox<>();
         comboLayout.getItems().addAll(ZxBitmapLayout.LINEAR, ZxBitmapLayout.ZX_SCREEN_LAYOUT);
@@ -136,9 +154,9 @@ public class PngToZxConverterController {
             spinWidth,
             new Label(msg(bundle, "tool.pngToZx.height", "Alto (pixels):")),
             spinHeight,
-            new Label(msg(bundle, "tool.pngToZx.threshold", "Umbral monocromo:")),
             thresholdBox,
             chkUseBrightPalette,
+            clashBox,
             new Label(msg(bundle, "tool.pngToZx.layout", "Layout:")),
             comboLayout,
             new Separator(),
@@ -201,6 +219,8 @@ public class PngToZxConverterController {
             thresholdBox.setManaged(newV == ConversionMode.MONOCHROME_1BPP);
             chkUseBrightPalette.setVisible(newV == ConversionMode.COLOR_8BITS);
             chkUseBrightPalette.setManaged(newV == ConversionMode.COLOR_8BITS);
+            clashBox.setVisible(newV == ConversionMode.COLOR_8BITS);
+            clashBox.setManaged(newV == ConversionMode.COLOR_8BITS);
             updatePreview(previewCanvas, outputArea, txtArrayName, spinWidth, spinHeight, 
                          sliderThreshold, comboLayout, chkIncludeConst, chkIncludeDefines,
                          comboMode, chkUseBrightPalette);
@@ -231,6 +251,10 @@ public class PngToZxConverterController {
                          comboMode, chkUseBrightPalette));
         chkUseBrightPalette.selectedProperty().addListener((obs, oldV, newV) -> 
             updatePreview(previewCanvas, outputArea, txtArrayName, spinWidth, spinHeight, 
+                         sliderThreshold, comboLayout, chkIncludeConst, chkIncludeDefines,
+                         comboMode, chkUseBrightPalette));
+        chkFixClash.selectedProperty().addListener((obs, oldV, newV) ->
+            updatePreview(previewCanvas, outputArea, txtArrayName, spinWidth, spinHeight,
                          sliderThreshold, comboLayout, chkIncludeConst, chkIncludeDefines,
                          comboMode, chkUseBrightPalette));
 
@@ -300,7 +324,18 @@ public class PngToZxConverterController {
                     spinHeight.getValue(),
                     chkUseBrightPalette.isSelected()
                 );
-                
+                int clashCount = attributeClash.analyze(convertedColorImage).size();
+                if (chkFixClash.isSelected()) {
+                    convertedColorImage = attributeClash.fix(convertedColorImage);
+                }
+                clashBlocks = attributeClash.analyze(convertedColorImage);
+                lblClash.setText(clashCount == 0
+                    ? msg(bundle, "tool.pngToZx.clash.none", "Sin color clash: todos los bloques 8×8 tienen 2 colores o menos.")
+                    : java.text.MessageFormat.format(chkFixClash.isSelected()
+                        ? msg(bundle, "tool.pngToZx.clash.fixed", "{0} bloque(s) 8×8 corregidos a 2 colores.")
+                        : msg(bundle, "tool.pngToZx.clash.found", "{0} bloque(s) 8×8 con más de 2 colores (marcados en rojo)."),
+                        clashCount));
+
                 String cCode = colorGenerator.generateC(
                     convertedColorImage,
                     txtArrayName.getText(),
@@ -374,6 +409,13 @@ public class PngToZxConverterController {
                 gc.setFill(Color.color(r / 255.0, g / 255.0, b / 255.0));
                 gc.fillRect(x * scale, y * scale, scale, scale);
             }
+        }
+        // Bloques con color clash sin corregir
+        gc.setStroke(Color.RED);
+        gc.setLineWidth(1);
+        double block = ZxAttributeClash.BLOCK * scale;
+        for (ZxAttributeClash.Block clash : clashBlocks) {
+            gc.strokeRect(clash.column() * block + 0.5, clash.row() * block + 0.5, block - 1, block - 1);
         }
     }
 
