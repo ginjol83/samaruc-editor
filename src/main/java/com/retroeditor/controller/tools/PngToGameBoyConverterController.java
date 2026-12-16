@@ -54,6 +54,8 @@ public class PngToGameBoyConverterController {
     private File selectedPng;
     private byte[] convertedData;
     private GameBoyTilemapResult tilemapResult;
+    private CheckBox chkCgbFlips;
+    private Label lblTileCount;
 
     private Node rootNode;
     private Runnable closeHandler;
@@ -108,8 +110,18 @@ public class PngToGameBoyConverterController {
         spinHeight.setPrefWidth(80);
         spinHeight.setDisable(true);
 
+        chkCgbFlips = new CheckBox(msg(bundle, "tool.pngToGameBoy.cgbFlips", "Reutilizar tiles espejados (Game Boy Color)"));
+        chkCgbFlips.setTooltip(new Tooltip(msg(bundle, "tool.pngToGameBoy.cgbFlips.tooltip",
+            "Un tile que es el espejo horizontal o vertical de otro usa el mismo, y el espejo va en un mapa de atributos (_map_attr). Solo la Game Boy Color puede espejar el fondo.")));
+        lblTileCount = new Label();
+        VBox tilemapOptions = new VBox(4, chkCgbFlips, lblTileCount);
+        tilemapOptions.setVisible(false);
+        tilemapOptions.setManaged(false);
+
         comboExportMode.valueProperty().addListener((obs, oldV, newV) -> {
             boolean isTilemap = comboExportMode.getItems().indexOf(newV) == 1;
+            tilemapOptions.setVisible(isTilemap);
+            tilemapOptions.setManaged(isTilemap);
             spinWidth.setDisable(isTilemap);
             spinHeight.setDisable(isTilemap);
             if (isTilemap) {
@@ -159,6 +171,7 @@ public class PngToGameBoyConverterController {
             contrastBox,
             chkInvertColors,
             chkDithering,
+            tilemapOptions,
             new Separator(),
             chkIncludeConst,
             chkIncludeDefines
@@ -235,6 +248,9 @@ public class PngToGameBoyConverterController {
         chkIncludeDefines.selectedProperty().addListener((obs, oldV, newV) -> 
             updatePreview(previewCanvas, outputArea, txtArrayName, spinWidth, spinHeight, 
                          sliderContrast, chkInvertColors, chkDithering, chkIncludeConst, chkIncludeDefines, comboExportMode));
+        chkCgbFlips.selectedProperty().addListener((obs, oldV, newV) ->
+            updatePreview(previewCanvas, outputArea, txtArrayName, spinWidth, spinHeight,
+                         sliderContrast, chkInvertColors, chkDithering, chkIncludeConst, chkIncludeDefines, comboExportMode));
 
         btnExport.setOnAction(e -> exportToProject(currentProjectDir, outputArea, onExported));
         btnClipboard.setOnAction(e -> copyToClipboard(outputArea));
@@ -287,10 +303,15 @@ public class PngToGameBoyConverterController {
                     image,
                     (int) sliderContrast.getValue(),
                     chkInvertColors.isSelected(),
-                    chkDithering.isSelected()
+                    chkDithering.isSelected(),
+                    chkCgbFlips.isSelected()
                 );
+                lblTileCount.setText(java.text.MessageFormat.format(chkCgbFlips.isSelected()
+                        ? msg(bundle, "tool.pngToGameBoy.tileCount.flips", "{0} tiles únicos ({1} sin reutilizar espejados)")
+                        : msg(bundle, "tool.pngToGameBoy.tileCount", "{0} tiles únicos"),
+                    tilemapResult.getTileCount(), tilemapResult.getTileCountWithoutFlips()));
 
-                String headerCode = tilemapFormatter.generateHeaderFile(txtArrayName.getText());
+                String headerCode = tilemapFormatter.generateHeaderFile(txtArrayName.getText(), tilemapResult);
                 String sourceCode = tilemapFormatter.generateSourceFile(txtArrayName.getText(), tilemapResult);
                 
                 outputArea.setText(headerCode + "\n// ========== SOURCE FILE ==========\n" + sourceCode);
@@ -399,14 +420,18 @@ public class PngToGameBoyConverterController {
                 int mapIdx = tileY * tilemapResult.getMapWidth() + tileX;
                 int tileIdx = mapData[mapIdx] & 0xFF;
                 int tileDataOffset = tileIdx * 16;
+                int attribute = tilemapResult.getAttributeData().map(a -> a[mapIdx] & 0xFF).orElse(0);
+                boolean flipX = (attribute & 0x20) != 0;
+                boolean flipY = (attribute & 0x40) != 0;
 
-                // Dibujar pixels de este tile
+                // Dibujar pixels de este tile (con los espejos de Game Boy Color)
                 for (int y = 0; y < 8; y++) {
-                    int lowByte = tileData[tileDataOffset + y * 2] & 0xFF;
-                    int highByte = tileData[tileDataOffset + y * 2 + 1] & 0xFF;
+                    int row = flipY ? 7 - y : y;
+                    int lowByte = tileData[tileDataOffset + row * 2] & 0xFF;
+                    int highByte = tileData[tileDataOffset + row * 2 + 1] & 0xFF;
 
                     for (int x = 0; x < 8; x++) {
-                        int bitPos = 7 - x;
+                        int bitPos = flipX ? x : 7 - x;
                         int colorIdx = 0;
                         if ((lowByte & (1 << bitPos)) != 0) colorIdx |= 1;
                         if ((highByte & (1 << bitPos)) != 0) colorIdx |= 2;
@@ -476,7 +501,7 @@ private void exportToProject(File currentProjectDir, TextArea outputArea,
                     baseName = baseName.substring(0, baseName.length() - 2);
                 }
 
-                String headerCode = tilemapFormatter.generateHeaderFile(baseName);
+                String headerCode = tilemapFormatter.generateHeaderFile(baseName, tilemapResult);
                 String sourceCode = tilemapFormatter.generateSourceFile(baseName, tilemapResult);
 
                 File headerFile = new File(selected.getParent(), baseName + ".h");

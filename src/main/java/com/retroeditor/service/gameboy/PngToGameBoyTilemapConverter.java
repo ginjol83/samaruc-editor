@@ -33,6 +33,16 @@ public class PngToGameBoyTilemapConverter {
      * @return GameBoyTilemapResult con mapData y tileData
      */
     public GameBoyTilemapResult convertImageToTilemap(BufferedImage image, int contrastLevel, boolean invertColors, boolean useDithering) {
+        return convertImageToTilemap(image, contrastLevel, invertColors, useDithering, false);
+    }
+
+    /**
+     * Como {@link #convertImageToTilemap(BufferedImage, int, boolean, boolean)}; con
+     * {@code cgbFlips}, un tile que es el espejo de otro reutiliza ese y el espejo va en un mapa
+     * de atributos de Game Boy Color (la DMG no puede espejar el fondo).
+     */
+    public GameBoyTilemapResult convertImageToTilemap(BufferedImage image, int contrastLevel, boolean invertColors,
+                                                      boolean useDithering, boolean cgbFlips) {
         if (image.getWidth() < TILE_SIZE * TILES_WIDTH || image.getHeight() < TILE_SIZE * TILES_HEIGHT) {
             throw new IllegalArgumentException(
                 String.format("Image too small: expected at least %dx%d, got %dx%d",
@@ -42,7 +52,9 @@ public class PngToGameBoyTilemapConverter {
         }
 
         TileDeduplicator deduplicator = new TileDeduplicator();
+        TileDeduplicator withoutFlips = new TileDeduplicator();
         byte[] mapData = new byte[TILES_WIDTH * TILES_HEIGHT];
+        byte[] attributeData = cgbFlips ? new byte[TILES_WIDTH * TILES_HEIGHT] : null;
 
         // Si usamos dithering, preprocesar toda la imagen
         byte[][] ditheredIndices = null;
@@ -81,10 +93,14 @@ public class PngToGameBoyTilemapConverter {
 
                 // Registrar tile y obtener índice
                 GameBoyTile tile = new GameBoyTile(tileBytes);
-                int tileIndex = deduplicator.registerTile(tile);
+                TileDeduplicator.TileRef ref = deduplicator.registerTile(tile, cgbFlips);
+                withoutFlips.registerTile(tile);
 
-                // Guardar índice en mapa
-                mapData[tileY * TILES_WIDTH + tileX] = (byte) tileIndex;
+                // Guardar índice (y espejos) en mapa
+                mapData[tileY * TILES_WIDTH + tileX] = (byte) ref.index();
+                if (attributeData != null) {
+                    attributeData[tileY * TILES_WIDTH + tileX] = (byte) ref.cgbAttribute();
+                }
             }
         }
 
@@ -98,7 +114,9 @@ public class PngToGameBoyTilemapConverter {
             tileData,
             deduplicator.getTileCount(),
             TILES_WIDTH,
-            TILES_HEIGHT
+            TILES_HEIGHT,
+            attributeData,
+            withoutFlips.getTileCount()
         );
     }
 

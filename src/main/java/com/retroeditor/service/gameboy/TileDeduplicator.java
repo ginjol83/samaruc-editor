@@ -28,6 +28,40 @@ public class TileDeduplicator {
     }
 
     /**
+     * Tile del mapa: índice en el tileset y si se dibuja espejado.
+     *
+     * @param index índice del tile
+     * @param flipX espejado en horizontal
+     * @param flipY espejado en vertical
+     */
+    public record TileRef(int index, boolean flipX, boolean flipY) {
+        /** Byte de atributos de fondo de Game Boy Color: bit 5 = espejo X, bit 6 = espejo Y. */
+        public int cgbAttribute() {
+            return (flipX ? 0x20 : 0) | (flipY ? 0x40 : 0);
+        }
+    }
+
+    /**
+     * Registra un tile reutilizando también los espejados si {@code allowFlips}: si el tile es un
+     * espejo de otro ya registrado, devuelve ese con los espejos que hay que aplicarle.
+     */
+    public TileRef registerTile(GameBoyTile tile, boolean allowFlips) {
+        Integer exact = tileToIndex.get(tile);
+        if (exact != null) return new TileRef(exact, false, false);
+        if (allowFlips) {
+            // Los espejos son involuciones y conmutan: tile = espejo(T) <=> T = espejo(tile).
+            GameBoyTile x = tile.flipX();
+            GameBoyTile y = tile.flipY();
+            GameBoyTile xy = x.flipY();
+            Integer found;
+            if ((found = tileToIndex.get(x)) != null) return new TileRef(found, true, false);
+            if ((found = tileToIndex.get(y)) != null) return new TileRef(found, false, true);
+            if ((found = tileToIndex.get(xy)) != null) return new TileRef(found, true, true);
+        }
+        return new TileRef(registerTile(tile), false, false);
+    }
+
+    /**
      * Retorna la lista de tiles únicos.
      */
     public List<GameBoyTile> getUniqueTiles() {

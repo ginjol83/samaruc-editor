@@ -10,6 +10,11 @@ public class GameBoyTilemapFormatter {
      * Genera el contenido del archivo .h (header).
      */
     public String generateHeaderFile(String baseName) {
+        return generateHeaderFile(baseName, null);
+    }
+
+    /** Como {@link #generateHeaderFile(String)}, con el mapa de atributos si {@code result} lo tiene. */
+    public String generateHeaderFile(String baseName, GameBoyTilemapResult result) {
         String guardName = sanitizeSymbol(baseName).toUpperCase() + "_H";
         String mapSymbol = sanitizeSymbol(baseName) + "_map_data";
         String tileSymbol = sanitizeSymbol(baseName) + "_tile_data";
@@ -19,7 +24,13 @@ public class GameBoyTilemapFormatter {
         sb.append("#define ").append(guardName).append("\n\n");
 
         sb.append("extern const unsigned char ").append(mapSymbol).append("[];\n");
-        sb.append("extern const unsigned char ").append(tileSymbol).append("[];\n\n");
+        sb.append("extern const unsigned char ").append(tileSymbol).append("[];\n");
+        if (result != null && result.getAttributeData().isPresent()) {
+            sb.append("// Game Boy Color: atributos del fondo (espejos). Cargar con VBK_REG = VBK_ATTRIBUTES;\n");
+            sb.append("// set_bkg_tiles(..., ").append(sanitizeSymbol(baseName)).append("_map_attr); VBK_REG = VBK_TILES;\n");
+            sb.append("extern const unsigned char ").append(sanitizeSymbol(baseName)).append("_map_attr[];\n");
+        }
+        sb.append("\n");
 
         sb.append("#endif // ").append(guardName).append("\n");
 
@@ -44,12 +55,24 @@ public class GameBoyTilemapFormatter {
         sb.append("#define ").append(sanitizeSymbol(baseName).toUpperCase())
             .append("_MAP_SIZE   0x").append(String.format("%04X", result.getMapDataSize())).append("  // ").append(result.getMapDataSize()).append(" bytes\n");
         sb.append("#define ").append(sanitizeSymbol(baseName).toUpperCase())
-            .append("_TILE_COUNT 0x").append(String.format("%02X", result.getTileCount())).append("  // ").append(result.getTileCount()).append(" unique tiles\n\n");
+            .append("_TILE_COUNT 0x").append(String.format("%02X", result.getTileCount())).append("  // ").append(result.getTileCount()).append(" unique tiles");
+        if (result.getAttributeData().isPresent() && result.getTileCountWithoutFlips() != result.getTileCount()) {
+            sb.append(" (").append(result.getTileCountWithoutFlips()).append(" sin reutilizar espejados)");
+        }
+        sb.append("\n\n");
 
         // Map data
         sb.append("const unsigned char ").append(mapSymbol).append("[] = {\n");
         formatByteArray(sb, result.getMapData());
         sb.append("};\n\n");
+
+        // Attribute data (Game Boy Color: bit 5 espejo X, bit 6 espejo Y)
+        if (result.getAttributeData().isPresent()) {
+            sb.append("// Game Boy Color: bit 5 = espejo horizontal, bit 6 = espejo vertical\n");
+            sb.append("const unsigned char ").append(sanitizeSymbol(baseName)).append("_map_attr[] = {\n");
+            formatByteArray(sb, result.getAttributeData().get());
+            sb.append("};\n\n");
+        }
 
         // Tile data
         sb.append("const unsigned char ").append(tileSymbol).append("[] = {\n");

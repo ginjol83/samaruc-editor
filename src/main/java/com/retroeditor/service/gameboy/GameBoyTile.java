@@ -22,6 +22,25 @@ public class GameBoyTile {
         return data.clone();
     }
 
+    /** El tile espejado en horizontal (cada fila al revés). */
+    public GameBoyTile flipX() {
+        byte[] flipped = new byte[TILE_SIZE_BYTES];
+        for (int i = 0; i < TILE_SIZE_BYTES; i++) {
+            flipped[i] = (byte) (Integer.reverse(data[i] & 0xFF) >>> 24);
+        }
+        return new GameBoyTile(flipped);
+    }
+
+    /** El tile espejado en vertical (filas en orden inverso; cada fila son 2 bytes). */
+    public GameBoyTile flipY() {
+        byte[] flipped = new byte[TILE_SIZE_BYTES];
+        for (int row = 0; row < 8; row++) {
+            flipped[row * 2] = data[(7 - row) * 2];
+            flipped[row * 2 + 1] = data[(7 - row) * 2 + 1];
+        }
+        return new GameBoyTile(flipped);
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

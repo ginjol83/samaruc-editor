@@ -3,6 +3,7 @@
 ## Sin publicar
 
 ### Añadido
+- **Tiles espejados en el conversor PNG → Game Boy** (modo tilemap): con *Reutilizar tiles espejados (Game Boy Color)*, un tile que es el espejo horizontal o vertical de otro usa ese, y el espejo va en un mapa de atributos `<nombre>_map_attr` (bits 5 y 6, como `BKGF_XFLIP`/`BKGF_YFLIP`). El diálogo indica cuántos tiles únicos quedan y cuántos harían falta sin espejos. Solo la Game Boy Color espeja el fondo; un test compila el resultado con GBDK como ROM de GBC.
 - **Color clash en el conversor PNG → ZX Spectrum** (modo color): cuenta los bloques 8×8 con más de 2 colores y los marca en rojo en la vista previa; la casilla *Corregir color clash* deja en cada bloque sus dos colores más frecuentes (papel y tinta) y pasa el resto al más parecido. Además, la etiqueta *Umbral monocromo* ya no aparece en modo color.
 - **Panel de Problemas** en el panel inferior: los errores y avisos de la última compilación con su mensaje y `fichero:línea:columna`, errores primero, filtrables por texto y por gravedad, con el total en la pestaña. Doble clic o Intro abre el fichero en la línea. Se puede ocultar desde *Ver > Panel inferior*.
 - **Informe de memoria de Game Boy tras compilar**: la consola muestra lo que ocupa cada banco de ROM (ROM0, ROM1…), WRAM, SRAM y HRAM, con una barra y el porcentaje, y avisa si alguno pasa del 90 %. Sale del `.map` que el driver pide al enlazador (no cambia la ROM). Con `lcc` no aparece.
