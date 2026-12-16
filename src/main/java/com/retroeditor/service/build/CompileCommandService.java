@@ -63,6 +63,7 @@ public final class CompileCommandService {
     private final CpcDiskImageService cpcDiskImageService = new CpcDiskImageService();
     private final NativeGccBuildService nativeGccBuildService = new NativeGccBuildService();
     private final CompilerArgs compilerArgs = new CompilerArgs();
+    private final ProjectBuildService projectBuilds = new ProjectBuildService();
 
     public CompileCommandService() {
         this(new ToolchainLocator());
@@ -98,16 +99,57 @@ public final class CompileCommandService {
         File outputDir = outputDirectory(file, projectRootDir);
         File workingDirectory = file.getParentFile();
 
-        if (ToolchainLocator.isZ88dkCompiler(selectedCompiler)) {
-            return planZ88dk(file, outputDir, workingDirectory, configModel, selectedCompiler);
-        }
         if (isGccCompiler(selectedCompiler)) {
             return planGcc(file, projectRootDir, outputDir, workingDirectory, configModel);
         }
-        if (COMPILER_CC65.equalsIgnoreCase(selectedCompiler)) {
-            return planCc65(file, outputDir, workingDirectory, configModel);
+        BuildUnit unit = buildUnit(file, projectRootDir);
+        if (ToolchainLocator.isZ88dkCompiler(selectedCompiler)) {
+            return planZ88dk(unit, outputDir, workingDirectory, configModel, selectedCompiler);
         }
-        return planGbdk(file, outputDir, workingDirectory, configModel);
+        if (COMPILER_CC65.equalsIgnoreCase(selectedCompiler)) {
+            return planCc65(unit, outputDir, workingDirectory, configModel);
+        }
+        return planGbdk(unit, outputDir, workingDirectory, configModel);
+    }
+
+    /**
+     * Qué se compila: el fichero abierto solo o, si es una fuente de un proyecto con
+     * {@code samaruc.json}, todas las fuentes del proyecto con el nombre del proyecto.
+     */
+    record BuildUnit(List<File> sources, String baseName, Optional<ProjectBuildService.ProjectBuild> project) {
+        BuildUnit {
+            sources = List.copyOf(sources);
+        }
+
+        File primary() {
+            return sources.get(0);
+        }
+
+        boolean allAssembly() {
+            return sources.stream().allMatch(CompileCommandService::isAssemblySource);
+        }
+
+        List<String> paths() {
+            return sources.stream().map(File::getAbsolutePath).toList();
+        }
+    }
+
+    BuildUnit buildUnit(File file, File projectRootDir) {
+        Optional<ProjectBuildService.ProjectBuild> project = projectBuilds.forSource(file, projectRootDir);
+        if (project.isPresent()) {
+            return new BuildUnit(project.get().sources(), project.get().name(), project);
+        }
+        return new BuildUnit(List.of(file), outputBaseName(file.getName()), Optional.empty());
+    }
+
+    /**
+     * Nombre base (sin extensión) de lo que genera compilar {@code sourceFile}: el del proyecto
+     * si el fichero es una fuente de un proyecto con {@code samaruc.json}; si no, el del fichero.
+     */
+    public String outputBaseName(File sourceFile, File projectRootDir) {
+        return projectBuilds.forSource(sourceFile, projectRootDir)
+            .map(ProjectBuildService.ProjectBuild::name)
+            .orElseGet(() -> outputBaseName(sourceFile != null ? sourceFile.getName() : "program.c"));
     }
 
     public static boolean isGccCompiler(String compiler) {
@@ -144,23 +186,22 @@ public final class CompileCommandService {
 
     // ---- z88dk ----
 
-    private CompilePlan planZ88dk(File file, File outputDir, File workingDirectory,
+    private CompilePlan planZ88dk(BuildUnit unit, File outputDir, File workingDirectory,
                                   ConfigModel configModel, String selectedCompiler) {
         String z88dkProfile = buildArtifactService.normalizeZ88dkProfile(
             configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
         boolean cpcProfile = Z88DK_PROFILE_CPC.equalsIgnoreCase(z88dkProfile);
-        boolean spectrumAssembly = Z88DK_PROFILE_SPECTRUM.equalsIgnoreCase(z88dkProfile) && isAssemblySource(file);
+        boolean spectrumAssembly = Z88DK_PROFILE_SPECTRUM.equalsIgnoreCase(z88dkProfile) && unit.allAssembly();
         String z88dkBin = toolchains.effectiveZ88dkBin(configModel, selectedCompiler);
 
         if (z88dkBin == null || z88dkBin.isBlank()) {
             return new CompilePlan.Failed(BuildProblem.Z88DK_NOT_CONFIGURED, z88dkProfileLabel(z88dkProfile));
         }
 
-        String sourceFileName = file.getName();
         String compiler = toolchains.compilerExecutable(z88dkBin, "zcc");
         String spectrumOutputBase = new File(
             outputDir,
-            cpcProfile ? cpcDiskImageService.resolveOutputBaseName(sourceFileName) : outputBaseName(sourceFileName)
+            cpcProfile ? cpcDiskImageService.resolveOutputBaseName(unit.baseName()) : unit.baseName()
         ).getAbsolutePath();
         String z88dkTarget = normalizeZ88dkTarget(configModel.getConfigProperty(
             z88dkProfileKey(z88dkProfile, "target"),
@@ -181,7 +222,7 @@ public final class CompileCommandService {
             compilerArgs.addExtraArgs(cmd, z88dkExtraArgs);
             cmd.add("-o");
             cmd.add(spectrumOutputBase);
-            cmd.add(file.getAbsolutePath());
+            cmd.addAll(unit.paths());
             cmd.add("-create-app");
         } else {
             String clibOption = configModel.getConfigProperty(
@@ -214,7 +255,7 @@ public final class CompileCommandService {
             cmd.add("-o");
             cmd.add(spectrumOutputBase);
             cmd.addAll(z88dkSupportSources(z88dkProfile, compiler));
-            cmd.add(file.getAbsolutePath());
+            cmd.addAll(unit.paths());
             if (useCreateApp) cmd.add("-create-app");
         }
 
@@ -345,7 +386,7 @@ public final class CompileCommandService {
 
     // ---- cc65 ----
 
-    private CompilePlan planCc65(File file, File outputDir, File workingDirectory, ConfigModel configModel) {
+    private CompilePlan planCc65(BuildUnit unit, File outputDir, File workingDirectory, ConfigModel configModel) {
         String cc65Bin = configModel.getConfigProperty("cc65_bin", "");
         String cl65;
         if (cc65Bin != null && !cc65Bin.isBlank()) {
@@ -360,10 +401,10 @@ public final class CompileCommandService {
 
         String cc65Target = buildArtifactService.normalizeCc65Target(
             configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI));
-        boolean atariAssembly = CC65_TARGET_ATARI.equals(cc65Target) && isAssemblySource(file);
+        boolean atariAssembly = CC65_TARGET_ATARI.equals(cc65Target) && unit.allAssembly();
         String outputArtifact = new File(
             outputDir,
-            outputBaseName(file.getName()) + buildArtifactService.cc65ArtifactExtension(cc65Target)
+            unit.baseName() + buildArtifactService.cc65ArtifactExtension(cc65Target)
         ).getAbsolutePath();
 
         List<String> cmd = new ArrayList<>();
@@ -394,21 +435,21 @@ public final class CompileCommandService {
         compilerArgs.addExtraArgs(cmd, configModel.getConfigProperty("cc65_extra_args", ""));
         cmd.add("-o");
         cmd.add(outputArtifact);
-        cmd.add(file.getAbsolutePath());
+        cmd.addAll(unit.paths());
 
         return single(cmd, workingDirectory, outputDir);
     }
 
     // ---- GBDK ----
 
-    private CompilePlan planGbdk(File file, File outputDir, File workingDirectory, ConfigModel configModel) {
+    private CompilePlan planGbdk(BuildUnit unit, File outputDir, File workingDirectory, ConfigModel configModel) {
         Optional<File> gbdkBinDir = toolchains.bundledGbdkBin();
         if (gbdkBinDir.isEmpty()) {
             return new CompilePlan.Failed(BuildProblem.GBDK_NOT_FOUND, "");
         }
 
         String compiler = toolchains.compilerExecutable(gbdkBinDir.get().getAbsolutePath(), "lcc");
-        boolean gbdkAssembly = isAssemblySource(file);
+        boolean gbdkAssembly = unit.allAssembly();
         // Opciones al estilo de lcc: las usa lcc tal cual o el driver de Samaruc las reparte.
         List<String> cmd = new ArrayList<>();
 
@@ -433,25 +474,43 @@ public final class CompileCommandService {
         compilerArgs.addIncludeFlags(cmd, configModel.getConfigProperty("gbdk_includes", ""));
         compilerArgs.addExtraArgs(cmd, configModel.getConfigProperty("gbdk_extra_args", ""));
 
-        File rom = new File(outputDir, outputBaseName(file.getName()) + ".gb");
+        File rom = new File(outputDir, unit.baseName() + ".gb");
         if (!GBDK_DRIVER_LCC.equalsIgnoreCase(configModel.getConfigProperty(GBDK_DRIVER_KEY, GBDK_DRIVER_SAMARUC))) {
             Optional<GbdkOptions> options = GbdkOptions.parse(cmd);
             if (options.isPresent()) {
                 // Mismos pasos que lcc, sin lcc. Si una opción no se sabe traducir, se usa lcc.
                 File gbdkRoot = gbdkBinDir.get().getAbsoluteFile().getParentFile();
                 GbdkBuildPlanner planner = new GbdkBuildPlanner(gbdkRoot, GbdkPlatform.gameBoy(), toolchains.isWindows());
-                File objDir = new File(outputDir, "obj");
-                return new CompilePlan.Ready(planner.plan(file, rom, objDir, options.get()),
-                    workingDirectory, outputDir, Optional.empty(), List.of(objDir));
+                List<List<String>> commands;
+                File objDir;
+                if (unit.project().isPresent()) {
+                    // Proyecto: solo se recompilan los fuentes que cambiaron (o si cambió alguna
+                    // cabecera). Los objetos van en una carpeta por combinación de opciones, para
+                    // no enlazar objetos compilados con otras.
+                    objDir = new File(new File(outputDir, "obj"), optionsStamp(options.get()));
+                    long headers = unit.project().get().newestHeaderModified();
+                    commands = planner.plan(unit.sources(), rom, objDir, options.get(),
+                        so -> !so.isUpToDate(headers));
+                } else {
+                    objDir = new File(outputDir, "obj");
+                    commands = planner.plan(unit.primary(), rom, objDir, options.get());
+                }
+                return new CompilePlan.Ready(commands, workingDirectory, outputDir, Optional.empty(), List.of(objDir));
             }
         }
 
         cmd.add(0, compiler);
         cmd.add("-o");
         cmd.add(rom.getAbsolutePath());
-        cmd.add(file.getAbsolutePath());
+        cmd.addAll(unit.paths());
 
         return single(cmd, workingDirectory, outputDir);
+    }
+
+    /** Huella corta de las opciones que afectan a los objetos. */
+    private static String optionsStamp(GbdkOptions options) {
+        int hash = java.util.Objects.hash(options.compilerOptions(), options.assemblerOptions());
+        return String.format("%08x", hash);
     }
 
     // ---- utilidades ----

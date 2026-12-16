@@ -1,5 +1,6 @@
 package com.retroeditor.util;
 
+import com.retroeditor.service.build.ProjectBuildService;
 import com.retroeditor.service.AppLogger;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
@@ -1633,6 +1634,14 @@ public class FXUtils {
 
         if (options != null && options.createGitignore) {
             Files.writeString(projectPath.resolve(".gitignore"), getGitignoreContent(template));
+        }
+
+        if (template != ProjectTemplate.MAKEFILE
+                && template != ProjectTemplate.ATARI_BASIC
+                && template != ProjectTemplate.SPECTRUM_BASIC) {
+            // Todo lo que haya en src/ se compila junto (ProjectBuildService).
+            Files.writeString(projectPath.resolve(ProjectBuildService.PROJECT_FILE),
+                ProjectBuildService.defaultProjectFile(projectDir.getName()));
         }
 
         writeWorkspaceConfig(projectPath, template);

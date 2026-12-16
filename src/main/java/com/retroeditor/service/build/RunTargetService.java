@@ -242,19 +242,20 @@ public class RunTargetService {
     /** Busca en {@code out/} el artefacto compilado de {@code sourceFile} para la plataforma. */
     public Resolution resolveArtifact(Platform platform, File sourceFile, File projectRootDir, String z88dkProfile) {
         File outputDir = compileCommands.outputDirectory(sourceFile, projectRootDir);
+        String baseName = compileCommands.outputBaseName(sourceFile, projectRootDir);
         switch (platform) {
             case GAMEBOY: {
                 // Solo la ROM con el nombre del fuente: sin recurrir a la más reciente.
-                File rom = outputFile(platform, sourceFile, outputDir, ".gb");
+                File rom = outputFile(platform, baseName, outputDir, ".gb");
                 return rom.exists() ? found(platform, rom) : new Missing(platform, rom);
             }
             case SPECTRUM:
-                return firstExisting(platform, sourceFile, outputDir, List.of(".tap", ".tzx", ".sna", ".z80"), List.of());
+                return firstExisting(platform, baseName, outputDir, List.of(".tap", ".tzx", ".sna", ".z80"), List.of());
             case SMS: {
                 List<String> extensions = artifacts.smsRomExtensions(z88dkProfile);
                 // El fallback respeta la preferencia: un .gg reciente no tapa al .sms en SMS y viceversa.
                 for (String extension : extensions) {
-                    File artifact = outputFile(platform, sourceFile, outputDir, extension);
+                    File artifact = outputFile(platform, baseName, outputDir, extension);
                     if (artifact.exists()) return found(platform, artifact);
                 }
                 for (String extension : extensions) {
@@ -264,22 +265,22 @@ public class RunTargetService {
                 return new Missing(platform, null);
             }
             case MSX:
-                return firstExisting(platform, sourceFile, outputDir, List.of(".rom", ".dsk"), Platform.MSX.extensions());
+                return firstExisting(platform, baseName, outputDir, List.of(".rom", ".dsk"), Platform.MSX.extensions());
             case CPC: {
                 // Caprice32 prefiere el cartucho .cpr (lo que produce -subtype=cpr) y luego el resto.
-                Resolution resolution = firstExisting(platform, sourceFile, outputDir,
+                Resolution resolution = firstExisting(platform, baseName, outputDir,
                     List.of(".cpr", ".dsk", ".cdt", ".voc", ".sna"), Platform.CPC.extensions());
                 if (resolution instanceof Missing) {
-                    return new Missing(platform, outputFile(platform, sourceFile, outputDir, ".cpc"));
+                    return new Missing(platform, outputFile(platform, baseName, outputDir, ".cpc"));
                 }
                 return resolution;
             }
             case NES:
-                return cc65Artifact(platform, sourceFile, outputDir, BuildArtifactService.CC65_TARGET_NES);
+                return cc65Artifact(platform, baseName, outputDir, BuildArtifactService.CC65_TARGET_NES);
             case ATARI:
-                return cc65Artifact(platform, sourceFile, outputDir, BuildArtifactService.CC65_TARGET_ATARI);
+                return cc65Artifact(platform, baseName, outputDir, BuildArtifactService.CC65_TARGET_ATARI);
             case C64:
-                return cc65Artifact(platform, sourceFile, outputDir, BuildArtifactService.CC65_TARGET_C64);
+                return cc65Artifact(platform, baseName, outputDir, BuildArtifactService.CC65_TARGET_C64);
             default:
                 throw new IllegalStateException("Plataforma sin resolver: " + platform);
         }
@@ -334,9 +335,9 @@ public class RunTargetService {
 
     // ---- Implementación ----
 
-    private Resolution cc65Artifact(Platform platform, File sourceFile, File outputDir, String cc65Target) {
+    private Resolution cc65Artifact(Platform platform, String baseName, File outputDir, String cc65Target) {
         List<String> extensions = artifacts.cc65ArtifactExtensions(cc65Target);
-        return firstExisting(platform, sourceFile, outputDir, extensions, extensions.stream().map(RunTargetService::bare).toList());
+        return firstExisting(platform, baseName, outputDir, extensions, extensions.stream().map(RunTargetService::bare).toList());
     }
 
     /**
@@ -344,12 +345,12 @@ public class RunTargetService {
      * más reciente de {@code out/} con alguna de {@code fallbackExtensions}.
      */
     private Resolution firstExisting(Platform platform,
-                                     File sourceFile,
+                                     String baseName,
                                      File outputDir,
                                      List<String> extensions,
                                      List<String> fallbackExtensions) {
         for (String extension : extensions) {
-            File artifact = outputFile(platform, sourceFile, outputDir, extension);
+            File artifact = outputFile(platform, baseName, outputDir, extension);
             if (artifact.exists()) return found(platform, artifact);
         }
         if (!fallbackExtensions.isEmpty()) {
@@ -365,12 +366,11 @@ public class RunTargetService {
      * el resto, incluidos el {@code .sna} de Spectrum y el {@code .dsk} de MSX, usa el
      * nombre del fuente sin extensión.
      */
-    File outputFile(Platform platform, File sourceFile, File outputDir, String extension) {
-        String sourceName = sourceFile != null ? sourceFile.getName() : "program.c";
-        String baseName = platform == Platform.CPC
-            ? cpcDiskImages.resolveOutputBaseName(sourceName)
-            : stripExtension(sourceName);
-        return new File(outputDir, baseName + extension);
+    File outputFile(Platform platform, String baseName, File outputDir, String extension) {
+        String name = platform == Platform.CPC
+            ? cpcDiskImages.resolveOutputBaseName(baseName)
+            : baseName;
+        return new File(outputDir, name + extension);
     }
 
     private static File newestArtifact(File outputDir, List<String> extensions) {
@@ -407,10 +407,6 @@ public class RunTargetService {
         return cleaned.toLowerCase(Locale.ROOT);
     }
 
-    private static String stripExtension(String fileName) {
-        int dot = fileName.lastIndexOf('.');
-        return dot >= 0 ? fileName.substring(0, dot) : fileName;
-    }
 
     /**
      * Mismo criterio que tenía {@code BuildController}: Game Boy, Spectrum, CPC, Atari,

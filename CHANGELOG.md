@@ -2,6 +2,9 @@
 
 ## Sin publicar
 
+### Añadido
+- **Proyectos de varios ficheros sin Makefile**: con un `samaruc.json` en la raíz (`{"name": "mijuego", "sources": ["src"]}`), compilar cualquiera de sus fuentes compila y enlaza todas las de `sources` (`.c`, `.s`, `.asm`, también en subcarpetas) en `out/<name>`, y *Ejecutar* abre ese programa. Funciona en todas las plataformas retro (GBDK, z88dk y cc65). En Game Boy solo se recompilan los fuentes que cambiaron, o todos si cambia una cabecera o las opciones. Los proyectos nuevos (salvo Makefile y BASIC) lo crean; un fichero fuera de `sources` se sigue compilando solo.
+
 ### Cambiado
 - **Game Boy se compila con el driver de Samaruc en lugar de `lcc`**: Samaruc ejecuta directamente `sdcc` (o `sdasgb`), `bankpack`, el enlazador, `ihxcheck` y `makebin`, con los mismos pasos y opciones que `lcc`. Las ROM son **idénticas byte a byte** a las de `lcc` (un test lo comprueba en 11 casos: optimizaciones, defines, autobank, MBC, Game Boy Color, cabecera, depuración, ensamblador y samples). Las opciones de *Argumentos extra* se reparten como lo hace `lcc` (`-Wf`, `-Wl`, `-Wm`, `-Wb`, `-Wa`, `-autobank`, `-debug`); si alguna no se reconoce, se compila con `lcc` como antes. En Configuración > GBDK se puede volver a `lcc`. Los intermedios quedan en `out/obj/`.
 - **El *Nivel de optimización* de GBDK (-O1/-O2/-O3) no tenía efecto**: `lcc` lo pasaba al enlazador, que lo ignora, y la ROM salía igual. Con el driver tampoco cambia nada; se mantiene la opción para no romper configuraciones y queda pendiente darle un significado real.

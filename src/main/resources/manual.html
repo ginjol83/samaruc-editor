@@ -381,6 +381,18 @@ mvn javafx:run</code></pre>
   <li>Los errores y advertencias se muestran con detalles de línea y archivo.</li>
 </ol>
 
+<h3 id="proyectos-varios-ficheros">Proyectos de varios ficheros</h3>
+<p>Si el proyecto tiene en su raíz un fichero <code>samaruc.json</code>, al compilar cualquiera de sus fuentes se compilan <strong>todas</strong> y se enlazan en un solo programa, sin necesidad de Makefile. Los proyectos nuevos lo crean con este contenido:</p>
+<pre><code>{
+  "name": "mijuego",
+  "sources": ["src"]
+}</code></pre>
+<ul>
+  <li><code>name</code>: nombre de la ROM o programa que se genera en <code>out/</code> (por defecto, el de la carpeta del proyecto). En Amstrad CPC se acorta al límite de AMSDOS.</li>
+  <li><code>sources</code>: ficheros o carpetas relativos a la raíz. De las carpetas se toman, también de sus subcarpetas, los <code>.c</code>, <code>.s</code> y <code>.asm</code>; se saltan <code>out/</code>, <code>obj/</code>, <code>build/</code> y las carpetas ocultas.</li>
+</ul>
+<p>Un fichero que no esté en <code>sources</code> se compila solo, como siempre. En Game Boy solo se recompilan los fuentes que han cambiado desde la última compilación (o todos, si cambia alguna cabecera <code>.h</code>/<code>.inc</code> o las opciones del compilador).</p>
+
 <h3>Ejecutar el programa</h3>
 <p>Tras completar la compilación correctamente, la aplicación permite ejecutar el programa directamente desde el entorno de desarrollo. La salida estándar y la interacción con el usuario se realizan mediante la consola integrada, facilitando las pruebas rápidas durante el desarrollo.</p>
 
