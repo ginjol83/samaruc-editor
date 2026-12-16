@@ -410,6 +410,23 @@ mvn javafx:run</code></pre>
 
 <p><strong>Nota:</strong> Es recomendable asegurarse de que el compilador se encuentre disponible en el PATH del sistema operativo. En caso contrario, la ruta completa al ejecutable puede configurarse manualmente desde las preferencias de la aplicación.</p>
 
+<h3 id="depurador">Depurar (Game Boy con Emulicious)</h3>
+<p>Los programas de Game Boy compilados con GBDK se pueden depurar línea a línea en C con el Emulicious incluido:</p>
+<ol>
+  <li>Pon un <strong>breakpoint</strong> con <code>F9</code> en la línea del cursor o con un clic en el margen izquierdo del editor. Aparece un punto rojo; se quita igual.</li>
+  <li>Pulsa <code>F7</code> (<em>Compilación/Ejecución → Depurar</em>). Samaruc compila con información de depuración (<code>-debug</code>, genera el <code>.cdb</code> junto a la ROM), abre Emulicious y muestra la pestaña <strong>Depurar</strong> en el panel inferior.</li>
+  <li>Cuando el programa llega a un breakpoint, la línea se resalta en el editor con un triángulo amarillo, y la pestaña muestra la <strong>pila de llamadas</strong>, las <strong>variables</strong> (locales y registros de PPU, APU, cartucho… se cargan al desplegarlos) y las expresiones que añadas en <strong>Vigilar</strong> (escribe, por ejemplo, <code>counter</code> y pulsa Intro; <code>Supr</code> la quita).</li>
+</ol>
+<table>
+  <tr><td><code>F7</code></td><td>Depurar (o continuar si ya está depurando)</td></tr>
+  <tr><td><code>Shift+F7</code></td><td>Detener la depuración y cerrar Emulicious</td></tr>
+  <tr><td><code>F8</code></td><td>Continuar</td></tr>
+  <tr><td><code>F9</code></td><td>Poner/quitar breakpoint</td></tr>
+  <tr><td><code>F10</code></td><td>Paso por encima</td></tr>
+  <tr><td><code>F11</code> / <code>Shift+F11</code></td><td>Entrar en la función / salir de ella</td></tr>
+</table>
+<p>Los breakpoints se pueden poner y quitar también mientras el programa corre. De momento solo funciona con Game Boy (GBDK); con otros compiladores la consola lo indica.</p>
+
 <p class="back-to-index"><a href="#indice">↑ Volver al índice</a></p>
 
 <h2 id="terminal-consola">Terminal y consola</h2>
@@ -743,6 +760,10 @@ mvn javafx:run</code></pre>
     <tr><td><code>Ctrl+0</code></td><td>Restablecer zoom del editor</td></tr>
     <tr><td><code>F5</code></td><td>Compilar proyecto</td></tr>
     <tr><td><code>F6</code></td><td>Ejecutar programa</td></tr>
+    <tr><td><code>F7</code> / <code>Shift+F7</code></td><td>Depurar / detener la depuración (Game Boy)</td></tr>
+    <tr><td><code>F8</code></td><td>Continuar (depurando)</td></tr>
+    <tr><td><code>F9</code></td><td>Poner/quitar breakpoint</td></tr>
+    <tr><td><code>F10</code> / <code>F11</code> / <code>Shift+F11</code></td><td>Paso por encima / entrar / salir de la función</td></tr>
   </table>
 </div>
 
