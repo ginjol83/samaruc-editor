@@ -288,6 +288,30 @@ class CompileCommandServiceTest {
 
     // ---- GBDK ----
 
+    /** Pide lcc en vez del driver de Samaruc, para caracterizar el comando de lcc. */
+    private static final String[] LCC = {
+        CompileCommandService.GBDK_DRIVER_KEY, CompileCommandService.GBDK_DRIVER_LCC };
+
+    @Test
+    void gbdkUsesTheSamarucDriverByDefault() throws IOException {
+        File src = source("main.c");
+        CompilePlan.Ready ready = ready(service.plan(src, project, config("gbdk_opt_speed", "true"), "GBDK"));
+        List<List<String>> commands = ready.commands();
+        assertEquals(List.of("sdcc.exe", "sdldgb.exe", "ihxcheck.exe", "makebin.exe"),
+            commands.stream().map(c -> new File(c.get(0)).getName()).toList());
+        assertTrue(commands.get(0).contains("--opt-code-speed"), commands.get(0).toString());
+        assertEquals(outFile("main.gb"), commands.get(3).get(commands.get(3).size() - 1));
+        assertEquals(List.of(new File(out, "obj")), ready.extraDirectories());
+    }
+
+    @Test
+    void gbdkFallsBackToLccWhenTheDriverCannotTranslateAnOption() throws IOException {
+        File src = source("main.c");
+        List<String> cmd = singleCommand(service.plan(src, project, config("gbdk_extra_args", "-msm83:ap"), "GBDK"));
+        assertEquals(lib("libs/devkits/gbdk/bin/lcc.exe"), cmd.get(0));
+        assertTrue(cmd.contains("-msm83:ap"), cmd.toString());
+    }
+
     @Test
     void gbdkCWithOptimizations() throws IOException {
         File src = source("main.c");
@@ -299,7 +323,7 @@ class CompileCommandServiceTest {
         ), singleCommand(service.plan(src, project, config(
             "gbdk_opt_level", "-Wf--max-allocs-per-node50000",
             "gbdk_opt_speed", "true", "gbdk_opt_size", "true",
-            "gbdk_defines", "GB", "gbdk_includes", "inc", "gbdk_extra_args", "-Wm-yc"), "GBDK")));
+            "gbdk_defines", "GB", "gbdk_includes", "inc", "gbdk_extra_args", "-Wm-yc", LCC[0], LCC[1]), "GBDK")));
     }
 
     @Test
@@ -309,14 +333,14 @@ class CompileCommandServiceTest {
             lib("libs/devkits/gbdk/bin/lcc.exe"),
             "-o", outFile("crt.gb"), src.getAbsolutePath()
         ), singleCommand(service.plan(src, project, config(
-            "gbdk_opt_level", "-Wf--max-allocs-per-node50000", "gbdk_opt_speed", "true"), "GBDK")));
+            "gbdk_opt_level", "-Wf--max-allocs-per-node50000", "gbdk_opt_speed", "true", LCC[0], LCC[1]), "GBDK")));
     }
 
     @Test
     void unknownCompilerFallsBackToGbdkAndMissingGbdkFails() throws IOException {
         File src = source("main.c");
         assertEquals(lib("libs/devkits/gbdk/bin/lcc.exe"),
-            singleCommand(service.plan(src, project, config(), "loquesea")).get(0));
+            singleCommand(service.plan(src, project, config(LCC), "loquesea")).get(0));
 
         Files.delete(base.resolve("libs/devkits/gbdk/bin/lcc.exe"));
         assertEquals(new CompilePlan.Failed(BuildProblem.GBDK_NOT_FOUND, ""),

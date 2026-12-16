@@ -204,6 +204,9 @@ public class BuildController {
         }
 
         CompilePlan.Ready ready = (CompilePlan.Ready) plan;
+        for (File directory : ready.extraDirectories()) {
+            if (!ensureOutputDirectory(directory, consoleOutputArea)) return;
+        }
         logCompilePlan(ready, consoleOutputArea);
 
         List<String[]> commands = new ArrayList<>();

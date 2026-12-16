@@ -121,6 +121,7 @@
                             </HBox>
                             <CheckBox fx:id="chkGbdkOptSpeed" text="-Wf--opt-code-speed  (optimizar para velocidad)" />
                             <CheckBox fx:id="chkGbdkOptSize"  text="-Wf--opt-code-size   (optimizar para tamaño)" />
+                            <CheckBox fx:id="chkGbdkUseLcc" text="Compilar con lcc de GBDK en lugar del driver de Samaruc" />
                             <Label fx:id="lblGbdkDefines" text="Defines (-D), separados por coma o espacio:" />
                             <TextField fx:id="txtGbdkDefines" prefWidth="420" promptText="DEBUG, USE_FAST_IRQ" />
                             <Label fx:id="lblGbdkIncludes" text="Includes (-I), separados por ; o coma:" />

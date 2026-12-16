@@ -1,7 +1,6 @@
 package com.retroeditor.service.build;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -10,23 +9,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import com.retroeditor.model.ConfigModel;
 
 /**
  * Compila de verdad, con los devkits de {@code libs/}, las plantillas y samples que ofrece
@@ -40,8 +31,6 @@ import com.retroeditor.model.ConfigModel;
  * (por defecto, la del proyecto). Solo corre en Windows: los devkits integrados son .exe.</p>
  */
 class ToolchainBuildIntegrationTest {
-
-    private static final long TIMEOUT_SECONDS = 180;
 
     private static Path toolchainsRoot;
     private static Path projectRoot;
@@ -59,18 +48,8 @@ class ToolchainBuildIntegrationTest {
 
     @BeforeAll
     static void requireBundledToolchains() {
-        Assumptions.assumeTrue(System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win"),
-            "los devkits integrados son ejecutables de Windows");
         projectRoot = Path.of(System.getProperty("user.dir")).toAbsolutePath();
-        String explicitRoot = System.getProperty("samaruc.toolchains.root");
-        toolchainsRoot = Path.of(explicitRoot != null ? explicitRoot : projectRoot.toString())
-            .toAbsolutePath().normalize();
-        boolean present = Files.isDirectory(toolchainsRoot.resolve("libs/devkits"));
-        if (explicitRoot != null) {
-            // Pedido expresamente (CI de release): sin devkits es un error, no un test omitido.
-            assertTrue(present, "no hay libs/devkits en " + toolchainsRoot);
-        }
-        Assumptions.assumeTrue(present, "no hay libs/devkits en " + toolchainsRoot);
+        toolchainsRoot = RealBuild.toolchainsRoot();
     }
 
     static Stream<BuildCase> cases() {
@@ -114,44 +93,12 @@ class ToolchainBuildIntegrationTest {
     @MethodSource("cases")
     void compilesWithTheBundledToolchain(BuildCase buildCase) throws Exception {
         File source = copySource(buildCase.source());
-        ConfigModel config = new ConfigModel();
-        // Sin rutas propias: se usan las copias integradas de libs/.
-        config.setConfigProperty("spectrum_bin", "");
-        config.setConfigProperty("cc65_bin", "");
-        buildCase.settings().forEach(config::setConfigProperty);
+        RealBuild.Result result = RealBuild.run(toolchainsRoot, source, workDir.toFile(),
+            RealBuild.config(buildCase.settings()), buildCase.compiler());
 
-        ToolchainLocator toolchains = new ToolchainLocator(toolchainsRoot, true, null);
-        CompileCommandService service = new CompileCommandService(toolchains);
-        CompilePlan plan = service.plan(source, workDir.toFile(), config, buildCase.compiler());
-        CompilePlan.Ready ready = assertInstanceOf(CompilePlan.Ready.class, plan,
-            () -> "no se pudo preparar la compilación: " + plan);
-
-        // Como BuildController.ensureOutputDirectory antes de compilar.
-        Files.createDirectories(ready.outputDirectory().toPath());
-        List<String> output = Collections.synchronizedList(new ArrayList<>());
-        AtomicInteger exitCode = new AtomicInteger(Integer.MIN_VALUE);
-        CountDownLatch done = new CountDownLatch(1);
-        CompilationRunner runner = new CompilationRunner();
-        runner.start(new CompilationRunner.Job(
-                ready.commands(),
-                ready.workingDirectory(),
-                toolchains.compilerPathPrepend(buildCase.compiler(), config),
-                Map.of()),
-            "toolchain-test", new CompilationRunner.Listener() {
-                @Override public void onLine(String line) { output.add(line); }
-                @Override public void onFinished(int code) { exitCode.set(code); }
-                @Override public void onFailed(Exception error) { output.add("ERROR: " + error); }
-                @Override public void onCompleted() { done.countDown(); }
-            });
-
-        if (!done.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-            runner.cancel();
-            fail("la compilación no terminó en " + TIMEOUT_SECONDS + " s (¿se quedó esperando entrada?)\n"
-                + describe(ready, output));
-        }
-        assertEquals(0, exitCode.get(), () -> "la compilación falló\n" + describe(ready, output));
-        assertTrue(hasNonEmptyFile(ready.outputDirectory()),
-            () -> "no se generó nada en " + ready.outputDirectory() + "\n" + describe(ready, output));
+        assertEquals(0, result.exitCode(), () -> "la compilación falló\n" + result.describe());
+        assertTrue(hasNonEmptyFile(result.plan().outputDirectory()),
+            () -> "no se generó nada en " + result.plan().outputDirectory() + "\n" + result.describe());
     }
 
     // ---- casos ----
@@ -203,14 +150,4 @@ class ToolchainBuildIntegrationTest {
         }
     }
 
-    private static String describe(CompilePlan.Ready ready, List<String> output) {
-        StringBuilder sb = new StringBuilder();
-        for (List<String> command : ready.commands()) {
-            sb.append("> ").append(CompileCommandService.formatCommandForDisplay(command)).append('\n');
-        }
-        List<String> copy = new ArrayList<>(output);
-        copy.subList(0, Math.max(0, copy.size() - 30)).clear();
-        copy.forEach(line -> sb.append(line).append('\n'));
-        return sb.toString();
-    }
 }

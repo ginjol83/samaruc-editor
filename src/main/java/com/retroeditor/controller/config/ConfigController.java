@@ -32,6 +32,7 @@ import com.retroeditor.service.ThemeCssGenerator;
 import com.retroeditor.service.ThemeService;
 import com.retroeditor.service.UserActionMonitor;
 import com.retroeditor.service.WorkspaceService;
+import com.retroeditor.service.build.CompileCommandService;
 import com.retroeditor.service.github.GitHubApiService;
 import com.retroeditor.service.github.GitHubAuthService;
 import com.retroeditor.service.ai.AiSettings;
@@ -62,6 +63,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.TitledPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -139,6 +141,7 @@ public class ConfigController {
     @FXML private ComboBox<String> comboZ88dkMsxClib;
     @FXML private ComboBox<String> comboGbdkOptLevel;
     @FXML private CheckBox         chkGbdkOptSpeed;
+    @FXML private CheckBox         chkGbdkUseLcc;
     @FXML private CheckBox         chkGbdkOptSize;
     @FXML private CheckBox         chkProjectDetectAutoApply;
     @FXML private CheckBox         chkEnableLogs;
@@ -1352,6 +1355,7 @@ public class ConfigController {
         if (comboGbdkOptLevel != null) workspace.setSetting("gbdk_opt_level", comboGbdkOptLevel.getSelectionModel().getSelectedItem());
         if (chkGbdkOptSpeed != null) workspace.setSetting("gbdk_opt_speed", String.valueOf(chkGbdkOptSpeed.isSelected()));
         if (chkGbdkOptSize != null) workspace.setSetting("gbdk_opt_size", String.valueOf(chkGbdkOptSize.isSelected()));
+        if (chkGbdkUseLcc != null) workspace.setSetting(CompileCommandService.GBDK_DRIVER_KEY, gbdkDriverValue());
         if (txtGbdkDefines != null) workspace.setSetting("gbdk_defines", txtGbdkDefines.getText());
         if (txtGbdkIncludes != null) workspace.setSetting("gbdk_includes", txtGbdkIncludes.getText());
         if (txtGbdkExtraArgs != null) workspace.setSetting("gbdk_extra_args", txtGbdkExtraArgs.getText());
@@ -1976,6 +1980,10 @@ public class ConfigController {
         if (chkGbdkOptSize != null) {
             chkGbdkOptSize.setSelected(Boolean.parseBoolean(configModel.getConfigProperty("gbdk_opt_size", "false")));
         }
+        if (chkGbdkUseLcc != null) {
+            chkGbdkUseLcc.setSelected(CompileCommandService.GBDK_DRIVER_LCC.equalsIgnoreCase(configModel.getConfigProperty(
+                CompileCommandService.GBDK_DRIVER_KEY, CompileCommandService.GBDK_DRIVER_SAMARUC)));
+        }
         if (txtGbdkDefines != null) {
             txtGbdkDefines.setText(configModel.getConfigProperty("gbdk_defines", ""));
         }
@@ -1987,6 +1995,12 @@ public class ConfigController {
         }
     }
 
+    private String gbdkDriverValue() {
+        return chkGbdkUseLcc != null && chkGbdkUseLcc.isSelected()
+            ? CompileCommandService.GBDK_DRIVER_LCC
+            : CompileCommandService.GBDK_DRIVER_SAMARUC;
+    }
+
     private void persistGbdkOpts(boolean persist) {
         String optLevel  = comboGbdkOptLevel != null && comboGbdkOptLevel.getValue() != null
                            ? comboGbdkOptLevel.getValue() : ConfigModel.GBDK_OPT_NONE;
@@ -1996,6 +2010,7 @@ public class ConfigController {
         configModel.setConfigProperty("gbdk_opt_level", optLevel);
         configModel.setConfigProperty("gbdk_opt_speed", Boolean.toString(optSpeed));
         configModel.setConfigProperty("gbdk_opt_size",  Boolean.toString(optSize));
+        configModel.setConfigProperty(CompileCommandService.GBDK_DRIVER_KEY, gbdkDriverValue());
         configModel.setConfigProperty("gbdk_defines", txtGbdkDefines != null ? txtGbdkDefines.getText().trim() : "");
         configModel.setConfigProperty("gbdk_includes", txtGbdkIncludes != null ? txtGbdkIncludes.getText().trim() : "");
         configModel.setConfigProperty("gbdk_extra_args", txtGbdkExtraArgs != null ? txtGbdkExtraArgs.getText().trim() : "");
@@ -2963,6 +2978,11 @@ public class ConfigController {
         if (chkZ88dkCpcCrtOrgCode != null) chkZ88dkCpcCrtOrgCode.setText(tr("label.compiler.z88dk.crtOrgCode", "Usar -pragma-define:CRT_ORG_CODE=32768"));
         if (chkGbdkOptSpeed != null) chkGbdkOptSpeed.setText(tr("label.compiler.gbdk.optSpeed", "-Wf--opt-code-speed  (optimizar para velocidad)"));
         if (chkGbdkOptSize != null) chkGbdkOptSize.setText(tr("label.compiler.gbdk.optSize", "-Wf--opt-code-size   (optimizar para tamaño)"));
+        if (chkGbdkUseLcc != null) {
+            chkGbdkUseLcc.setText(tr("label.compiler.gbdk.useLcc", "Compilar con lcc de GBDK en lugar del driver de Samaruc"));
+            chkGbdkUseLcc.setTooltip(new Tooltip(tr("label.compiler.gbdk.useLcc.tooltip",
+                "El driver de Samaruc ejecuta sdcc, el enlazador y makebin directamente y genera la misma ROM que lcc. Usa lcc solo si ves alguna diferencia.")));
+        }
         if (lblMarketplaceIdiomas != null) lblMarketplaceIdiomas.setText(tr("config.languages.marketplace", "Marketplace de idiomas:"));
         if (btnRefreshIdiomas != null) btnRefreshIdiomas.setText(tr("config.languages.refresh", "Actualizar lista"));
         if (btnInstallIdioma != null) btnInstallIdioma.setText(tr("config.languages.install", "Instalar idioma"));

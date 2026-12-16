@@ -9,6 +9,9 @@ import java.util.Optional;
 
 import com.retroeditor.model.ConfigModel;
 import com.retroeditor.service.NativeGccBuildService;
+import com.retroeditor.service.build.gbdk.GbdkBuildPlanner;
+import com.retroeditor.service.build.gbdk.GbdkOptions;
+import com.retroeditor.service.build.gbdk.GbdkPlatform;
 import com.retroeditor.util.CompilerArgs;
 
 /**
@@ -24,6 +27,14 @@ public final class CompileCommandService {
     public static final String COMPILER_GBDK = "GBDK";
     public static final String COMPILER_GCC = "gcc";
     public static final String COMPILER_CC65 = "cc65";
+
+    /**
+     * Ajuste que elige cómo se compila con GBDK: con el driver de Samaruc (por defecto) o con
+     * {@code lcc}. El driver usa lcc por su cuenta si una opción no la sabe traducir.
+     */
+    public static final String GBDK_DRIVER_KEY = "gbdk_driver";
+    public static final String GBDK_DRIVER_LCC = "lcc";
+    public static final String GBDK_DRIVER_SAMARUC = "samaruc";
 
     static final String Z88DK_PROFILE_SPECTRUM = "spectrum";
     static final String Z88DK_PROFILE_CPC = "cpc";
@@ -398,8 +409,8 @@ public final class CompileCommandService {
 
         String compiler = toolchains.compilerExecutable(gbdkBinDir.get().getAbsolutePath(), "lcc");
         boolean gbdkAssembly = isAssemblySource(file);
+        // Opciones al estilo de lcc: las usa lcc tal cual o el driver de Samaruc las reparte.
         List<String> cmd = new ArrayList<>();
-        cmd.add(compiler);
 
         // Las opciones de optimizacion son para el compilador C: lcc no las
         // acepta cuando el fuente es ensamblador (SM83 / sdasgb).
@@ -422,8 +433,22 @@ public final class CompileCommandService {
         compilerArgs.addIncludeFlags(cmd, configModel.getConfigProperty("gbdk_includes", ""));
         compilerArgs.addExtraArgs(cmd, configModel.getConfigProperty("gbdk_extra_args", ""));
 
+        File rom = new File(outputDir, outputBaseName(file.getName()) + ".gb");
+        if (!GBDK_DRIVER_LCC.equalsIgnoreCase(configModel.getConfigProperty(GBDK_DRIVER_KEY, GBDK_DRIVER_SAMARUC))) {
+            Optional<GbdkOptions> options = GbdkOptions.parse(cmd);
+            if (options.isPresent()) {
+                // Mismos pasos que lcc, sin lcc. Si una opción no se sabe traducir, se usa lcc.
+                File gbdkRoot = gbdkBinDir.get().getAbsoluteFile().getParentFile();
+                GbdkBuildPlanner planner = new GbdkBuildPlanner(gbdkRoot, GbdkPlatform.gameBoy(), toolchains.isWindows());
+                File objDir = new File(outputDir, "obj");
+                return new CompilePlan.Ready(planner.plan(file, rom, objDir, options.get()),
+                    workingDirectory, outputDir, Optional.empty(), List.of(objDir));
+            }
+        }
+
+        cmd.add(0, compiler);
         cmd.add("-o");
-        cmd.add(new File(outputDir, outputBaseName(file.getName()) + ".gb").getAbsolutePath());
+        cmd.add(rom.getAbsolutePath());
         cmd.add(file.getAbsolutePath());
 
         return single(cmd, workingDirectory, outputDir);

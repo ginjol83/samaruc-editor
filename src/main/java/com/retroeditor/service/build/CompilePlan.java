@@ -15,15 +15,23 @@ public sealed interface CompilePlan {
      * @param workingDirectory carpeta desde la que se lanzan (la del fuente)
      * @param outputDirectory  carpeta {@code out/} donde se deja el resultado
      * @param nativeBuild      detalle de la compilación nativa con gcc, si lo es
+     * @param extraDirectories carpetas que deben existir antes de ejecutar (además de {@code outputDirectory})
      */
     record Ready(List<List<String>> commands,
                  File workingDirectory,
                  File outputDirectory,
-                 Optional<NativeBuild> nativeBuild) implements CompilePlan {
+                 Optional<NativeBuild> nativeBuild,
+                 List<File> extraDirectories) implements CompilePlan {
         public Ready {
             commands = commands.stream().map(List::copyOf).toList();
             Objects.requireNonNull(outputDirectory, "outputDirectory");
             nativeBuild = nativeBuild != null ? nativeBuild : Optional.empty();
+            extraDirectories = extraDirectories != null ? List.copyOf(extraDirectories) : List.of();
+        }
+
+        public Ready(List<List<String>> commands, File workingDirectory, File outputDirectory,
+                     Optional<NativeBuild> nativeBuild) {
+            this(commands, workingDirectory, outputDirectory, nativeBuild, List.of());
         }
     }
 
