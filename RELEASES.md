@@ -73,6 +73,17 @@ No se publica ZIP porque `build-release.ps1` no genera ZIP. Tampoco se publican 
 - **`java.exe` dentro del runtime**: `--jlink-options` se pasa sin `--strip-native-commands`, así que el runtime incluye `bin\java.exe`. `EmulatorLauncher` lo usa (`JavaExecutableLocator`) para lanzar JSpeccy y Emulicious en equipos sin Java instalado. No quitar esa opción.
 - **Poda de `libs/`**: después de copiar `libs/` a la app-image, `scripts/prune-release.ps1` aplica las reglas de `scripts/release-prune.txt` y borra del paquete lo que Samaruc no usa. Para ver qué borraría: `scripts\prune-release.ps1 -AppDir release\Samaruc -WhatIf`. Las reglas se comprueban con `ToolchainBuildIntegrationTest`, que compila las plantillas y los samples de cada plataforma con los devkits de una carpeta: el workflow de release lo ejecuta contra `release\Samaruc` antes de publicar y para si falla. En local, después de `build-release.ps1`: `mvn -q -Dtest=ToolchainBuildIntegrationTest "-Dsamaruc.toolchains.root=release\Samaruc" test`. Si se añade una plataforma o una opción de compilación, añadir su caso al test.
 
+### Firma de los instaladores
+
+Sin firma Authenticode, Windows SmartScreen avisa de "editor desconocido" al abrir el EXE o el MSI descargado. El workflow de release firma ambos con `scripts/sign-release.ps1` si existen estos secretos del repositorio (Settings > Secrets and variables > Actions):
+
+- `SAMARUC_SIGN_PFX_BASE64`: el certificado de firma de código `.pfx` en Base64 (`[Convert]::ToBase64String([IO.File]::ReadAllBytes('cert.pfx'))`).
+- `SAMARUC_SIGN_PFX_PASSWORD`: su contraseña.
+
+Sin ellos el paso solo avisa y la release sale sin firmar, como hasta ahora. La firma usa SHA-256 con sello de tiempo de DigiCert (`/tr`), así que sigue siendo válida cuando caduque el certificado. El SHA-256 que comprueba la actualización desde la app lo calcula GitHub sobre el fichero ya firmado.
+
+Dónde conseguir el certificado: una CA comercial (certificado OV; desde 2023 van en token hardware o en un servicio en la nube, y entonces hay que adaptar el script al proveedor), Azure Trusted Signing (cuota mensual baja; firma con su propia acción en lugar de `.pfx`) o SignPath Foundation (gratuito para proyectos open source que cumplan sus requisitos). La reputación de SmartScreen se acumula por certificado: los primeros días puede seguir apareciendo el aviso.
+
 ### UpgradeCode de los instaladores (no cambiar)
 
 `build-release.ps1` fija `--win-upgrade-uuid 2A905355-941A-390E-B69F-2D73E820E907` (variable `$WinUpgradeUuid`). Es el `UpgradeCode` que jpackage derivó para todas las versiones publicadas desde 1.2.0 hasta 1.3.7 (leído de sus MSI). Gracias a él, un MSI/EXE de una versión mayor **sustituye** a la instalada: jpackage incluye una tabla `Upgrade` que desinstala las versiones anteriores y rechaza instalar encima de una más nueva.

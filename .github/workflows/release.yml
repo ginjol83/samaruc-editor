@@ -94,6 +94,16 @@ jobs:
         shell: pwsh
         run: mvn -B -q -Dtest=ToolchainBuildIntegrationTest "-Dsamaruc.toolchains.root=$PWD\release\Samaruc" test
 
+      - name: Firmar instaladores
+        # Sin los secretos SAMARUC_SIGN_PFX_BASE64 / SAMARUC_SIGN_PFX_PASSWORD no firma y sigue
+        # (ver RELEASES.md). Va antes de preparar la publicación para subir los ficheros firmados.
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.release_info.outputs.version }}
+          SAMARUC_SIGN_PFX_BASE64: ${{ secrets.SAMARUC_SIGN_PFX_BASE64 }}
+          SAMARUC_SIGN_PFX_PASSWORD: ${{ secrets.SAMARUC_SIGN_PFX_PASSWORD }}
+        run: ./scripts/sign-release.ps1 -Version $env:VERSION
+
       - name: Preparar publicación
         shell: pwsh
         env:
