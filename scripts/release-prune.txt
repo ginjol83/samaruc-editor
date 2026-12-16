@@ -8,7 +8,8 @@
 # Las lineas vacias y las que empiezan por # se ignoran.
 #
 # Antes de anadir una regla, comprobar que ni el codigo ni los .cfg de los devkits usan lo que
-# se borra, y repetir el smoke test de compilacion (ver docs/analisis-reduccion-peso.md).
+# se borra (CompileCommandService tambien anade fuentes de libsrc), y pasar el test de compilacion
+# contra la app podada: mvn -q -Dtest=ToolchainBuildIntegrationTest "-Dsamaruc.toolchains.root=release\Samaruc" test
 
 # ── z88dk ───────────────────────────────────────────────────────────────────
 # Copia identica byte a byte de z88dk-z80asm.exe (38 MB); zcc invoca z88dk-z80asm.
@@ -20,6 +21,13 @@ libs/devkits/z88dk/libsrc/*
 libs/devkits/z88dk/libsrc/_DEVELOPMENT/*/
 !libs/devkits/z88dk/libsrc/_DEVELOPMENT/lib
 !libs/devkits/z88dk/libsrc/_DEVELOPMENT/target
+# Excepcion: CompileCommandService compila target/cpc/fcntl/writebyte.c junto a cada programa de
+# CPC porque cpc_clib.lib no lo trae (sin el, printf da "undefined symbol: writebyte"). Se baja
+# por niveles para conservar solo ese fichero y no toda la carpeta target.
+!libs/devkits/z88dk/libsrc/target/cpc/fcntl/writebyte.c
+libs/devkits/z88dk/libsrc/target/*
+libs/devkits/z88dk/libsrc/target/cpc/*
+libs/devkits/z88dk/libsrc/target/cpc/fcntl/*
 
 # ── cc65: Samaruc solo compila para c64, atari, atarixl y nes ───────────────
 libs/devkits/cc65/lib/*

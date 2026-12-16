@@ -88,6 +88,12 @@ jobs:
         # sin el, rutas largas de libs/ superan MAX_PATH y light.exe falla con LGHT0103.
         run: ./build-release.ps1 -InstallerType both -KeepTarget -JPackageTempRoot $env:RUNNER_TEMP -VerboseJPackage
 
+      - name: Compilar con los devkits del paquete
+        # Compila plantillas y samples con los devkits ya podados de la app-image: si la poda
+        # de scripts/release-prune.txt quita algo que hace falta, se para antes de publicar.
+        shell: pwsh
+        run: mvn -B -q -Dtest=ToolchainBuildIntegrationTest "-Dsamaruc.toolchains.root=$PWD\release\Samaruc" test
+
       - name: Preparar publicación
         shell: pwsh
         env:

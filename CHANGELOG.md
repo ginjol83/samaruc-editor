@@ -1,5 +1,15 @@
 # Changelog
 
+## Sin publicar
+
+### Corregido
+- **Amstrad CPC: en la versión instalada 1.3.9 no se podía compilar nada que usara `printf`, incluida la plantilla de CPC** (`undefined symbol: writebyte`). La poda del paquete quitaba `writebyte.c`, que Samaruc compila junto a cada programa de CPC porque la librería de z88dk no lo trae. Ahora se conserva.
+- **La plantilla de ensamblador de Master System / Game Gear no compilaba** (`.org 0000h` no lo acepta el ensamblador de z88dk). Ahora usa el mismo formato que la de Spectrum: z88dk pone el arranque y llama a `_main`.
+- **Los samples `ejemploZX.c` y `puntoZX.c` no compilaban con la configuración por defecto**: usan cabeceras de la librería *classic* de z88dk. Llevan al principio una nota que explica qué librería elegir en Configuración.
+
+### Interno
+- **Test de compilación real** (`ToolchainBuildIntegrationTest`): compila las plantillas y los samples de Game Boy, Spectrum, CPC, MSX, Master System, Game Gear, C64, Atari y NES con los devkits de `libs/`, por el mismo camino que el botón Compilar, y con las opciones de optimización de GBDK. Corre con el resto de tests y, en el workflow de release, otra vez contra el paquete ya podado y antes de publicar.
+
 ## 1.3.9 - 2026-12-16
 
 ### Cambiado

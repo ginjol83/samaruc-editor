@@ -362,7 +362,7 @@ public class BuildController {
         CompilationRunner.Job job = new CompilationRunner.Job(
             jobCommands,
             workingDirectory,
-            compilerPathPrepend(selectedCompiler, configModel),
+            toolchains.compilerPathPrepend(selectedCompiler, configModel),
             extraEnvironment
         );
 
@@ -417,22 +417,6 @@ public class BuildController {
     }
 
     /** Carpetas que se anteponen al PATH del compilador para que encuentre sus herramientas. */
-    private List<String> compilerPathPrepend(String selectedCompiler, ConfigModel configModel) {
-        List<String> paths = new ArrayList<>();
-        if (isSpectrumCompiler(selectedCompiler)) {
-            paths.add(toolchains.effectiveZ88dkBin(configModel, selectedCompiler));
-        }
-        if (isGccCompiler(selectedCompiler)) {
-            paths.add(configModel.getConfigProperty("gcc_bin", ""));
-        }
-        if (isMakeCompiler(selectedCompiler)) {
-            // Para Makefile añadimos bins de toolchains para que comandos como zcc/lcc se resuelvan.
-            toolchains.bundledGbdkBin().ifPresent(gbdkBinDir -> paths.add(gbdkBinDir.getAbsolutePath()));
-            paths.add(toolchains.effectiveZ88dkBin(configModel, selectedCompiler));
-        }
-        return paths;
-    }
-
     private void updateCompilationRunning(boolean running) {
         if (Platform.isFxApplicationThread()) {
             compilationRunning.set(running);

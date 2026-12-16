@@ -227,6 +227,26 @@ public final class ToolchainLocator {
             .orElseGet(() -> normalizeConfiguredPath(configured));
     }
 
+    /**
+     * Carpetas que se anteponen al {@code PATH} al compilar con {@code selectedCompiler}:
+     * zcc necesita encontrar sus herramientas (z88dk-z80asm, zsdcc...) y los Makefile llaman
+     * a zcc/lcc por nombre. Las entradas vacías o inexistentes las ignora {@link #prependToPath}.
+     */
+    public List<String> compilerPathPrepend(String selectedCompiler, ConfigModel configModel) {
+        List<String> paths = new ArrayList<>();
+        if (isZ88dkCompiler(selectedCompiler)) {
+            paths.add(effectiveZ88dkBin(configModel, selectedCompiler));
+        }
+        if (CompileCommandService.isGccCompiler(selectedCompiler)) {
+            paths.add(configModel.getConfigProperty("gcc_bin", ""));
+        }
+        if (MakeBuildService.isMakeCompiler(selectedCompiler)) {
+            bundledGbdkBin().ifPresent(gbdkBinDir -> paths.add(gbdkBinDir.getAbsolutePath()));
+            paths.add(effectiveZ88dkBin(configModel, selectedCompiler));
+        }
+        return paths;
+    }
+
     /** {@code lib/config} de z88dk a partir de su raíz, de {@code bin} o de una subcarpeta de {@code bin}. */
     public Optional<File> z88dkConfigDir(String z88dkBin) {
         String clean = normalizeConfiguredPath(z88dkBin);

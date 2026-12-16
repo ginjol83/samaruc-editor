@@ -1,3 +1,6 @@
+/* Usa graphics.h e input.h de la libreria classic de z88dk: en Configuracion > Z88DK,
+   perfil Spectrum, elige la libreria C "default" (-clib=default).
+   Con "new" (la opcion por defecto) no encuentra esas cabeceras. */
 #include <graphics.h>
 #include <input.h>
 
