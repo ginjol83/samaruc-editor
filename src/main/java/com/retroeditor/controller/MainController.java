@@ -57,11 +57,14 @@ import com.retroeditor.controller.terminal.TerminalController;
 import com.retroeditor.controller.search.ProjectContextPort;
 import com.retroeditor.controller.search.SearchController;
 import com.retroeditor.controller.build.BuildController;
+import com.retroeditor.controller.problems.ProblemsPanel;
 import com.retroeditor.controller.build.CompilationListener;
 import com.retroeditor.controller.help.HelpController;
 import com.retroeditor.controller.update.UpdateController;
 import com.retroeditor.controller.search.FileOpenPort;
 
+import com.retroeditor.service.problems.Problem;
+import com.retroeditor.service.problems.ProblemsService;
 import com.retroeditor.service.CompilationDiagnosticParserService;
 import com.retroeditor.service.GccSyntaxCheckService;
 import com.retroeditor.service.SnippetService;
@@ -222,6 +225,8 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private UpdateController              updateController;
     private final ConfigDialogCoordinator configDialogCoordinator = new ConfigDialogCoordinator();
     private final CompilationDiagnosticParserService compilationDiagnosticParserService = new CompilationDiagnosticParserService();
+    private final ProblemsService problemsService = new ProblemsService(compilationDiagnosticParserService);
+    private ProblemsPanel problemsPanel;
     private final CompilationDiagnosticsUiHelper compilationDiagnosticsUiHelper = new CompilationDiagnosticsUiHelper();
     private final GccSyntaxCheckService gccSyntaxCheckService = new GccSyntaxCheckService();
     private final ConfigRepository configRepository = new PropertiesConfigRepository();
@@ -469,6 +474,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private CheckMenuItem viewPanelBottomItem;
     private CheckMenuItem viewTabConsoleItem;
     private CheckMenuItem viewTabMonitorItem;
+    private CheckMenuItem viewTabProblemsItem;
     private CheckMenuItem viewTabTerminalItem;
     private final List<ViewMenuEntry>    viewMenuEntries    = new ArrayList<>();
     private final List<ViewButtonEntry>  viewButtonEntries  = new ArrayList<>();
@@ -2389,8 +2395,13 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         CompilationDiagnosticParserService.DiagnosticLocation location =
             compilationDiagnosticParserService.parseCompilerDiagnosticLocation(sourceFile, outputLine, this::resolveConsoleFileReference);
         if (location == null || location.getLine() <= 0) return;
+        Optional<Problem> problem = problemsService.parse(sourceFile, outputLine, this::resolveConsoleFileReference);
 
         Platform.runLater(() -> {
+            problem.ifPresent(found -> {
+                problemsService.add(found);
+                if (problemsPanel != null) problemsPanel.refresh();
+            });
             File key = toFileKey(location.getFile());
             CompileLineDiagnostics diagnostics = compileDiagnosticsByFile.computeIfAbsent(key, k -> new CompileLineDiagnostics());
             if (location.isWarning()) {
@@ -2475,6 +2486,8 @@ public class MainController implements ProjectContextPort, FileOpenPort {
 
     private void clearCompileDiagnostics() {
         compileDiagnosticsByFile.clear();
+        problemsService.clear();
+        if (problemsPanel != null) problemsPanel.refresh();
         for (Tab tab : tabPane.getTabs()) {
             clearDiagnosticsForTab(tab);
         }
@@ -4834,6 +4847,16 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     @FXML
     private void onShowCredits()                              { helpController.onShowCredits(); }
 
+    /** Abre el fichero de un problema del panel Problemas en su línea. */
+    private void openProblem(Problem problem) {
+        openFileFromExplorer(problem.file());
+        Platform.runLater(() -> {
+            if (editOptionsController.goToLine(tabPane, problem.line())) {
+                UserActionMonitor.goToLineExecuted(problem.line());
+            }
+        });
+    }
+
     private void navigateToFileLineFromConsole() {
         if (consoleOutputArea == null) return;
 
@@ -5213,6 +5236,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
 
     private void updateOutputTabsI18n() {
         if (outputTabPane == null) return;
+        if (problemsPanel != null) problemsPanel.refreshTexts();
         if (tabConsola != null) {
             tabConsola.setText(msg("tab.console", "Consola"));
         } else if (outputTabPane.getTabs().size() > 0) {
@@ -5334,15 +5358,21 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         viewTabConsoleItem   = new CheckMenuItem();
         viewTabMonitorItem   = new CheckMenuItem();
         viewTabTerminalItem  = new CheckMenuItem();
+        viewTabProblemsItem  = new CheckMenuItem();
+        if (problemsPanel == null) {
+            problemsPanel = new ProblemsPanel(problemsService, this::msg, this::openProblem);
+        }
 
         addViewToggle(VIEW_PANEL_BOTTOM_KEY, viewPanelBottomItem, this::applyBottomPanel, null);
         addViewToggle("view.tab.console",  viewTabConsoleItem,  this::applyOutputTabs, null);
+        addViewToggle("view.tab.problems", viewTabProblemsItem, this::applyOutputTabs, null);
         addViewToggle("view.tab.monitor",  viewTabMonitorItem,  this::applyOutputTabs, null);
         addViewToggle("view.tab.terminal", viewTabTerminalItem, this::applyOutputTabs, null);
 
         menuVerBottom.getItems().add(viewPanelBottomItem);
         menuVerBottom.getItems().add(new SeparatorMenuItem());
         menuVerBottom.getItems().add(viewTabConsoleItem);
+        menuVerBottom.getItems().add(viewTabProblemsItem);
         menuVerBottom.getItems().add(viewTabMonitorItem);
         menuVerBottom.getItems().add(viewTabTerminalItem);
     }
@@ -5398,6 +5428,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         }
         List<Tab> visible = new ArrayList<>();
         if (viewTabConsoleItem.isSelected())  visible.add(tabConsola);
+        if (viewTabProblemsItem.isSelected() && problemsPanel != null) visible.add(problemsPanel.tab());
         if (viewTabMonitorItem.isSelected())  visible.add(tabMonitor);
         if (viewTabTerminalItem.isSelected()) visible.add(tabTerminal);
         outputTabPane.getTabs().setAll(visible);
@@ -5451,11 +5482,13 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         }
         boolean panelOn  = viewPanelBottomItem.isSelected();
         boolean anyTab   = viewTabConsoleItem.isSelected()
+                        || viewTabProblemsItem.isSelected()
                         || viewTabMonitorItem.isSelected()
                         || viewTabTerminalItem.isSelected();
         boolean showTabs = panelOn && anyTab;
 
         viewTabConsoleItem.setDisable(!panelOn);
+        viewTabProblemsItem.setDisable(!panelOn);
         viewTabMonitorItem.setDisable(!panelOn);
         viewTabTerminalItem.setDisable(!panelOn);
 
@@ -5519,6 +5552,9 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         }
         if (viewTabMonitorItem != null) {
             viewTabMonitorItem.setText(msg("tab.monitor", "Monitor"));
+        }
+        if (viewTabProblemsItem != null) {
+            viewTabProblemsItem.setText(msg("tab.problems", "Problemas"));
         }
         if (viewTabTerminalItem != null) {
             viewTabTerminalItem.setText(msg("tab.terminal", "Terminal"));

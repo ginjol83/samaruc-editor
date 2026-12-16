@@ -381,6 +381,9 @@ mvn javafx:run</code></pre>
   <li>Los errores y advertencias se muestran con detalles de línea y archivo.</li>
 </ol>
 
+<h3 id="panel-problemas">Panel de Problemas</h3>
+<p>La pestaña <strong>Problemas</strong> del panel inferior reúne los errores y avisos de la última compilación: el mensaje, y el fichero con la línea y la columna. Los errores aparecen primero. Puedes filtrar escribiendo parte del mensaje o del nombre del fichero, y mostrar u ocultar errores y avisos con los dos botones de la derecha, que indican cuántos hay. Haz doble clic (o pulsa Intro) en un problema para abrir el fichero en esa línea. La pestaña se vacía al empezar una compilación.</p>
+
 <h3 id="informe-memoria">Informe de memoria (Game Boy)</h3>
 <p>Al terminar bien una compilación de Game Boy, la consola muestra cuánto ocupa cada región: los bancos de ROM de 16 KB (<code>ROM0</code> es el fijo; <code>ROM1</code>, <code>ROM2</code>… los conmutables), la <code>WRAM</code> de 8 KB (incluye los 160 bytes que GBDK reserva para la copia de la OAM; la pila crece desde el final de esta región y no se cuenta), la <code>SRAM</code> de cartucho por banco y la <code>HRAM</code>. Si una región pasa del 90 %, aparece un aviso: es el momento de mover código o datos a otro banco (por ejemplo con <code>#pragma bank 255</code> y <code>-autobank</code>).</p>
 
