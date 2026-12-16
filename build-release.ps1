@@ -42,8 +42,8 @@ $RuntimeModules = @(
     'java.management', 'java.naming', 'java.net.http', 'java.prefs', 'java.scripting',
     'java.sql', 'java.xml',
     'jdk.accessibility', 'jdk.charsets', 'jdk.crypto.cryptoki', 'jdk.crypto.ec',
-    'jdk.crypto.mscapi', 'jdk.jfr', 'jdk.jsobject', 'jdk.localedata', 'jdk.management',
-    'jdk.net', 'jdk.unsupported', 'jdk.unsupported.desktop', 'jdk.xml.dom', 'jdk.zipfs'
+    'jdk.crypto.mscapi', 'jdk.jfr', 'jdk.localedata', 'jdk.management',
+    'jdk.net', 'jdk.unsupported', 'jdk.unsupported.desktop', 'jdk.zipfs'
 ) -join ','
 
 function Resolve-AbsolutePath {

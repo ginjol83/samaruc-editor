@@ -1,0 +1,219 @@
+/* Pestaña de inicio (HomeView). Mismo aspecto oscuro que tenía la página HTML. */
+
+.home-scroll,
+.home-scroll > .viewport,
+.home-root {
+    -fx-background-color: #0f0f11;
+}
+
+.home-root {
+    -fx-padding: 40;
+}
+
+.home-page {
+    -fx-spacing: 40;
+}
+
+.home-header {
+    -fx-alignment: center;
+    -fx-spacing: 12;
+}
+
+.home-title {
+    -fx-font-family: "Segoe UI", Arial, sans-serif;
+    -fx-font-size: 44px;
+    -fx-font-weight: bold;
+    -fx-text-fill: linear-gradient(to right, #4cc9f0, #4895ef);
+}
+
+.home-subtitle {
+    -fx-text-fill: #a0a0aa;
+    -fx-font-size: 17px;
+    -fx-text-alignment: center;
+    -fx-max-width: 640;
+}
+
+.home-dashboard {
+    -fx-hgap: 30;
+    -fx-vgap: 30;
+}
+
+.home-column {
+    -fx-spacing: 30;
+}
+
+.home-card {
+    -fx-background-color: #1a1a1d;
+    -fx-background-radius: 16;
+    -fx-border-color: #333338;
+    -fx-border-radius: 16;
+    -fx-padding: 24;
+    -fx-spacing: 16;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.37), 24, 0, 0, 8);
+}
+
+.home-card:hover {
+    -fx-border-color: #4cc9f0;
+}
+
+.home-card-title-row {
+    -fx-spacing: 10;
+}
+
+.home-card-title {
+    -fx-text-fill: #e0e0e6;
+    -fx-font-size: 19px;
+    -fx-font-weight: bold;
+}
+
+.home-card-title-line {
+    -fx-background-color: #333338;
+    -fx-min-height: 1;
+    -fx-max-height: 1;
+}
+
+/* Atajos */
+.home-shortcuts {
+    -fx-hgap: 12;
+    -fx-vgap: 12;
+}
+
+.home-shortcut {
+    -fx-background-color: #232328;
+    -fx-background-radius: 10;
+    -fx-border-color: transparent;
+    -fx-border-radius: 10;
+    -fx-padding: 14 18 14 18;
+    -fx-text-fill: #a0a0aa;
+    -fx-font-size: 14px;
+}
+
+.home-shortcut:hover {
+    -fx-border-color: #4cc9f0;
+    -fx-text-fill: #e0e0e6;
+}
+
+/* Novedades */
+.home-version-pill {
+    -fx-background-color: #7209b7;
+    -fx-background-radius: 20;
+    -fx-text-fill: white;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-padding: 4 12 4 12;
+}
+
+.home-release-notes {
+    -fx-spacing: 8;
+    -fx-padding: 15 0 0 0;
+}
+
+.home-release-note {
+    -fx-background-color: rgba(255, 255, 255, 0.03);
+    -fx-background-radius: 8;
+    -fx-border-color: transparent transparent transparent #4cc9f0;
+    -fx-border-width: 0 0 0 3;
+    -fx-padding: 12;
+}
+
+.home-release-note .md-text {
+    -fx-fill: #e0e0e6;
+    -fx-font-size: 14px;
+}
+
+.home-release-note .md-bold { -fx-font-weight: bold; }
+.home-release-note .md-italic { -fx-font-style: italic; }
+
+.home-release-note .md-code {
+    -fx-font-family: Consolas, monospace;
+    -fx-fill: #4cc9f0;
+}
+
+.home-release-note .md-link {
+    -fx-text-fill: #4cc9f0;
+    -fx-padding: 0;
+}
+
+.home-source {
+    -fx-text-fill: #a0a0aa;
+    -fx-font-size: 11px;
+    -fx-padding: 15 0 0 0;
+}
+
+/* Recientes */
+.home-recent-list {
+    -fx-spacing: 8;
+}
+
+.home-recent-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8;
+    -fx-padding: 12;
+    -fx-cursor: hand;
+}
+
+.home-recent-item:hover,
+.home-recent-item:focused {
+    -fx-background-color: #232328;
+    -fx-border-color: #333338;
+}
+
+.home-recent-name {
+    -fx-text-fill: #4cc9f0;
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+}
+
+.home-recent-path {
+    -fx-text-fill: #a0a0aa;
+    -fx-font-size: 11px;
+    -fx-text-overrun: leading-ellipsis;
+}
+
+.home-recent-empty {
+    -fx-text-fill: #a0a0aa;
+    -fx-font-style: italic;
+    -fx-font-size: 14px;
+    -fx-alignment: center;
+    -fx-padding: 20;
+}
+
+/* Enlaces de toolchains */
+.home-toolchain-links {
+    -fx-spacing: 10;
+}
+
+.home-toolchain-link {
+    -fx-background-color: #232328;
+    -fx-background-radius: 10;
+    -fx-padding: 14 18 14 18;
+    -fx-cursor: hand;
+}
+
+.home-toolchain-link .label {
+    -fx-text-fill: #e0e0e6;
+    -fx-font-size: 14px;
+}
+
+.home-toolchain-link:hover,
+.home-toolchain-link:focused {
+    -fx-background-color: #4cc9f0;
+}
+
+.home-toolchain-link:hover .label,
+.home-toolchain-link:focused .label {
+    -fx-text-fill: #0f0f11;
+}
+
+/* Pie */
+.home-no-show {
+    -fx-text-fill: #a0a0aa;
+    -fx-font-size: 13px;
+    -fx-cursor: hand;
+}
+
+.home-no-show:hover {
+    -fx-text-fill: #4cc9f0;
+}

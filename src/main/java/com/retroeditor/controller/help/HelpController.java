@@ -1,14 +1,22 @@
 package com.retroeditor.controller.help;
 
-import java.net.URL;
+import java.net.URI;
+import java.util.Optional;
 import java.util.ResourceBundle;
 
 import com.retroeditor.service.AppLogger;
+import com.retroeditor.service.HelpDocumentService;
 import com.retroeditor.service.UserActionMonitor;
 import com.retroeditor.util.AppInfo;
+import com.retroeditor.util.SystemBrowser;
 
+/**
+ * Menú Ayuda. Los manuales y la documentación de las toolchains se abren en el navegador del
+ * sistema (antes, en ventanas WebView).
+ */
 public class HelpController {
 
+    private final HelpDocumentService helpDocuments = new HelpDocumentService(AppInfo.getVersion());
     private ResourceBundle bundle;
 
     public void setBundle(ResourceBundle bundle) {
@@ -34,16 +42,15 @@ public class HelpController {
     }
     
     /**
-     * Abre el manual de usuario HTML en una nueva ventana.
+     * Abre el manual de usuario HTML en el navegador del sistema.
      */
     public void onOpenManual() {
         UserActionMonitor.manualOpened();
-        openHtmlWindow(
+        openHelpDocument(
             "/manual.html",
             msg("menu.help.manual", "Manual de usuario"),
-            fallbackHtml("help.manual.fallback", "Manual no disponible"),
-            820,
-            680
+            msg("help.manual.fallback", "Manual no disponible"),
+            null
         );
     }
 
@@ -52,118 +59,88 @@ public class HelpController {
      */
     public void onOpenKeyboardShortcuts() {
         UserActionMonitor.keyboardShortcutsOpened();
-        openHtmlWindow(
+        openHelpDocument(
             "/manual.html",
             msg("menu.help.keyboardShortcuts", "Atajos de teclado"),
-            fallbackHtml("help.shortcuts.fallback", "Atajos de teclado no disponibles"),
-            820,
-            680,
+            msg("help.shortcuts.fallback", "Atajos de teclado no disponibles"),
             "atajos-teclado"
         );
     }
 
     /**
-     * Abre el manual de BASIC (inclusiones y rangos de numeracion) en una ventana WebView.
+     * Abre el manual de BASIC (inclusiones y rangos de numeracion) en el navegador del sistema.
      */
     public void onOpenBasicManual() {
         UserActionMonitor.basicManualOpened();
-        openHtmlWindow(
+        openHelpDocument(
             "/manual-basic.html",
             msg("menu.help.basicManual", "Manual de BASIC"),
-            fallbackHtml("help.basicManual.fallback", "Manual de BASIC no disponible"),
-            900,
-            740
+            msg("help.basicManual.fallback", "Manual de BASIC no disponible"),
+            null
         );
     }
 
     /**
-     * Abre una ventana con licencias de librerias de terceros usadas por la aplicacion.
+     * Abre las licencias de librerias de terceros usadas por la aplicacion.
      */
     public void onOpenThirdPartyLicenses() {
         UserActionMonitor.licensesOpened();
-        openHtmlWindow(
+        openHelpDocument(
             "/third-party-licenses.html",
             msg("menu.help.licenses", "Licencias de terceros"),
-            fallbackHtml("help.licenses.fallback", "Licencias no disponibles"),
-            900,
-            700
+            msg("help.licenses.fallback", "Licencias no disponibles"),
+            null
         );
     }
 
     /**
-     * Abre el manual de desarrollo de plugins en una ventana WebView.
+     * Abre el manual de desarrollo de plugins en el navegador del sistema.
      */
     public void onOpenPluginManual() {
         UserActionMonitor.pluginManualOpened();
-        openHtmlWindow(
+        openHelpDocument(
             "/manual-plugins.html",
             msg("menu.help.pluginsManual", "Manual de plugins"),
-            fallbackHtml("help.pluginsManual.fallback", "Manual de plugins no disponible"),
-            980,
-            760
+            msg("help.pluginsManual.fallback", "Manual de plugins no disponible"),
+            null
         );
     }
 
     /**
-     * Abre la documentación oficial de GBDK-2020 en una ventana WebView.
+     * Abre la documentación oficial de GBDK-2020 en el navegador del sistema.
      */
     public void onOpenGbdkDocs() {
         UserActionMonitor.gbdkDocsOpened();
-        openUrlWindow(
-            "https://gbdk.org/docs/api/index.html",
-            msg("menu.help.gbdkDocs", "Documentación GBDK-2020"),
-            1100,
-            800
-        );
+        openUrl("https://gbdk.org/docs/api/index.html", msg("menu.help.gbdkDocs", "Documentación GBDK-2020"));
     }
 
     /**
-     * Abre la documentación oficial de Z88DK en una ventana WebView.
+     * Abre la documentación oficial de Z88DK en el navegador del sistema.
      */
     public void onOpenZ88dkDocs() {
         // Podríamos añadir una acción específica en UserActionMonitor si fuera necesario
-        openUrlWindow(
-            "https://github.com/z88dk/z88dk/wiki",
-            msg("menu.help.z88dkDocs", "Documentación Z88DK"),
-            1200,
-            800
-        );
+        openUrl("https://github.com/z88dk/z88dk/wiki", msg("menu.help.z88dkDocs", "Documentación Z88DK"));
     }
 
     /**
-     * Abre la documentación oficial de CC65 (Atari / C64 / NES) en una ventana WebView.
+     * Abre la documentación oficial de CC65 (Atari / C64 / NES) en el navegador del sistema.
      */
     public void onOpenCc65Docs() {
-        openUrlWindow(
-            "https://cc65.github.io/",
-            msg("menu.help.cc65Docs", "Documentación CC65"),
-            1200,
-            800
-        );
+        openUrl("https://cc65.github.io/", msg("menu.help.cc65Docs", "Documentación CC65"));
     }
 
     /**
-     * Abre la documentación oficial de openMSX en una ventana WebView.
+     * Abre la documentación oficial de openMSX en el navegador del sistema.
      */
     public void onOpenOpenMsxDocs() {
-        openUrlWindow(
-            "https://openmsx.org/manual/",
-            msg("menu.help.openMsxDocs", "Documentación openMSX"),
-            1200,
-            800
-        );
+        openUrl("https://openmsx.org/manual/", msg("menu.help.openMsxDocs", "Documentación openMSX"));
     }
 
     /**
-     * Abre la documentación oficial de Mesen en una ventana WebView.
+     * Abre la documentación oficial de Mesen en el navegador del sistema.
      */
     public void onOpenMesenDocs() {
-        openUrlWindow(
-            "https://www.mesen.ca/",
-            msg("menu.help.mesenDocs", "Documentación Mesen"),
-            1200,
-            800
-        );
+        openUrl("https://www.mesen.ca/", msg("menu.help.mesenDocs", "Documentación Mesen"));
     }
 
     /**
@@ -196,46 +173,44 @@ public class HelpController {
         opener.start();
     }
 
-    private String fallbackHtml(String key, String fallback) {
-        return "<html><body><h1>" + msg(key, fallback) + "</h1></body></html>";
-    }
-
-    private void openHtmlWindow(String resourcePath, String title, String fallbackHtml, int width, int height) {
-        openHtmlWindow(resourcePath, title, fallbackHtml, width, height, null);
-    }
-
-    private void openHtmlWindow(String resourcePath, String title, String fallbackHtml, int width, int height,
-                                String anchor) {
-        javafx.scene.web.WebView webView = new javafx.scene.web.WebView();
-        URL url = getClass().getResource(resourcePath);
-
-        if (url != null) {
-            String location = url.toExternalForm();
-            if (anchor != null && !anchor.isBlank()) {
-                location += "#" + anchor;
+    /**
+     * Copia el manual del JAR a una carpeta temporal (en segundo plano) y lo abre en el
+     * navegador. {@code resourcePath} es la ruta del recurso, p. ej. {@code /manual.html}.
+     */
+    private void openHelpDocument(String resourcePath, String title, String missingMessage, String anchor) {
+        Thread worker = new Thread(() -> {
+            try {
+                Optional<URI> uri = helpDocuments.prepare(resourcePath, anchor);
+                if (uri.isEmpty()) {
+                    javafx.application.Platform.runLater(() -> showHelpError(title, missingMessage));
+                    return;
+                }
+                SystemBrowser.open(uri.get(), ex -> showHelpError(title, browserError(uri.get().toString())));
+            } catch (Exception ex) {
+                AppLogger.error("HelpController", "No se pudo preparar " + resourcePath, ex);
+                javafx.application.Platform.runLater(() -> showHelpError(title, missingMessage));
             }
-            webView.getEngine().load(location);
-        } else {
-            webView.getEngine().loadContent(fallbackHtml);
-        }
-
-        javafx.scene.Scene scene = new javafx.scene.Scene(webView, width, height);
-        javafx.stage.Stage stage = new javafx.stage.Stage();
-
-        stage.setTitle(title);
-        stage.setScene(scene);
-        stage.show();
+        }, "samaruc-help");
+        worker.setDaemon(true);
+        worker.start();
     }
 
-    private void openUrlWindow(String url, String title, int width, int height) {
-        javafx.scene.web.WebView webView = new javafx.scene.web.WebView();
-        webView.getEngine().load(url);
+    private void openUrl(String url, String title) {
+        SystemBrowser.open(url, ex -> showHelpError(title, browserError(url)));
+    }
 
-        javafx.scene.Scene scene = new javafx.scene.Scene(webView, width, height);
-        javafx.stage.Stage stage = new javafx.stage.Stage();
-        stage.setTitle(title);
-        stage.setScene(scene);
-        stage.show();
+    private String browserError(String target) {
+        return msg("help.browser.error", "No se pudo abrir el navegador. Puedes abrirlo manualmente en:")
+            + "\n" + target;
+    }
+
+    private void showHelpError(String title, String message) {
+        javafx.scene.control.Alert alert =
+            new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 
 }

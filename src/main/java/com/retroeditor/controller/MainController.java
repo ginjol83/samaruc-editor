@@ -181,6 +181,8 @@ import org.fxmisc.richtext.StyleClassedTextArea;
 import org.fxmisc.richtext.CodeArea;
 import org.fxmisc.flowless.VirtualizedScrollPane;
 import com.retroeditor.util.GitDiffViewer;
+import com.retroeditor.util.SystemBrowser;
+import com.retroeditor.controller.home.HomeView;
 
 public class MainController implements ProjectContextPort, FileOpenPort {
     private static final Set<String> NON_TEXT_EXTENSIONS = Set.of(
@@ -480,7 +482,6 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private final Map<Tab, File> tabFileMap = new HashMap<>(); // Solo para mapear tabs a archivos
 
     private static final String HOME_TAB_ID             = "home-tab";
-    private static final String HOME_LINK_HOOKED        = "home-link-hooked";
     private static final String TAB_PROP_GIT_DIRTY       = "git.dirtyDot";
     private static final String TAB_PROP_TILE_CONTROLLER = "tileEditor.controller";
     private static final String TAB_PROP_TILEMAP_CONTROLLER = "tilemapEditor.controller";
@@ -2126,8 +2127,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private void openHomeTab() {
         if (tabPane == null) return;
         try {
-            Tab homeTab = fxUtils.addHomeTabContent(buildHomeHtml(), tabPane, getHomeTabTitle(), HOME_TAB_ID);
-            hookHomeExternalLinks(homeTab);
+            fxUtils.addHomeTab(buildHomeView(), tabPane, getHomeTabTitle(), HOME_TAB_ID);
         } catch (Throwable ignored) {
             fxUtils.addNewTab(null, "", tabFileMap, syntaxHighlighter, tabPane, newFileCounter);
         }
@@ -5872,54 +5872,8 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         }
     }
 
-    private String buildHomeHtml() {
-        String template;
-
-        try (InputStream in = getClass().getResourceAsStream("/views/home/home.html")) {
-            if (in == null) return "";
-            template = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException ex) {
-            AppLogger.error("MainController", "Error en buildHomeHtml", ex);
-            return "";
-        }
-
-        if (bundle == null) return template;
-
-        String html = template;
-        String[] keys = new String[] {
-            "home.lang",
-            "home.pageTitle",
-            "home.welcomeTitle",
-            "home.welcomeText",
-            "home.shortcutsTitle",
-            "home.shortcut.newProject",
-            "home.shortcut.openProject",
-            "home.shortcut.findFile",
-            "home.shortcut.findProject",
-            "home.whatsNewTitle",
-            "home.versionTitle",
-            "home.pluginsTitle",
-            "home.pluginsText",
-            "home.toolchainsTitle",
-            "home.toolchainsText",
-            "home.toolchain.z88dk",
-            "home.toolchain.gbdk",
-            "home.footerText",
-            "home.recentProjectsTitle",
-            "home.recentFilesTitle",
-            "home.noShowAgain"
-        };
-
-        for (String key : keys) {
-            String value;
-            try {
-                value = bundle.getString(key);
-            } catch (Exception ex) {
-                value = "";
-            }
-            html = html.replace("{{" + key + "}}", value);
-        }
-
+    /** Página de inicio nativa (sin WebView): textos traducidos, novedades y recientes clicables. */
+    private javafx.scene.Node buildHomeView() {
         HomeReleaseNotesService.ReleaseNotes notes = homeReleaseNotesService.load(
             Path.of(System.getProperty("user.dir")),
             msg("home.whatsNew.fallback", "No hay changelog disponible para esta versión.")
@@ -5930,71 +5884,80 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 + (notes.changelogSection() != null && !notes.changelogSection().isBlank() ? " (" + notes.changelogSection() + ")" : "")
             : msg("home.whatsNew.source.fallback", "Fuente: contenido integrado");
 
-        html = html.replace("{{home.versionValue}}", escapeHtml(notes.version()));
-        html = html.replace("{{home.whatsNewSource}}", escapeHtml(sourceText));
-        html = html.replace("{{home.whatsNewItemsHtml}}", renderHomeReleaseNotesItems(notes.items()));
-        html = html.replace("{{home.recentProjectsHtml}}", renderRecentEntries(RECENT_PROJECTS_PROPERTY, true));
-        html = html.replace("{{home.recentFilesHtml}}", renderRecentEntries(RECENT_FILES_PROPERTY, false));
-
-        return html;
-    }
-
-    private String renderRecentEntries(String propertyKey, boolean directoryOnly) {
-        List<File> entries = loadRecentEntries(propertyKey, directoryOnly);
-        if (entries == null || entries.isEmpty()) {
-            return "<li class='empty-recent'>" + escapeHtml(msg("menu.recent.empty", "Vacío")) + "</li>";
+        List<String> releaseItems = new ArrayList<>();
+        if (notes.items() != null) {
+            for (String item : notes.items()) {
+                if (item != null && !item.isBlank()) releaseItems.add(item);
+            }
+        }
+        if (releaseItems.isEmpty()) {
+            releaseItems.add(msg("home.whatsNew.fallback", "No hay changelog disponible para esta versión."));
         }
 
-        StringBuilder sb = new StringBuilder();
-        int count = 0;
+        HomeView.Content content = new HomeView.Content(
+            msg("home.welcomeTitle", "Bienvenido a Samaruc"),
+            msg("home.welcomeText", ""),
+            msg("home.shortcutsTitle", "Atajos"),
+            List.of(
+                msg("home.shortcut.newProject", "Ctrl+Shift+N - Nuevo proyecto"),
+                msg("home.shortcut.openProject", "Ctrl+Shift+O - Abrir proyecto"),
+                msg("home.shortcut.findFile", "Ctrl+F - Buscar en archivo"),
+                msg("home.shortcut.findProject", "Ctrl+H / Ctrl+Shift+F - Buscar en proyecto")
+            ),
+            msg("home.whatsNewTitle", "Novedades de la versión"),
+            msg("home.versionTitle", "Versión:") + " " + notes.version(),
+            releaseItems,
+            sourceText,
+            msg("home.recentProjectsTitle", "Proyectos recientes"),
+            homeRecentEntries(RECENT_PROJECTS_PROPERTY, true),
+            msg("home.recentFilesTitle", "Archivos recientes"),
+            homeRecentEntries(RECENT_FILES_PROPERTY, false),
+            msg("menu.recent.empty", "Vacío"),
+            msg("home.toolchainsTitle", "Toolchains recomendadas"),
+            List.of(
+                new HomeView.Link(msg("home.toolchain.z88dk", "Z88DK"), "https://www.z88dk.org/site/download"),
+                new HomeView.Link(msg("home.toolchain.gbdk", "GBDK-2020"), "https://gbdk.org/")
+            ),
+            msg("home.noShowAgain", "No mostrar esta página al arrancar"),
+            configModel.isShowHomeOnStartup()
+        );
+
+        return HomeView.build(content, new HomeView.Actions() {
+            @Override
+            public void openProject(File projectDir) {
+                openRecentProject(projectDir);
+            }
+
+            @Override
+            public void openFile(File file) {
+                openRecentFile(file);
+            }
+
+            @Override
+            public void openUrl(String url) {
+                openInSystemBrowser(url);
+            }
+
+            @Override
+            public void setShowOnStartup(boolean show) {
+                configModel.setShowHomeOnStartup(show);
+                persistSessionState(); // Forzar guardado inmediato
+                AppLogger.logConsole("HOME", msgFmt("main.log.homePreference", "Preferencia de inicio actualizada: {0}", String.valueOf(show)));
+            }
+        });
+    }
+
+    /** Hasta 5 recientes que siguen existiendo. */
+    private List<File> homeRecentEntries(String propertyKey, boolean directoryOnly) {
+        List<File> result = new ArrayList<>();
+        List<File> entries = loadRecentEntries(propertyKey, directoryOnly);
+        if (entries == null) return result;
         for (File file : entries) {
             if (file == null || !file.exists()) continue;
-            String name = file.getName();
-            String path = file.getAbsolutePath();
-            
-            // Usamos un onclick para navegar desde el WebView (si lo soportamos) o simplemente mostramos
-            // Por ahora solo visual.
-            sb.append("<li title='").append(escapeHtml(path)).append("'>");
-            sb.append("<span class='recent-name'>").append(escapeHtml(name)).append("</span>");
-            sb.append("<span class='recent-path'>").append(escapeHtml(path)).append("</span>");
-            sb.append("</li>");
-            
-            count++;
-            if (count >= 5) break; // Máximo 5 elementos recientes
+            result.add(file);
+            if (result.size() >= 5) break;
         }
-        
-        if (sb.length() == 0) {
-            return "<li class='empty-recent'>" + escapeHtml(msg("menu.recent.empty", "Vacío")) + "</li>";
-        }
-
-        return sb.toString();
-    }
-
-    private String renderHomeReleaseNotesItems(List<String> items) {
-        if (items == null || items.isEmpty()) {
-            return "<li>" + escapeHtml(msg("home.whatsNew.fallback", "No hay changelog disponible para esta versión.")) + "</li>";
-        }
-
-        StringBuilder sb = new StringBuilder();
-        for (String item : items) {
-            if (item == null || item.isBlank()) continue;
-            sb.append("<li>").append(escapeHtml(item)).append("</li>");
-        }
-
-        if (sb.length() == 0) {
-            sb.append("<li>").append(escapeHtml(msg("home.whatsNew.fallback", "No hay changelog disponible para esta versión."))).append("</li>");
-        }
-        return sb.toString();
-    }
-
-    private String escapeHtml(String value) {
-        if (value == null) return "";
-        return value
-            .replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
-            .replace("'", "&#39;");
+        return result;
     }
 
     private String getHomeTabTitle() {
@@ -6010,13 +5973,9 @@ public class MainController implements ProjectContextPort, FileOpenPort {
 
         for (Tab tab : tabPane.getTabs()) {
             if (!HOME_TAB_ID.equals(tab.getId())) continue;
-            if (!(tab.getContent() instanceof javafx.scene.web.WebView)) continue;
-
-            javafx.scene.web.WebView homeWeb = (javafx.scene.web.WebView) tab.getContent();
             try {
-                homeWeb.getEngine().loadContent(buildHomeHtml(), "text/html");
+                tab.setContent(buildHomeView());
                 tab.setText(getHomeTabTitle());
-                hookHomeExternalLinks(tab);
             } catch (Exception ex) {
                 AppLogger.error("MainController", "Error en refreshHomeTabLanguage", ex);
             }
@@ -6088,57 +6047,10 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         }
     }
 
-    private void hookHomeExternalLinks(Tab homeTab) {
-        if (homeTab == null) return;
-        if (!(homeTab.getContent() instanceof javafx.scene.web.WebView)) return;
-
-        javafx.scene.web.WebView webView = (javafx.scene.web.WebView) homeTab.getContent();
-        Object alreadyHooked = webView.getProperties().get(HOME_LINK_HOOKED);
-        if (Boolean.TRUE.equals(alreadyHooked)) return;
-
-        webView.getProperties().put(HOME_LINK_HOOKED, Boolean.TRUE);
-        
-        // Registrar el conector Java para JS
-        webView.getEngine().getLoadWorker().stateProperty().addListener((obs, oldState, newState) -> {
-            if (newState == javafx.concurrent.Worker.State.SUCCEEDED) {
-                netscape.javascript.JSObject window = (netscape.javascript.JSObject) webView.getEngine().executeScript("window");
-                window.setMember("javaConnector", new HomeConnector());
-            }
-        });
-
-        webView.getEngine().locationProperty().addListener((obs, oldLocation, newLocation) -> {
-            if (newLocation == null) return;
-            String lower = newLocation.toLowerCase(Locale.ROOT);
-            if (!lower.startsWith("http://") && !lower.startsWith("https://")) return;
-
-            openInSystemBrowser(newLocation);
-            Platform.runLater(() -> webView.getEngine().loadContent(buildHomeHtml(), "text/html"));
-        });
-    }
-
-    /**
-     * Clase interna para recibir llamadas desde el JS de la página Home.
-     */
-    public class HomeConnector {
-        public void setShowHomeOnStartup(boolean show) {
-            Platform.runLater(() -> {
-                configModel.setShowHomeOnStartup(show);
-                persistSessionState(); // Forzar guardado inmediato
-                AppLogger.logConsole("HOME", msgFmt("main.log.homePreference", "Preferencia de inicio actualizada: {0}", String.valueOf(show)));
-            });
-        }
-    }
-
+    /** Abre la URL en el navegador del sistema, en segundo plano; los fallos salen en la consola. */
     private void openInSystemBrowser(String url) {
-        try {
-            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
-                Desktop.getDesktop().browse(URI.create(url));
-                return;
-            }
-            AppLogger.logConsole("HOME", msgFmt("main.log.noBrowser", "No se puede abrir el navegador predeterminado para: {0}", url));
-        } catch (Exception ex) {
-            AppLogger.logConsole("HOME", msgFmt("main.log.urlError", "Error al abrir la URL externa {0}: {1}", url, String.valueOf(ex.getMessage())));
-        }
+        SystemBrowser.open(url, ex -> AppLogger.logConsole("HOME",
+            msgFmt("main.log.urlError", "Error al abrir la URL externa {0}: {1}", url, String.valueOf(ex.getMessage()))));
     }
 
     private void updateCompileStatusUI() {

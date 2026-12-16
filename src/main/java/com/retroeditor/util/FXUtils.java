@@ -66,8 +66,6 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.web.WebEngine;
-import javafx.scene.web.WebView;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.Stage;
 
@@ -78,7 +76,7 @@ public class FXUtils {
     public static final String TAB_PROP_BASIC_DIALECT = "editor.basicDialect";
     private static final String TAB_PROP_BASE_TEXT = "editor.baseText";
     private static final String TAB_PROP_CODE_AREA = "editor.codeArea";
-    private static final String TAB_PROP_MARKDOWN_WEBVIEW = "editor.markdownWebView";
+    private static final String TAB_PROP_MARKDOWN_VIEW = "editor.markdownView";
     private static final String TAB_PROP_MARKDOWN_PREVIEW = "editor.markdownPreviewVisible";
     private static final String TAB_PROP_DISK_FINGERPRINT = "editor.diskFingerprint";
     private static final String TAB_PROP_MINIMAP = "editor.minimap";
@@ -917,7 +915,7 @@ public class FXUtils {
                               TabPane tabPane, boolean preview) {
         CodeArea codeArea = new FoldingCodeArea();
         VirtualizedScrollPane<CodeArea> editorScrollPane = new VirtualizedScrollPane<>(codeArea);
-        WebView previewView = new WebView();
+        MarkdownView previewView = new MarkdownView();
         String initialText = content != null ? content : "";
         Tab tab = new Tab(title);
 
@@ -966,7 +964,7 @@ public class FXUtils {
         tab.getProperties().put(TAB_PROP_BASE_TITLE, title != null ? title : "");
         tab.getProperties().put(TAB_PROP_BASE_TEXT, initialText);
         tab.getProperties().put(TAB_PROP_CODE_AREA, codeArea);
-        tab.getProperties().put(TAB_PROP_MARKDOWN_WEBVIEW, previewView);
+        tab.getProperties().put(TAB_PROP_MARKDOWN_VIEW, previewView);
         tab.getProperties().put(TAB_PROP_MARKDOWN_PREVIEW, Boolean.FALSE);
         setTabPreview(tab, preview);
         applyFileTypeIcon(tab, title);
@@ -1088,10 +1086,10 @@ public class FXUtils {
         tab.getProperties().put(TAB_PROP_BASE_TEXT, normalizedText);
         recordDiskFingerprint(tab, normalizedText);
         tab.setText(normalizedTitle);
-        Object preview = tab.getProperties().get(TAB_PROP_MARKDOWN_WEBVIEW);
+        Object preview = tab.getProperties().get(TAB_PROP_MARKDOWN_VIEW);
         Object codeArea = tab.getProperties().get(TAB_PROP_CODE_AREA);
-        if (preview instanceof WebView && codeArea instanceof CodeArea) {
-            updateMarkdownPreview((WebView) preview, normalizedText, normalizedTitle);
+        if (preview instanceof MarkdownView markdownView && codeArea instanceof CodeArea) {
+            updateMarkdownPreview(markdownView, normalizedText, normalizedTitle);
         }
     }
 
@@ -1133,70 +1131,20 @@ public class FXUtils {
     }
 
     /**
-     * Añade una pestaña "Home" que carga un recurso HTML en un WebView.
-     * @param resourcePath classpath del recurso (ej. "/views/home/home.html")
-     */
-    public Tab addHomeTab(String resourcePath, TabPane tabPane) {
-        return addHomeTab(resourcePath, tabPane, "Home", null);
-    }
-
-    /**
-     * Añade una pestaña Home con título e id personalizados.
-     * @param resourcePath classpath del recurso HTML
+     * Añade la pestaña de inicio como primera pestaña y la selecciona.
+     * @param content vista ya construida (ver {@code HomeView})
      * @param tabPane contenedor de pestañas
      * @param tabTitle texto de la pestaña
      * @param tabId id opcional de la pestaña para localizarla luego
      */
-    public Tab addHomeTab(String resourcePath, TabPane tabPane, String tabTitle, String tabId) {
-        try {
-            WebView   web    = new WebView();
-            WebEngine engine = web.getEngine();
-            String    url    = getClass().getResource(resourcePath).toExternalForm();
+    public Tab addHomeTab(Node content, TabPane tabPane, String tabTitle, String tabId) {
+        Tab tab = new Tab(tabTitle != null ? tabTitle : "Home", content);
+        tab.setClosable(true);
+        if (tabId != null && !tabId.isEmpty()) tab.setId(tabId);
 
-            engine.load(url);
-
-            Tab tab          = new Tab(tabTitle != null ? tabTitle : "Home", web);
-            tab.setClosable(true);
-            if (tabId != null && !tabId.isEmpty()) tab.setId(tabId);
-
-            tabPane.getTabs().add(0, tab); // añade como primera pestaña
-            tabPane.getSelectionModel().select(tab);
-
-            return tab;
-
-        } catch (Exception ex) {
-            AppLogger.error("FXUtils", "Error en addHomeTab", ex);
-            return null;
-        }
-    }
-
-    /**
-     * Añade una pestaña Home con contenido HTML ya renderizado.
-     * @param htmlContent html completo
-     * @param tabPane contenedor de pestañas
-     * @param tabTitle texto de la pestaña
-     * @param tabId id opcional de la pestaña para localizarla luego
-     */
-    public Tab addHomeTabContent(String htmlContent, TabPane tabPane, String tabTitle, String tabId) {
-        try {
-            WebView   web    = new WebView();
-            WebEngine engine = web.getEngine();
-
-            engine.loadContent(htmlContent != null ? htmlContent : "", "text/html");
-
-            Tab tab          = new Tab(tabTitle != null ? tabTitle : "Home", web);
-            tab.setClosable(true);
-            if (tabId != null && !tabId.isEmpty()) tab.setId(tabId);
-
-            tabPane.getTabs().add(0, tab);
-            tabPane.getSelectionModel().select(tab);
-
-            return tab;
-
-        } catch (Exception ex) {
-            AppLogger.error("FXUtils", "Error en addHomeTabContent", ex);
-            return null;
-        }
+        tabPane.getTabs().add(0, tab);
+        tabPane.getSelectionModel().select(tab);
+        return tab;
     }
 
     /**
@@ -2737,7 +2685,7 @@ public class FXUtils {
         return normalized.endsWith(".md") || normalized.endsWith(".markdown");
     }
 
-    private void setMarkdownPreviewVisible(Tab tab, Node editorNode, WebView previewView, boolean previewVisible) {
+    private void setMarkdownPreviewVisible(Tab tab, Node editorNode, MarkdownView previewView, boolean previewVisible) {
         if (tab != null) {
             tab.getProperties().put(TAB_PROP_MARKDOWN_PREVIEW, Boolean.valueOf(previewVisible));
         }
@@ -2753,153 +2701,9 @@ public class FXUtils {
         }
     }
 
-    private void updateMarkdownPreview(WebView previewView, String markdownText, String title) {
+    private void updateMarkdownPreview(MarkdownView previewView, String markdownText, String title) {
         if (previewView == null) return;
-
-        WebEngine engine = previewView.getEngine();
-        engine.loadContent(renderMarkdownToHtml(title, markdownText), "text/html");
-    }
-
-    private String renderMarkdownToHtml(String title, String markdownText) {
-        String body = markdownToHtml(markdownText != null ? markdownText : "");
-        String safeTitle = escapeHtml(title != null && !title.isBlank() ? title : "Markdown");
-        return "<!doctype html><html><head><meta charset=\"utf-8\">"
-            + "<style>"
-            + "body{font-family:Segoe UI,Arial,sans-serif;margin:24px;line-height:1.5;color:#1f2937;background:#fff;}"
-            + "h1,h2,h3,h4,h5,h6{margin:1em 0 0.5em;}"
-            + "pre{background:#f6f8fa;padding:12px;border-radius:8px;overflow:auto;}"
-            + "code{font-family:Consolas,monospace;background:#f6f8fa;padding:0 4px;border-radius:4px;}"
-            + "blockquote{border-left:4px solid #d0d7de;margin:0;padding:0 0 0 12px;color:#57606a;}"
-            + "ul,ol{margin:0 0 1em 1.5em;}"
-            + "a{color:#0969da;text-decoration:none;}"
-            + "table{border-collapse:collapse;margin:1em 0;}"
-            + "th,td{border:1px solid #d0d7de;padding:6px 10px;}"
-            + "hr{border:0;border-top:1px solid #d0d7de;margin:1em 0;}"
-            + ".meta{color:#6b7280;font-size:12px;margin-bottom:12px;}"
-            + "</style></head><body>"
-            + "<div class=\"meta\">" + safeTitle + "</div>"
-            + body
-            + "</body></html>";
-    }
-
-    private String markdownToHtml(String markdownText) {
-        String[] lines = (markdownText != null ? markdownText : "").replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
-        StringBuilder html = new StringBuilder();
-        boolean inUl = false;
-        boolean inOl = false;
-        boolean inCode = false;
-
-        for (String line : lines) {
-            String trimmed = line.trim();
-
-            if (trimmed.startsWith("```")) {
-                if (inCode) {
-                    html.append("</code></pre>");
-                    inCode = false;
-                } else {
-                    closeLists(html, inUl, inOl);
-                    inUl = false;
-                    inOl = false;
-                    html.append("<pre><code>");
-                    inCode = true;
-                }
-                continue;
-            }
-
-            if (inCode) {
-                html.append(escapeHtml(line)).append("\n");
-                continue;
-            }
-
-            if (trimmed.isEmpty()) {
-                closeLists(html, inUl, inOl);
-                inUl = false;
-                inOl = false;
-                continue;
-            }
-
-            if (trimmed.startsWith("#")) {
-                closeLists(html, inUl, inOl);
-                inUl = false;
-                inOl = false;
-                int level = 0;
-                while (level < trimmed.length() && trimmed.charAt(level) == '#') level++;
-                level = Math.min(6, Math.max(1, level));
-                String text = trimmed.substring(level).trim();
-                html.append("<h").append(level).append(">")
-                    .append(renderInlineMarkdown(text))
-                    .append("</h").append(level).append(">");
-                continue;
-            }
-
-            if (trimmed.startsWith(">")) {
-                closeLists(html, inUl, inOl);
-                inUl = false;
-                inOl = false;
-                html.append("<blockquote>").append(renderInlineMarkdown(trimmed.substring(1).trim())).append("</blockquote>");
-                continue;
-            }
-
-            if (trimmed.matches("[-*+]\\s+.+")) {
-                if (!inUl) {
-                    closeLists(html, inUl, inOl);
-                    inOl = false;
-                    html.append("<ul>");
-                    inUl = true;
-                }
-                html.append("<li>").append(renderInlineMarkdown(trimmed.substring(2).trim())).append("</li>");
-                continue;
-            }
-
-            if (trimmed.matches("\\d+\\.\\s+.+")) {
-                if (!inOl) {
-                    closeLists(html, inUl, inOl);
-                    inUl = false;
-                    html.append("<ol>");
-                    inOl = true;
-                }
-                int dot = trimmed.indexOf('.');
-                html.append("<li>").append(renderInlineMarkdown(trimmed.substring(dot + 1).trim())).append("</li>");
-                continue;
-            }
-
-            closeLists(html, inUl, inOl);
-            inUl = false;
-            inOl = false;
-            html.append("<p>").append(renderInlineMarkdown(trimmed)).append("</p>");
-        }
-
-        if (inCode) {
-            html.append("</code></pre>");
-        }
-        closeLists(html, inUl, inOl);
-        return html.toString();
-    }
-
-    private void closeLists(StringBuilder html, boolean inUl, boolean inOl) {
-        if (inUl) html.append("</ul>");
-        if (inOl) html.append("</ol>");
-    }
-
-    private String renderInlineMarkdown(String text) {
-        if (text == null || text.isEmpty()) return "";
-
-        String escaped = escapeHtml(text);
-        escaped = escaped.replaceAll("`([^`]+)`", "<code>$1</code>");
-        escaped = escaped.replaceAll("\\*\\*([^*]+)\\*\\*", "<strong>$1</strong>");
-        escaped = escaped.replaceAll("(?<!\\*)\\*([^*]+)\\*(?!\\*)", "<em>$1</em>");
-        escaped = escaped.replaceAll("(?<!_)_([^_]+)_(?!_)", "<em>$1</em>");
-        escaped = escaped.replaceAll("\\[([^\\]]+)\\]\\(([^\\)]+)\\)", "<a href=\"$2\">$1</a>");
-        return escaped;
-    }
-
-    private String escapeHtml(String value) {
-        if (value == null || value.isEmpty()) return "";
-        return value
-            .replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;");
+        previewView.setMarkdown(title != null && !title.isBlank() ? title : "Markdown", markdownText);
     }
 
     // ---------------------------------------------------------------------

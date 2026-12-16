@@ -1,6 +1,8 @@
 package com.retroeditor.util;
 
+import com.retroeditor.service.markdown.MarkdownDocument;
 import java.lang.reflect.Method;
+import java.util.List;
 import java.lang.reflect.Field;
 
 import org.junit.jupiter.api.Assertions;
@@ -62,13 +64,14 @@ class FXUtilsReadmeTest {
     }
 
     @Test
-    void markdownPreviewRendererProducesFormattedHtml() throws Exception {
-        String html = invokeMarkdownRenderer("README.md", "# Title\n\n- item\n\n`code`\n");
+    void generatedReadmeRendersAsMarkdownBlocksInThePreview() throws Exception {
+        String readme = invokeReadme("SPECTRUM", "zx-proj");
 
-        Assertions.assertTrue(html.contains("<h1>Title</h1>"));
-        Assertions.assertTrue(html.contains("<ul>"));
-        Assertions.assertTrue(html.contains("<li>item</li>"));
-        Assertions.assertTrue(html.contains("<code>code</code>"));
+        List<MarkdownDocument.Block> blocks = MarkdownDocument.parse(readme);
+
+        Assertions.assertInstanceOf(MarkdownDocument.Heading.class, blocks.get(0));
+        Assertions.assertTrue(blocks.stream().anyMatch(b -> b instanceof MarkdownDocument.ListBlock
+            || b instanceof MarkdownDocument.CodeBlock), "el README deberia tener listas o codigo");
     }
 
     @SuppressWarnings({"rawtypes", "unchecked"})
@@ -101,10 +104,4 @@ class FXUtilsReadmeTest {
         return (String) m.invoke(utils, projectName, template);
     }
 
-    private String invokeMarkdownRenderer(String title, String markdown) throws Exception {
-        FXUtils utils = new FXUtils();
-        Method m = FXUtils.class.getDeclaredMethod("renderMarkdownToHtml", String.class, String.class);
-        m.setAccessible(true);
-        return (String) m.invoke(utils, title, markdown);
-    }
 }

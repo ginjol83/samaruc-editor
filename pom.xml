@@ -55,12 +55,6 @@
             <artifactId>jspeccy</artifactId>
             <version>1.0</version>
         </dependency>
-        <!-- JavaFX Web for WebView -->
-        <dependency>
-            <groupId>org.openjfx</groupId>
-            <artifactId>javafx-web</artifactId>
-            <version>${javafx.version}</version>
-        </dependency>
         <!-- JAXB runtime (requerido por JSpeccy en Java 9+) -->
         <dependency>
             <groupId>javax.xml.bind</groupId>
@@ -136,16 +130,6 @@
             <dependency>
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-graphics</artifactId>
-                <version>${javafx.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.openjfx</groupId>
-                <artifactId>javafx-media</artifactId>
-                <version>${javafx.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>org.openjfx</groupId>
-                <artifactId>javafx-web</artifactId>
                 <version>${javafx.version}</version>
             </dependency>
         </dependencies>

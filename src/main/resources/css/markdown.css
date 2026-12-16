@@ -1,0 +1,76 @@
+/* Vista previa de Markdown (MarkdownView). Mismo aspecto "papel" que tenía la versión WebView. */
+
+.markdown-view,
+.markdown-view > .viewport {
+    -fx-background-color: #ffffff;
+}
+
+.markdown-content {
+    -fx-padding: 24;
+    -fx-spacing: 10;
+    -fx-background-color: #ffffff;
+}
+
+.markdown-view .md-text {
+    -fx-fill: #1f2937;
+    -fx-font-family: "Segoe UI", Arial, sans-serif;
+    -fx-font-size: 14px;
+}
+
+.markdown-view .md-meta {
+    -fx-text-fill: #6b7280;
+    -fx-font-size: 12px;
+}
+
+.markdown-view .md-heading .md-text { -fx-font-weight: bold; }
+.markdown-view .md-h1 .md-text { -fx-font-size: 28px; }
+.markdown-view .md-h2 .md-text { -fx-font-size: 22px; }
+.markdown-view .md-h3 .md-text { -fx-font-size: 18px; }
+.markdown-view .md-h4 .md-text,
+.markdown-view .md-h5 .md-text,
+.markdown-view .md-h6 .md-text { -fx-font-size: 15px; }
+.markdown-view .md-heading { -fx-padding: 8 0 0 0; }
+
+.markdown-view .md-bold { -fx-font-weight: bold; }
+.markdown-view .md-italic { -fx-font-style: italic; }
+
+.markdown-view .md-code {
+    -fx-font-family: Consolas, monospace;
+    -fx-fill: #b4235a;
+}
+
+.markdown-view .md-code-block {
+    -fx-background-color: #f6f8fa;
+    -fx-background-radius: 8;
+    -fx-padding: 12;
+}
+
+.markdown-view .md-code-text {
+    -fx-font-family: Consolas, monospace;
+    -fx-font-size: 13px;
+    -fx-fill: #1f2937;
+}
+
+.markdown-view .md-quote {
+    -fx-border-color: transparent transparent transparent #d0d7de;
+    -fx-border-width: 0 0 0 4;
+    -fx-padding: 0 0 0 12;
+}
+
+.markdown-view .md-quote .md-text { -fx-fill: #57606a; }
+
+.markdown-view .md-list { -fx-hgap: 8; -fx-vgap: 4; }
+
+.markdown-view .md-list-marker {
+    -fx-text-fill: #1f2937;
+    -fx-font-size: 14px;
+}
+
+.markdown-view .md-link {
+    -fx-text-fill: #0969da;
+    -fx-font-size: 14px;
+    -fx-padding: 0;
+    -fx-border-color: transparent;
+}
+
+.markdown-view .md-rule { -fx-padding: 6 0 6 0; }
