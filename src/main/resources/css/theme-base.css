@@ -1,0 +1,428 @@
+/* Base común de los temas claro (app.css) y oscuro (app-dark.css). Los colores que cambian
+   entre temas son variables -sam-* que define cada tema en .root; aquí solo van los que no cambian. */
+
+/* app.css - tema claro (valores inline compatibles con JavaFX) */
+.root {
+    -fx-font-family: "Roboto", "Segoe UI", sans-serif;
+    -fx-base: -sam-root-base;
+    -fx-background-color: -sam-root-bg;
+    -fx-text-fill: -sam-root-text;
+}
+
+.tool-bar {
+    -fx-padding: 4px;
+    -fx-spacing: 4px;
+    -fx-border-color: -sam-tool-bar-border;
+    -fx-border-width: 0 0 1 0;
+    -fx-pref-height: 38px;
+}
+
+.tool-bar .button,
+.tb-button {
+    -fx-pref-width: 32px;
+    -fx-pref-height: 32px;
+    -fx-background-radius: 6px;
+    -fx-padding: 4px;
+    -fx-background-color: transparent;
+}
+
+.tb-button:hover {
+    -fx-background-color: -sam-tb-button-hover-bg;
+}
+
+.button .font-icon {
+    -fx-font-size: 16px;
+}
+
+/* Tooltips */
+.tooltip {
+    -fx-font-size: 11px;
+    -fx-background-color: #1e293b;
+    -fx-text-fill: #f8fafc;
+    -fx-background-radius: 4px;
+    -fx-padding: 4px 8px;
+}
+
+/* TabPane and editor adjustments */
+.tab.tab-preview .tab-label {
+    -fx-font-style: italic;
+    -fx-opacity: 0.85;
+}
+
+.code-minimap {
+    -fx-background-color: transparent;
+    -fx-border-color: -sam-code-minimap-border;
+    -fx-border-width: 0 0 0 1;
+}
+
+.output-tab-pane {
+    -fx-background-color: -sam-output-tab-pane-bg;
+}
+
+.output-tab-pane .tab-header-area .tab-header-background {
+    -fx-background-color: -sam-tab-header-background-bg;
+    -fx-border-color: -sam-tab-header-background-border;
+    -fx-border-width: 0 0 1 0;
+}
+
+.output-tab-pane .tab {
+    -fx-background-color: -sam-tab-bg;
+}
+
+.output-tab-pane .tab:selected {
+    -fx-background-color: -sam-tab-selected-bg;
+}
+
+.output-tab-pane .tab .tab-label {
+    -fx-text-fill: -sam-tab-label-text;
+}
+
+.output-header-bar {
+    -fx-padding: 2 4 2 4;
+    -fx-background-color: -sam-output-header-bar-bg;
+    -fx-border-color: -sam-output-header-bar-border;
+    -fx-border-width: 0 0 1 0;
+}
+
+.output-header-button {
+    -fx-padding: 2 6 2 6;
+    -fx-background-radius: 3;
+    -fx-cursor: hand;
+}
+
+.button .ikonli-font-icon,
+.button .font-icon {
+    -fx-icon-color: -sam-ikonli-font-icon-icon;
+    -fx-fill: -sam-ikonli-font-icon-icon;
+}
+
+/* Console */
+.styled-text-area {
+    -fx-font-family: "Source Code Pro", monospace;
+}
+
+.output-tab-pane #consoleOutputArea,
+.output-tab-pane #debuggerOutputArea {
+    -fx-font-family: "JetBrains Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
+    -fx-font-size: 13px;
+    -fx-background-color: -sam-output-tab-pane-bg;
+    -fx-control-inner-background: -sam-output-tab-pane-bg;
+    -fx-text-fill: -sam-consoleOutputArea-text;
+}
+
+.terminal-container {
+    -fx-background-color: #0f1118;
+}
+
+.output-tab-pane #consoleOutputArea .text,
+.output-tab-pane #consoleOutputArea .paragraph-text,
+.output-tab-pane #debuggerOutputArea .text,
+.output-tab-pane #debuggerOutputArea .paragraph-text {
+    -fx-fill: -sam-consoleOutputArea-text;
+}
+
+.styled-text-area .console-line-error {
+    -fx-fill: -sam-console-line-error-fill;
+}
+
+.styled-text-area .console-line-warning {
+    -fx-fill: -sam-console-line-warning-fill;
+}
+
+.output-tab-pane #consoleOutputArea .text.console-line-error,
+.output-tab-pane #consoleOutputArea .console-line-error,
+.output-tab-pane #debuggerOutputArea .text.console-line-error,
+.output-tab-pane #debuggerOutputArea .console-line-error {
+    -fx-fill: -sam-console-line-error-fill;
+}
+
+.output-tab-pane #consoleOutputArea .text.console-line-warning,
+.output-tab-pane #consoleOutputArea .console-line-warning,
+.output-tab-pane #debuggerOutputArea .text.console-line-warning,
+.output-tab-pane #debuggerOutputArea .console-line-warning {
+    -fx-fill: -sam-console-line-warning-fill;
+}
+
+.styled-text-area .terminal-line-error {
+    -fx-fill: -sam-console-line-error-fill;
+}
+
+/* Toast label */
+/* Palette selection */
+/* Footer */
+.footer-box {
+    -fx-padding: 6;
+    -fx-alignment: center-right;
+    -fx-background-color: -sam-footer-box-bg;
+    -fx-border-color: -sam-output-header-bar-border;
+    -fx-border-width: 1 0 0 0;
+}
+
+.footer-label {
+    -fx-text-fill: -sam-footer-label-text;
+    -fx-font-size: 12px;
+}
+
+.external-change-warning {
+    -fx-text-fill: -sam-external-change-warning-text;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-underline: true;
+}
+
+.footer-cursor {
+    -fx-text-fill: -sam-footer-cursor-text;
+    -fx-padding: 0 8 0 0;
+}
+
+/* Breadcrumbs del editor */
+.breadcrumb-bar {
+    -fx-padding: 2 8 2 8;
+    -fx-spacing: 2;
+    -fx-alignment: center-left;
+    -fx-background-color: -sam-breadcrumb-bar-bg;
+    -fx-border-color: -sam-code-minimap-border;
+    -fx-border-width: 0 0 1 0;
+}
+
+.breadcrumb-file {
+    -fx-text-fill: -sam-breadcrumb-file-text;
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+    -fx-padding: 1 2 1 2;
+    -fx-cursor: hand;
+}
+
+.breadcrumb-item {
+    -fx-text-fill: -sam-breadcrumb-item-text;
+    -fx-font-size: 12px;
+    -fx-padding: 1 2 1 2;
+    -fx-cursor: hand;
+}
+
+.breadcrumb-sep {
+    -fx-text-fill: -sam-breadcrumb-sep-text;
+    -fx-font-size: 12px;
+}
+
+.breadcrumb-sibling {
+    -fx-text-fill: -sam-breadcrumb-sep-text;
+    -fx-font-size: 10px;
+    -fx-padding: 1 1 1 0;
+}
+
+.compile-status-label {
+    -fx-padding: 3 10 3 10;
+    -fx-background-radius: 12px;
+    -fx-font-weight: bold;
+}
+
+.compile-status-idle {
+    -fx-text-fill: -sam-compile-status-idle-text;
+    -fx-background-color: -sam-compile-status-idle-bg;
+}
+
+.compile-status-running {
+    -fx-text-fill: -sam-compile-status-running-text;
+    -fx-background-color: -sam-compile-status-running-bg;
+}
+
+.compile-status-error {
+    -fx-text-fill: -sam-compile-status-error-text;
+    -fx-background-color: -sam-compile-status-error-bg;
+}
+
+.compile-status-warning {
+    -fx-text-fill: -sam-compile-status-running-text;
+    -fx-background-color: -sam-compile-status-warning-bg;
+}
+
+.compile-progress {
+    -fx-progress-color: -sam-external-change-warning-text;
+}
+
+.compile-progress .percentage {
+    -fx-fill: transparent;
+}
+
+.compile-progress .indicator {
+    -fx-background-color: transparent;
+}
+
+.diag-legend-text {
+    -fx-font-size: 11px;
+    -fx-text-fill: -sam-diag-legend-text-text;
+}
+
+.diag-legend-dot {
+    -fx-font-size: 10px;
+    -fx-padding: 0 2 0 4;
+}
+
+.diag-legend-dot-error {
+    -fx-text-fill: -sam-diag-legend-dot-error-text;
+}
+
+.diag-legend-dot-warning {
+    -fx-text-fill: -sam-diag-legend-dot-warning-text;
+}
+
+/* Indicador de cambios git sin commitear en pestañas de archivos */
+.git-dirty-dot {
+    -fx-font-size: 9px;
+    -fx-text-fill: -sam-git-dirty-dot-text;
+}
+
+/* Iconos de tipo de archivo (pestañas y explorador) */
+.file-icon-c {
+    -fx-icon-color: -sam-file-icon-c-icon;
+}
+
+.file-icon-header {
+    -fx-icon-color: -sam-file-icon-header-icon;
+}
+
+.file-icon-asm {
+    -fx-icon-color: -sam-file-icon-asm-icon;
+}
+
+.file-icon-md {
+    -fx-icon-color: -sam-file-icon-md-icon;
+}
+
+.file-icon-text {
+    -fx-icon-color: -sam-file-icon-text-icon;
+}
+
+.file-icon-json {
+    -fx-icon-color: -sam-external-change-warning-text;
+}
+
+.file-icon-tile {
+    -fx-icon-color: -sam-file-icon-tile-icon;
+}
+
+.file-icon-image {
+    -fx-icon-color: -sam-file-icon-image-icon;
+}
+
+.file-icon-rom {
+    -fx-icon-color: -sam-file-icon-rom-icon;
+}
+
+.file-icon-audio {
+    -fx-icon-color: -sam-file-icon-audio-icon;
+}
+
+.file-icon-make {
+    -fx-icon-color: -sam-file-icon-make-icon;
+}
+
+.file-icon-dir {
+    -fx-icon-color: -sam-file-icon-dir-icon;
+}
+
+.file-icon-generic {
+    -fx-icon-color: -sam-file-icon-generic-icon;
+}
+
+/* Paleta de comandos */
+.palette-root {
+    -fx-background-color: -sam-output-tab-pane-bg;
+    -fx-border-color: -sam-palette-root-border;
+    -fx-border-width: 1;
+    -fx-padding: 10;
+}
+
+.palette-filter {
+    -fx-pref-height: 30;
+    -fx-font-size: 13px;
+}
+
+.palette-list {
+    -fx-background-radius: 4;
+    -fx-background-color: -sam-palette-list-bg;
+    -fx-border-color: -sam-code-minimap-border;
+    -fx-border-radius: 4;
+}
+
+.palette-list .list-cell {
+    -fx-padding: 6 10 6 10;
+    -fx-background-color: transparent;
+    -fx-text-fill: -sam-list-cell-text;
+    -fx-font-size: 13px;
+}
+
+.palette-list .list-cell:filled:hover {
+    -fx-background-color: -sam-list-cell-hover-bg;
+}
+
+.palette-list .list-cell:filled:selected {
+    -fx-background-color: -sam-list-cell-selected-bg;
+    -fx-text-fill: -sam-list-cell-selected-text;
+}
+
+.palette-item-label {
+    -fx-font-weight: bold;
+    -fx-text-fill: -sam-list-cell-text;
+}
+
+.palette-item-hint {
+    -fx-text-fill: -sam-palette-item-hint-text;
+    -fx-font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- Panel IA */
+.ai-chat-header {
+    -fx-font-weight: bold;
+    -fx-text-fill: -sam-list-cell-text;
+}
+
+.ai-chat-status {
+    -fx-text-fill: -sam-palette-item-hint-text;
+    -fx-font-size: 11px;
+}
+
+.ai-chat-warning {
+    -fx-padding: 6 6 6 6;
+    -fx-background-color: -sam-ai-chat-warning-bg;
+    -fx-border-color: -sam-ai-chat-warning-border;
+    -fx-border-radius: 4;
+}
+
+.ai-chat-warning Label {
+    -fx-font-size: 11px;
+}
+
+.ai-chat-button {
+    -fx-padding: 3 8 3 8;
+    -fx-font-size: 11px;
+}
+
+.ai-chat-bubble {
+    -fx-padding: 2 0 2 0;
+    -fx-font-size: 12px;
+}
+
+.ai-bubble-user {
+    -fx-font-weight: bold;
+    -fx-text-fill: -sam-ai-bubble-user-text;
+}
+
+.ai-bubble-assistant {
+    -fx-text-fill: -sam-list-cell-text;
+}
+
+.ai-bubble-status {
+    -fx-text-fill: -sam-palette-item-hint-text;
+    -fx-font-style: italic;
+}
+
+.ai-bubble-tool {
+    -fx-text-fill: -sam-external-change-warning-text;
+}
+
+.ai-bubble-error {
+    -fx-text-fill: -sam-ai-bubble-error-text;
+}
+

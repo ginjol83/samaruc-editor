@@ -11,6 +11,9 @@
 - **Game Boy se compila con el driver de Samaruc en lugar de `lcc`**: Samaruc ejecuta directamente `sdcc` (o `sdasgb`), `bankpack`, el enlazador, `ihxcheck` y `makebin`, con los mismos pasos y opciones que `lcc`. Las ROM son **idénticas byte a byte** a las de `lcc` (un test lo comprueba en 11 casos: optimizaciones, defines, autobank, MBC, Game Boy Color, cabecera, depuración, ensamblador y samples). Las opciones de *Argumentos extra* se reparten como lo hace `lcc` (`-Wf`, `-Wl`, `-Wm`, `-Wb`, `-Wa`, `-autobank`, `-debug`); si alguna no se reconoce, se compila con `lcc` como antes. En Configuración > GBDK se puede volver a `lcc`. Los intermedios quedan en `out/obj/`.
 - **El *Nivel de optimización* de GBDK (-O1/-O2/-O3) no tenía efecto**: `lcc` lo pasaba al enlazador, que lo ignora, y la ROM salía igual. Con el driver tampoco cambia nada; se mantiene la opción para no romper configuraciones y queda pendiente darle un significado real.
 
+### Interno
+- **Temas unificados**: `app.css` (claro) y `app-dark.css` (oscuro) importan una base común, `theme-base.css`, y solo definen sus colores como variables `-sam-*` (60) más las pocas reglas propias de cada tema. Se comprobó que la ventana se pinta igual, píxel a píxel, en los dos temas. El cambio de tema está en un solo sitio (`AppTheme`) en lugar de tres. Se quitan `light.css` (vacío) y `modern.css`, que no se usaban.
+
 ## 1.3.10 - 2026-12-16
 
 ### Corregido

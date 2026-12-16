@@ -1,5 +1,6 @@
 package com.retroeditor.controller.config;
 
+import com.retroeditor.util.AppTheme;
 import java.io.File;
 import java.util.List;
 import java.util.ResourceBundle;
@@ -22,8 +23,6 @@ import javafx.stage.Stage;
  * Coordina la apertura/cierre del dialogo de configuracion para aligerar MainController.
  */
 public class ConfigDialogCoordinator {
-    private static final String APP_STYLESHEET_CLASSIC = "/css/app.css";
-    private static final String APP_STYLESHEET_DARK = "/css/app-dark.css";
 
     private Stage configStage;
     private boolean open;
@@ -127,27 +126,8 @@ public class ConfigDialogCoordinator {
     }
 
     private void applyApplicationAppearance(Scene scene, String appearance) {
-        if (scene == null) return;
-        String classicCss = resolveStylesheet(APP_STYLESHEET_CLASSIC);
-        String darkCss = resolveStylesheet(APP_STYLESHEET_DARK);
-        if (classicCss != null) scene.getStylesheets().remove(classicCss);
-        if (darkCss != null) scene.getStylesheets().remove(darkCss);
-
-        String activeCssPath = ConfigModel.EDITOR_APPEARANCE_CLASSIC.equalsIgnoreCase(appearance)
-            ? APP_STYLESHEET_CLASSIC
-            : APP_STYLESHEET_DARK;
-        String activeCss = resolveStylesheet(activeCssPath);
-        if (activeCss != null && !scene.getStylesheets().contains(activeCss)) {
-            scene.getStylesheets().add(activeCss);
-        }
+        AppTheme.apply(scene, appearance);
     }
 
-    private String resolveStylesheet(String resourcePath) {
-        try {
-            java.net.URL resource = getClass().getResource(resourcePath);
-            return resource != null ? resource.toExternalForm() : null;
-        } catch (Exception ex) {
-            return null;
-        }
-    }
+
 }

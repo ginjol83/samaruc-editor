@@ -1,5 +1,6 @@
 package com.retroeditor.controller;
 
+import com.retroeditor.util.AppTheme;
 import java.util.ResourceBundle;
 import java.util.ArrayList;
 import java.util.Optional;
@@ -199,8 +200,6 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private static final String LAST_SESSION_OPEN_FILES_PROPERTY = "last_session_open_files";
     private static final String LAST_SESSION_ACTIVE_FILE_PROPERTY = "last_session_active_file";
     private static final String EDITOR_APPEARANCE_PROPERTY = "editor_appearance";
-    private static final String APP_STYLESHEET_CLASSIC = "/css/app.css";
-    private static final String APP_STYLESHEET_DARK = "/css/app-dark.css";
     private static final int MAX_RECENT_ITEMS = 8;
 
     private final File        userConfigFile = new File(System.getProperty("user.home"), ".retroeditor.properties");
@@ -6059,29 +6058,10 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     }
 
     private void applyApplicationAppearance(Scene scene, String appearance) {
-        if (scene == null) return;
-        String classicCss = resolveStylesheet(APP_STYLESHEET_CLASSIC);
-        String darkCss = resolveStylesheet(APP_STYLESHEET_DARK);
-        if (classicCss != null) scene.getStylesheets().remove(classicCss);
-        if (darkCss != null) scene.getStylesheets().remove(darkCss);
-
-        String activeCssPath = ConfigModel.EDITOR_APPEARANCE_CLASSIC.equalsIgnoreCase(appearance)
-            ? APP_STYLESHEET_CLASSIC
-            : APP_STYLESHEET_DARK;
-        String activeCss = resolveStylesheet(activeCssPath);
-        if (activeCss != null && !scene.getStylesheets().contains(activeCss)) {
-            scene.getStylesheets().add(activeCss);
-        }
+        AppTheme.apply(scene, appearance);
     }
 
-    private String resolveStylesheet(String resourcePath) {
-        try {
-            java.net.URL resource = getClass().getResource(resourcePath);
-            return resource != null ? resource.toExternalForm() : null;
-        } catch (Exception ex) {
-            return null;
-        }
-    }
+
 
     /** Abre la URL en el navegador del sistema, en segundo plano; los fallos salen en la consola. */
     private void openInSystemBrowser(String url) {
@@ -6243,17 +6223,14 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         Scene scene = tabPane != null ? tabPane.getScene() : null;
         if (scene != null) {
             for (String s : scene.getStylesheets()) {
-                if (s.endsWith("/app.css") || s.endsWith("/app-dark.css")) {
+                if (AppTheme.isThemeStylesheet(s)) {
                     sheets.add(s);
                 }
             }
         }
         if (sheets.isEmpty()) {
             String appearance = configModel != null ? configModel.getEditorAppearance() : null;
-            String path = ConfigModel.EDITOR_APPEARANCE_CLASSIC.equalsIgnoreCase(appearance)
-                ? APP_STYLESHEET_CLASSIC : APP_STYLESHEET_DARK;
-            String resolved = resolveStylesheet(path);
-            if (resolved != null) sheets.add(resolved);
+            AppTheme.stylesheet(appearance).ifPresent(sheets::add);
         }
         return sheets;
     }

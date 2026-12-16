@@ -1,5 +1,6 @@
 package com.retroeditor.controller.config;
 
+import com.retroeditor.util.AppTheme;
 import java.awt.Desktop;
 import java.io.File;
 import java.util.ArrayList;
@@ -3687,28 +3688,11 @@ public class ConfigController {
     }
 
     private void applyApplicationAppearanceToCurrentScene(String appearance) {
-        if (tabPaneConfig == null || tabPaneConfig.getScene() == null) return;
-        String classicCss = resolveStylesheet("/css/app.css");
-        String darkCss = resolveStylesheet("/css/app-dark.css");
-        Scene scene = tabPaneConfig.getScene();
-        if (classicCss != null) scene.getStylesheets().remove(classicCss);
-        if (darkCss != null) scene.getStylesheets().remove(darkCss);
-
-        String activeCssPath = ConfigModel.EDITOR_APPEARANCE_CLASSIC.equalsIgnoreCase(appearance) ? "/css/app.css" : "/css/app-dark.css";
-        String activeCss = resolveStylesheet(activeCssPath);
-        if (activeCss != null && !scene.getStylesheets().contains(activeCss)) {
-            scene.getStylesheets().add(activeCss);
-        }
+        if (tabPaneConfig == null) return;
+        AppTheme.apply(tabPaneConfig.getScene(), appearance);
     }
 
-    private String resolveStylesheet(String resourcePath) {
-        try {
-            java.net.URL resource = getClass().getResource(resourcePath);
-            return resource != null ? resource.toExternalForm() : null;
-        } catch (Exception ex) {
-            return null;
-        }
-    }
+
 
     private ResourceBundle getCurrentBundle() {
         String lang = configModel.getConfigProperty("idioma", "es");
