@@ -1,5 +1,16 @@
 # Changelog
 
+## Sin publicar
+
+### Cambiado
+- **Instalador más ligero sin perder funcionalidad**:
+  - El runtime de Java empaquetado lleva solo los 26 módulos que usan Samaruc, JSpeccy y Emulicious; antes eran 71 e incluían javac, JShell y Graal.
+  - El paquete deja fuera lo que Samaruc no usa de los devkits y emuladores (unos 158 MB): el código fuente de las librerías de z88dk y una copia duplicada de `z80asm.exe`, los targets de cc65 que no son C64, Atari ni NES, las máquinas de VICE que no son el C64 y el lanzador Catapult de openMSX. Las reglas están en `scripts/release-prune.txt` y `libs/` del repositorio no cambia.
+  - El JAR ya no incluye las librerías nativas de JNA y pty4j de Linux, macOS y otros sistemas.
+
+### Corregido
+- **JSpeccy y Emulicious en equipos sin Java instalado**: ahora se lanzan con el `java.exe` del runtime que incluye Samaruc en lugar de buscar `java` en el `PATH`, que en la versión instalada podía no existir.
+
 ## 1.3.8 - 2026-12-15
 
 ### Añadido

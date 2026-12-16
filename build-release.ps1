@@ -32,6 +32,20 @@ $ErrorActionPreference = 'Stop'
 # de --name/--vendor ni de la version de jpackage.
 $WinUpgradeUuid = '2A905355-941A-390E-B69F-2D73E820E907'
 
+# Modulos del runtime que empaqueta jpackage. Salen de `jdeps --print-module-deps` sobre el JAR
+# de la app, JSpeccy.jar y Emulicious.jar (los dos se lanzan con el java.exe de este runtime),
+# mas los que se cargan como servicio y jdeps no ve: cifrado TLS (jdk.crypto.*), juegos de
+# caracteres y formatos locales (jdk.charsets, jdk.localedata), zipfs y accesibilidad.
+# Antes se incluia el JDK completo (71 modulos, con javac, JShell y Graal).
+$RuntimeModules = @(
+    'java.base', 'java.compiler', 'java.desktop', 'java.instrument', 'java.logging',
+    'java.management', 'java.naming', 'java.net.http', 'java.prefs', 'java.scripting',
+    'java.sql', 'java.xml',
+    'jdk.accessibility', 'jdk.charsets', 'jdk.crypto.cryptoki', 'jdk.crypto.ec',
+    'jdk.crypto.mscapi', 'jdk.jfr', 'jdk.jsobject', 'jdk.localedata', 'jdk.management',
+    'jdk.net', 'jdk.unsupported', 'jdk.unsupported.desktop', 'jdk.xml.dom', 'jdk.zipfs'
+) -join ','
+
 function Resolve-AbsolutePath {
     param([string]$BasePath, [string]$RelativePath)
     if ([System.IO.Path]::IsPathRooted($RelativePath)) {
@@ -87,7 +101,10 @@ function New-AppImage {
         '--icon', $Icon,
         '--vendor', 'RetroEditor',
         '--app-version', '1.3.8',
-        '--add-modules', 'java.base,java.compiler,java.datatransfer,java.desktop,java.instrument,java.logging,java.management,java.management.rmi,java.naming,java.net.http,java.prefs,java.rmi,java.scripting,java.se,java.security.jgss,java.security.sasl,java.smartcardio,java.sql,java.sql.rowset,java.transaction.xa,java.xml,java.xml.crypto,jdk.accessibility,jdk.attach,jdk.charsets,jdk.compiler,jdk.crypto.cryptoki,jdk.crypto.ec,jdk.crypto.mscapi,jdk.dynalink,jdk.editpad,jdk.hotspot.agent,jdk.httpserver,jdk.incubator.vector,jdk.internal.ed,jdk.internal.jvmstat,jdk.internal.le,jdk.internal.opt,jdk.internal.vm.ci,jdk.internal.vm.compiler,jdk.internal.vm.compiler.management,jdk.jartool,jdk.javadoc,jdk.jcmd,jdk.jconsole,jdk.jdeps,jdk.jdi,jdk.jdwp.agent,jdk.jfr,jdk.jlink,jdk.jpackage,jdk.jshell,jdk.jsobject,jdk.jstatd,jdk.localedata,jdk.management,jdk.management.agent,jdk.management.jfr,jdk.naming.dns,jdk.naming.rmi,jdk.net,jdk.nio.mapmode,jdk.random,jdk.sctp,jdk.security.auth,jdk.security.jgss,jdk.unsupported,jdk.unsupported.desktop,jdk.xml.dom,jdk.zipfs'
+        '--add-modules', $RuntimeModules,
+        # Sin --strip-native-commands (lo que jpackage pone por defecto): el runtime conserva
+        # bin\java.exe, con el que se lanzan JSpeccy y Emulicious en equipos sin Java instalado.
+        '--jlink-options', '--strip-debug --no-header-files --no-man-pages'
     )
 
     & $JPackageExe @jpackageArgs
@@ -518,6 +535,12 @@ if (!(Test-Path -LiteralPath $releaseAppDir)) {
 # ── PASO 4: copiar dependencias ───────────────────────────────────────────────
 Write-Host "[build-release] Copiando libs a $releaseAppDir"
 Invoke-Robocopy -Source $libsDirAbs    -Target (Join-Path $releaseAppDir 'libs')
+
+# Quita del paquete lo que Samaruc no usa de los devkits y emuladores (fuentes de z88dk,
+# targets de cc65 y maquinas de VICE no soportados...). libs/ del repo no se toca.
+# Reglas en scripts/release-prune.txt.
+Write-Host '[build-release] Podando libs del paquete...'
+& (Join-Path $scriptRoot 'scripts\prune-release.ps1') -AppDir $releaseAppDir
 
 Write-Host "[build-release] Copiando samples a $releaseAppDir"
 Invoke-Robocopy -Source $samplesDirAbs -Target (Join-Path $releaseAppDir 'samples')

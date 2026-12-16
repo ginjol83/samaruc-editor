@@ -1,0 +1,58 @@
+# Reglas de poda del paquete de release (las aplica scripts/prune-release.ps1 tras copiar
+# libs/ a la app-image). libs/ del repositorio no se toca: solo se adelgaza lo que se empaqueta.
+#
+# Formato, una regla por linea, rutas relativas a la carpeta de la app y con / como separador:
+#   ruta/con/*comodines     borra lo que coincida (ficheros o carpetas)
+#   ruta/con/*comodines/    igual, pero solo carpetas
+#   !ruta                   conserva esa ruta aunque la cubra una regla de borrado
+# Las lineas vacias y las que empiezan por # se ignoran.
+#
+# Antes de anadir una regla, comprobar que ni el codigo ni los .cfg de los devkits usan lo que
+# se borra, y repetir el smoke test de compilacion (ver docs/analisis-reduccion-peso.md).
+
+# ── z88dk ───────────────────────────────────────────────────────────────────
+# Copia identica byte a byte de z88dk-z80asm.exe (38 MB); zcc invoca z88dk-z80asm.
+libs/devkits/z88dk/bin/z80asm.exe
+# libsrc es el codigo fuente de las librerias. Los .cfg solo citan los .lib precompilados de
+# newlib (_DEVELOPMENT/lib) y los crt de cada maquina (_DEVELOPMENT/target).
+libs/devkits/z88dk/libsrc/*
+!libs/devkits/z88dk/libsrc/_DEVELOPMENT
+libs/devkits/z88dk/libsrc/_DEVELOPMENT/*/
+!libs/devkits/z88dk/libsrc/_DEVELOPMENT/lib
+!libs/devkits/z88dk/libsrc/_DEVELOPMENT/target
+
+# ── cc65: Samaruc solo compila para c64, atari, atarixl y nes ───────────────
+libs/devkits/cc65/lib/*
+!libs/devkits/cc65/lib/c64.lib
+!libs/devkits/cc65/lib/c64-*.o
+!libs/devkits/cc65/lib/atari.lib
+!libs/devkits/cc65/lib/atarixl.lib
+!libs/devkits/cc65/lib/nes.lib
+!libs/devkits/cc65/lib/none.lib
+libs/devkits/cc65/target/*/
+!libs/devkits/cc65/target/c64
+!libs/devkits/cc65/target/atari
+!libs/devkits/cc65/target/atarixl
+!libs/devkits/cc65/target/nes
+
+# ── VICE: Samaruc solo lanza x64sc (C64) ────────────────────────────────────
+# Las DLL se quedan: x64sc las carga al arrancar. c1541, petcat y cartconv tambien.
+libs/emulators/SDL2VICE/x128.exe
+libs/emulators/SDL2VICE/x64dtv.exe
+libs/emulators/SDL2VICE/xcbm2.exe
+libs/emulators/SDL2VICE/xcbm5x0.exe
+libs/emulators/SDL2VICE/xpet.exe
+libs/emulators/SDL2VICE/xplus4.exe
+libs/emulators/SDL2VICE/xscpu64.exe
+libs/emulators/SDL2VICE/xvic.exe
+libs/emulators/SDL2VICE/vsid.exe
+libs/emulators/SDL2VICE/C128/
+libs/emulators/SDL2VICE/C64DTV/
+libs/emulators/SDL2VICE/CBM-II/
+libs/emulators/SDL2VICE/PET/
+libs/emulators/SDL2VICE/PLUS4/
+libs/emulators/SDL2VICE/SCPU64/
+libs/emulators/SDL2VICE/VIC20/
+
+# ── openMSX: Catapult es el lanzador grafico; Samaruc llama a openmsx.exe ───
+libs/emulators/openmsx/Catapult/

@@ -67,6 +67,12 @@ La etiqueta dispara `.github/workflows/release.yml` en `windows-latest`. El work
 
 No se publica ZIP porque `build-release.ps1` no genera ZIP. Tampoco se publican `original-samaruc-*.jar`, `dependency-reduced-pom.xml`, fuentes ni logs.
 
+### Runtime y poda del paquete
+
+- **Módulos del runtime**: la variable `$RuntimeModules` de `build-release.ps1` fija los módulos que jpackage enlaza. Salen de `jdeps --ignore-missing-deps --multi-release 17 --print-module-deps` sobre el JAR de la app, `libs/emulators/jspeccy/JSpeccy.jar` y `libs/emulators/emulicious/Emulicious.jar`. Se añaden a mano los que se cargan como servicio y jdeps no ve (`jdk.crypto.*`, `jdk.charsets`, `jdk.localedata`, `jdk.zipfs`, `jdk.accessibility`). Si una dependencia nueva usa otro módulo del JDK, hay que añadirlo ahí o fallará solo en la versión instalada.
+- **`java.exe` dentro del runtime**: `--jlink-options` se pasa sin `--strip-native-commands`, así que el runtime incluye `bin\java.exe`. `EmulatorLauncher` lo usa (`JavaExecutableLocator`) para lanzar JSpeccy y Emulicious en equipos sin Java instalado. No quitar esa opción.
+- **Poda de `libs/`**: después de copiar `libs/` a la app-image, `scripts/prune-release.ps1` aplica las reglas de `scripts/release-prune.txt` y borra del paquete lo que Samaruc no usa. Para ver qué borraría: `scripts\prune-release.ps1 -AppDir release\Samaruc -WhatIf`. Antes de añadir una regla para un devkit, compilar un ejemplo de cada target con la copia completa y con la podada y comparar los binarios.
+
 ### UpgradeCode de los instaladores (no cambiar)
 
 `build-release.ps1` fija `--win-upgrade-uuid 2A905355-941A-390E-B69F-2D73E820E907` (variable `$WinUpgradeUuid`). Es el `UpgradeCode` que jpackage derivó para todas las versiones publicadas desde 1.2.0 hasta 1.3.7 (leído de sus MSI). Gracias a él, un MSI/EXE de una versión mayor **sustituye** a la instalada: jpackage incluye una tabla `Upgrade` que desinstala las versiones anteriores y rechaza instalar encima de una más nueva.

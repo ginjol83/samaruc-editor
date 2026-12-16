@@ -1,6 +1,7 @@
 package com.retroeditor.emulator;
 
 import com.retroeditor.service.AppLogger;
+import com.retroeditor.service.JavaExecutableLocator;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
@@ -53,7 +54,7 @@ public class EmulatorLauncher {
         }
 
         List<String> cmd = new ArrayList<>();
-        cmd.add("java");
+        cmd.add(JavaExecutableLocator.locate());
         cmd.add("-cp");
         cmd.add(appClasspath);
         cmd.add(JSPECCY_MAIN_CLASS);
@@ -320,7 +321,7 @@ public class EmulatorLauncher {
         if (romFile == null || !romFile.exists()) throw new IOException("ROM no encontrada: " + romFile);
 
         List<String> cmd = new ArrayList<>();
-        cmd.add("java");
+        cmd.add(JavaExecutableLocator.locate());
         cmd.add("-jar");
         cmd.add(emuliciousJar.getAbsolutePath());
         cmd.add(romFile.getAbsolutePath());
