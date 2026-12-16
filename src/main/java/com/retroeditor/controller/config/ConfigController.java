@@ -2961,8 +2961,8 @@ public class ConfigController {
         if (chkZ88dkMsxCreateApp != null) chkZ88dkMsxCreateApp.setText(tr("label.compiler.z88dk.createApp", "Usar -create-app"));
         if (chkZ88dkSpectrumCrtOrgCode != null) chkZ88dkSpectrumCrtOrgCode.setText(tr("label.compiler.z88dk.crtOrgCode", "Usar -pragma-define:CRT_ORG_CODE=32768"));
         if (chkZ88dkCpcCrtOrgCode != null) chkZ88dkCpcCrtOrgCode.setText(tr("label.compiler.z88dk.crtOrgCode", "Usar -pragma-define:CRT_ORG_CODE=32768"));
-        if (chkGbdkOptSpeed != null) chkGbdkOptSpeed.setText(tr("label.compiler.gbdk.optSpeed", "--opt-code-speed  (optimizar para velocidad)"));
-        if (chkGbdkOptSize != null) chkGbdkOptSize.setText(tr("label.compiler.gbdk.optSize", "--opt-code-size   (optimizar para tamaño)"));
+        if (chkGbdkOptSpeed != null) chkGbdkOptSpeed.setText(tr("label.compiler.gbdk.optSpeed", "-Wf--opt-code-speed  (optimizar para velocidad)"));
+        if (chkGbdkOptSize != null) chkGbdkOptSize.setText(tr("label.compiler.gbdk.optSize", "-Wf--opt-code-size   (optimizar para tamaño)"));
         if (lblMarketplaceIdiomas != null) lblMarketplaceIdiomas.setText(tr("config.languages.marketplace", "Marketplace de idiomas:"));
         if (btnRefreshIdiomas != null) btnRefreshIdiomas.setText(tr("config.languages.refresh", "Actualizar lista"));
         if (btnInstallIdioma != null) btnInstallIdioma.setText(tr("config.languages.install", "Instalar idioma"));
