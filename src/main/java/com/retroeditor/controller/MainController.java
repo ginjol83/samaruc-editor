@@ -59,6 +59,8 @@ import com.retroeditor.controller.search.ProjectContextPort;
 import com.retroeditor.controller.search.SearchController;
 import com.retroeditor.controller.build.BuildController;
 import com.retroeditor.controller.problems.ProblemsPanel;
+import com.retroeditor.controller.debug.DebugController;
+import com.retroeditor.service.debug.BreakpointService;
 import com.retroeditor.controller.build.CompilationListener;
 import com.retroeditor.controller.help.HelpController;
 import com.retroeditor.controller.update.UpdateController;
@@ -226,6 +228,12 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private final CompilationDiagnosticParserService compilationDiagnosticParserService = new CompilationDiagnosticParserService();
     private final ProblemsService problemsService = new ProblemsService(compilationDiagnosticParserService);
     private ProblemsPanel problemsPanel;
+    private final BreakpointService breakpointService = new BreakpointService();
+    private DebugController debugController;
+    private boolean debugTabShown;
+    private MenuItem menuItemDebugStart;
+    private MenuItem menuItemDebugStop;
+    private MenuItem menuItemToggleBreakpoint;
     private final CompilationDiagnosticsUiHelper compilationDiagnosticsUiHelper = new CompilationDiagnosticsUiHelper();
     private final GccSyntaxCheckService gccSyntaxCheckService = new GccSyntaxCheckService();
     private final ConfigRepository configRepository = new PropertiesConfigRepository();
@@ -527,6 +535,13 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private static final KeyCombination ACCEL_UNFOLD        = new KeyCodeCombination(KeyCode.CLOSE_BRACKET, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
     private static final KeyCombination ACCEL_BUILD        = new KeyCodeCombination(KeyCode.F5);
     private static final KeyCombination ACCEL_RUN          = new KeyCodeCombination(KeyCode.F6);
+    private static final KeyCombination ACCEL_DEBUG        = new KeyCodeCombination(KeyCode.F7);
+    private static final KeyCombination ACCEL_DEBUG_STOP   = new KeyCodeCombination(KeyCode.F7, KeyCombination.SHIFT_DOWN);
+    private static final KeyCombination ACCEL_DEBUG_CONTINUE = new KeyCodeCombination(KeyCode.F8);
+    private static final KeyCombination ACCEL_BREAKPOINT   = new KeyCodeCombination(KeyCode.F9);
+    private static final KeyCombination ACCEL_STEP_OVER    = new KeyCodeCombination(KeyCode.F10);
+    private static final KeyCombination ACCEL_STEP_IN      = new KeyCodeCombination(KeyCode.F11);
+    private static final KeyCombination ACCEL_STEP_OUT     = new KeyCodeCombination(KeyCode.F11, KeyCombination.SHIFT_DOWN);
     private static final KeyCombination ACCEL_COMMAND_PALETTE = new KeyCodeCombination(KeyCode.P, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
     private static final KeyCombination ACCEL_QUICK_OPEN   = new KeyCodeCombination(KeyCode.P, KeyCombination.CONTROL_DOWN);
 
@@ -659,6 +674,11 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 while (c.next()) {
                     if (c.wasRemoved() || c.wasAdded()) {
                         persistSessionState();
+                    }
+                    if (c.wasAdded()) {
+                        List<Tab> added = new ArrayList<>(c.getAddedSubList());
+                        // El fichero se asocia a la pestaña justo después de añadirla.
+                        Platform.runLater(() -> added.forEach(this::attachDebugger));
                     }
                 }
             });
@@ -969,6 +989,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             fxUtils.setCursorStatusLabel(lblCursorPos);
         }
 
+        installDebugMenu();
         updateOutputTabsI18n();
         applyDiagnosticLegendI18n();
 
@@ -3003,6 +3024,10 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         } catch (Exception ignored) {
         }
         try {
+            if (debugController != null) debugController.shutdown();
+        } catch (Exception ignored) {
+        }
+        try {
             terminalController.stopTerminal();
         } catch (Exception ignored) {
         }
@@ -4847,6 +4872,130 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private void onShowCredits()                              { helpController.onShowCredits(); }
 
     /** Abre el fichero de un problema del panel Problemas en su línea. */
+    // ---- Depurador (Emulicious) ----
+
+    private DebugController debugController() {
+        if (debugController == null) {
+            debugController = new DebugController(breakpointService, this::msg, new DebugController.Host() {
+                @Override
+                public Optional<DebugController.FileLine> caret() {
+                    Tab tab = tabPane.getSelectionModel().getSelectedItem();
+                    File file = tab == null ? null : tabFileMap.get(tab);
+                    CodeArea area = fxUtils.getCurrentCodeArea(tabPane);
+                    if (file == null || area == null) return Optional.empty();
+                    return Optional.of(new DebugController.FileLine(file, area.getCurrentParagraph() + 1));
+                }
+
+                @Override
+                public Optional<CodeArea> codeAreaFor(File file) {
+                    File key = BreakpointService.key(file);
+                    for (Map.Entry<Tab, File> entry : tabFileMap.entrySet()) {
+                        if (entry.getValue() != null && BreakpointService.key(entry.getValue()).equals(key)) {
+                            return Optional.ofNullable(fxUtils.getCodeArea(entry.getKey()));
+                        }
+                    }
+                    return Optional.empty();
+                }
+
+                @Override
+                public void openAt(File file, int line) {
+                    openFileFromExplorer(file);
+                    Platform.runLater(() -> {
+                        Tab tab = tabPane.getSelectionModel().getSelectedItem();
+                        if (tab != null) attachDebugger(tab);
+                        editOptionsController.goToLine(tabPane, line);
+                    });
+                }
+
+                @Override
+                public void console(String text) {
+                    terminalController.appendConsoleOutput(text, consoleOutputArea);
+                }
+
+                @Override
+                public void buildForDebug(java.util.function.Consumer<File> onRom, Runnable onFailure) {
+                    BuildSync sync = ensureFileSyncedBeforeBuild();
+                    if (sync == BuildSync.ABORT) {
+                        onFailure.run();
+                        return;
+                    }
+                    if (sync == BuildSync.PROCEED_UNCHANGED
+                            && !fileOptionsController.onSaveFile(null, tabPane, tabFileMap, editorModel)) {
+                        terminalController.appendConsoleOutput(msg("build.compile.unsaved",
+                            "No se puede compilar: el archivo no está guardado."), consoleOutputArea);
+                        onFailure.run();
+                        return;
+                    }
+                    lastCompilationHasErrors = false;
+                    lastCompilationHasWarnings = false;
+                    updateCompileStatusUI();
+                    clearCompileDiagnostics();
+                    buildController.compileForDebug(consoleOutputArea, tabPane, tabFileMap, configModel,
+                        currentProjectDir, compilationListener, onRom, onFailure);
+                }
+
+                @Override
+                public Optional<File> emulicious() {
+                    return buildController.bundledEmulicious();
+                }
+
+                @Override
+                public List<File> sourceFolders() {
+                    List<File> folders = new ArrayList<>();
+                    if (currentProjectDir != null) {
+                        folders.add(currentProjectDir);
+                        File src = new File(currentProjectDir, "src");
+                        if (src.isDirectory()) folders.add(src);
+                    }
+                    Tab tab = tabPane.getSelectionModel().getSelectedItem();
+                    File file = tab == null ? null : tabFileMap.get(tab);
+                    if (file != null && file.getParentFile() != null) folders.add(file.getParentFile());
+                    return folders;
+                }
+
+                @Override
+                public void showDebugTab() {
+                    if (!debugTabShown) {
+                        debugTabShown = true;
+                        applyOutputTabs();
+                    }
+                    if (!viewPanelBottomItem.isSelected()) viewPanelBottomItem.setSelected(true);
+                    outputTabPane.getSelectionModel().select(debugController.tab());
+                }
+            });
+            debugController.tab().setOnClosed(event -> debugTabShown = false);
+            for (Tab tab : tabPane.getTabs()) attachDebugger(tab);
+        }
+        return debugController;
+    }
+
+    /** Breakpoints en el margen del editor de la pestaña (si es de un fichero C o ensamblador). */
+    private void attachDebugger(Tab tab) {
+        File file = tabFileMap.get(tab);
+        if (file == null || !isDebuggableSource(file)) return;
+        CodeArea area = fxUtils.getCodeArea(tab);
+        if (area != null) debugController().attach(area, file);
+    }
+
+    private static boolean isDebuggableSource(File file) {
+        String name = file.getName().toLowerCase(java.util.Locale.ROOT);
+        return name.endsWith(".c") || name.endsWith(".h") || name.endsWith(".s") || name.endsWith(".asm");
+    }
+
+    private void installDebugMenu() {
+        if (menuCompilacion == null || menuItemDebugStart != null) return;
+        menuItemDebugStart = new MenuItem();
+        menuItemDebugStart.setOnAction(e -> debugController().start());
+        menuItemDebugStop = new MenuItem();
+        menuItemDebugStop.setOnAction(e -> debugController().stop());
+        menuItemToggleBreakpoint = new MenuItem();
+        menuItemToggleBreakpoint.setOnAction(e -> debugController().toggleBreakpointAtCaret());
+        int index = menuItemEjecutar != null ? menuCompilacion.getItems().indexOf(menuItemEjecutar) + 1
+            : menuCompilacion.getItems().size();
+        menuCompilacion.getItems().addAll(index, List.of(new SeparatorMenuItem(),
+            menuItemDebugStart, menuItemDebugStop, menuItemToggleBreakpoint));
+    }
+
     private void openProblem(Problem problem) {
         openFileFromExplorer(problem.file());
         Platform.runLater(() -> {
@@ -5236,6 +5385,12 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private void updateOutputTabsI18n() {
         if (outputTabPane == null) return;
         if (problemsPanel != null) problemsPanel.refreshTexts();
+        if (debugController != null) debugController.refreshTexts();
+        if (menuItemDebugStart != null) menuItemDebugStart.setText(msg("debug.menu.start", "Depurar"));
+        if (menuItemDebugStop != null) menuItemDebugStop.setText(msg("debug.menu.stop", "Detener depuración"));
+        if (menuItemToggleBreakpoint != null) {
+            menuItemToggleBreakpoint.setText(msg("debug.menu.breakpoint", "Poner/quitar breakpoint"));
+        }
         if (tabConsola != null) {
             tabConsola.setText(msg("tab.console", "Consola"));
         } else if (outputTabPane.getTabs().size() > 0) {
@@ -5430,6 +5585,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (viewTabProblemsItem.isSelected() && problemsPanel != null) visible.add(problemsPanel.tab());
         if (viewTabMonitorItem.isSelected())  visible.add(tabMonitor);
         if (viewTabTerminalItem.isSelected()) visible.add(tabTerminal);
+        if (debugTabShown && debugController != null) visible.add(debugController.tab());
         outputTabPane.getTabs().setAll(visible);
         applyBottomPanel();
     }
@@ -6276,6 +6432,13 @@ public class MainController implements ProjectContextPort, FileOpenPort {
 
         scene.getAccelerators().put(ACCEL_BUILD, () -> onCompilar(null));
         scene.getAccelerators().put(ACCEL_RUN, () -> onEjecutar(null));
+        scene.getAccelerators().put(ACCEL_DEBUG, () -> debugController().start());
+        scene.getAccelerators().put(ACCEL_DEBUG_STOP, () -> debugController().stop());
+        scene.getAccelerators().put(ACCEL_DEBUG_CONTINUE, () -> debugController().resume());
+        scene.getAccelerators().put(ACCEL_BREAKPOINT, () -> debugController().toggleBreakpointAtCaret());
+        scene.getAccelerators().put(ACCEL_STEP_OVER, () -> debugController().stepOver());
+        scene.getAccelerators().put(ACCEL_STEP_IN, () -> debugController().stepIn());
+        scene.getAccelerators().put(ACCEL_STEP_OUT, () -> debugController().stepOut());
     }
 
     private void applyMenuAccelerators() {
@@ -6300,6 +6463,9 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (viewZoomResetItem   != null) viewZoomResetItem.setAccelerator(ACCEL_ZOOM_RESET);
         if (menuItemCompilar    != null) menuItemCompilar.setAccelerator(ACCEL_BUILD);
         if (menuItemEjecutar    != null) menuItemEjecutar.setAccelerator(ACCEL_RUN);
+        if (menuItemDebugStart  != null) menuItemDebugStart.setAccelerator(ACCEL_DEBUG);
+        if (menuItemDebugStop   != null) menuItemDebugStop.setAccelerator(ACCEL_DEBUG_STOP);
+        if (menuItemToggleBreakpoint != null) menuItemToggleBreakpoint.setAccelerator(ACCEL_BREAKPOINT);
     }
 
     private void applyShortcutTooltips() {

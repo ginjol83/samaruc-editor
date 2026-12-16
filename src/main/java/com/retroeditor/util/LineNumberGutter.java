@@ -3,12 +3,16 @@ package com.retroeditor.util;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
+import java.util.function.IntPredicate;
+import java.util.function.IntSupplier;
 
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import org.fxmisc.richtext.CodeArea;
 import org.fxmisc.richtext.LineNumberFactory;
 
@@ -24,6 +28,38 @@ public final class LineNumberGutter {
 
     /** Digitos reservados como minimo para evitar saltos de alineacion. */
     public static final int MIN_DIGITS = 4;
+
+    private static final String ARGS_KEY = "samaruc.gutter.args";
+    private static final String DEBUG_KEY = "samaruc.gutter.debug";
+
+    /**
+     * Marcas del depurador en el margen (lineas desde 1).
+     *
+     * @param hasBreakpoint si la linea tiene breakpoint
+     * @param executionLine linea donde esta parado el programa, o 0
+     * @param onToggle      clic en el margen de una linea
+     */
+    public record DebugMarkers(IntPredicate hasBreakpoint, IntSupplier executionLine, IntConsumer onToggle) {
+    }
+
+    private record Args(boolean showLineNumbers, Set<Integer> errors, Set<Integer> warnings) {
+    }
+
+    /** Activa las marcas del depurador en {@code area} (null las quita) y repinta el margen. */
+    public static void setDebugMarkers(CodeArea area, DebugMarkers markers) {
+        if (area == null) return;
+        if (markers == null) area.getProperties().remove(DEBUG_KEY);
+        else area.getProperties().put(DEBUG_KEY, markers);
+        refresh(area);
+    }
+
+    /** Repinta el margen con los ultimos argumentos (tras cambiar breakpoints o la linea en ejecucion). */
+    public static void refresh(CodeArea area) {
+        if (area == null) return;
+        Object stored = area.getProperties().get(ARGS_KEY);
+        Args args = stored instanceof Args a ? a : new Args(true, Set.of(), Set.of());
+        apply(area, args.showLineNumbers(), args.errors(), args.warnings());
+    }
 
     private LineNumberGutter() {
     }
@@ -54,7 +90,10 @@ public final class LineNumberGutter {
 
         Set<Integer> errors = errorLines != null ? errorLines : Collections.emptySet();
         Set<Integer> warnings = warningLines != null ? warningLines : Collections.emptySet();
-        boolean hasMarkers = !errors.isEmpty() || !warnings.isEmpty();
+        area.getProperties().put(ARGS_KEY, new Args(showLineNumbers, Set.copyOf(errors), Set.copyOf(warnings)));
+        Object storedDebug = area.getProperties().get(DEBUG_KEY);
+        DebugMarkers debug = storedDebug instanceof DebugMarkers d ? d : null;
+        boolean hasMarkers = !errors.isEmpty() || !warnings.isEmpty() || debug != null;
 
         if (!showLineNumbers && !hasMarkers) {
             area.setParagraphGraphicFactory(null);
@@ -88,12 +127,32 @@ public final class LineNumberGutter {
                 marker.getStyleClass().add("diag-gutter-marker-warning");
             }
 
-            if (lineNumberNode == null) {
+            if (debug == null && lineNumberNode == null) {
                 return marker;
             }
 
-            HBox gutter = new HBox(4, marker, lineNumberNode);
+            HBox gutter = new HBox(4);
             gutter.setAlignment(Pos.CENTER_RIGHT);
+            if (debug != null) {
+                // Formas (no texto): ".code-area .text" del tema pinta el texto de cualquier etiqueta.
+                Region breakpoint = new Region();
+                breakpoint.getStyleClass().add("debug-gutter-marker");
+                if (debug.executionLine().getAsInt() == line) {
+                    breakpoint.getStyleClass().add("debug-gutter-execution");
+                } else if (debug.hasBreakpoint().test(line)) {
+                    breakpoint.getStyleClass().add("debug-gutter-breakpoint");
+                }
+                gutter.getChildren().add(breakpoint);
+                gutter.setOnMouseClicked(event -> {
+                    debug.onToggle().accept(line);
+                    event.consume();
+                });
+                gutter.setCursor(javafx.scene.Cursor.HAND);
+            }
+            gutter.getChildren().add(marker);
+            if (lineNumberNode != null) {
+                gutter.getChildren().add(lineNumberNode);
+            }
             return gutter;
         });
     }

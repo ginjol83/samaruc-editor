@@ -120,7 +120,60 @@ public class BuildController {
                           ConfigModel configModel,
                           File projectRootDir,
                           CompilationListener compilerOutputListener) {
-        compileCurrentFile(consoleOutputArea, tabPane, tabFileMap, configModel, projectRootDir, compilerOutputListener, null);
+        compileCurrentFile(consoleOutputArea, tabPane, tabFileMap, configModel, projectRootDir, compilerOutputListener, null, false);
+    }
+
+    /**
+     * Compila el fichero activo con información de depuración (GBDK {@code -debug}) y, si
+     * termina bien, entrega la ROM de Game Boy a {@code onRomReady} en el hilo de JavaFX; si no,
+     * llama a {@code onFailure} (también si la compilación no llega a lanzarse).
+     * Solo GBDK genera el {@code .cdb} que entiende Emulicious; con otro compilador avisa y falla.
+     */
+    public void compileForDebug(StyleClassedTextArea consoleOutputArea,
+                                TabPane tabPane,
+                                Map<Tab, File> tabFileMap,
+                                ConfigModel configModel,
+                                File projectRootDir,
+                                CompilationListener compilerOutputListener,
+                                java.util.function.Consumer<File> onRomReady,
+                                Runnable onFailure) {
+        String selectedCompiler = configModel.getConfigProperty("compilador_seleccionado", COMPILER_GBDK);
+        File file = getCurrentFile(tabPane, tabFileMap);
+        if (!COMPILER_GBDK.equalsIgnoreCase(selectedCompiler) || isCompilationRunning() || file == null) {
+            terminalController.appendConsoleOutput(!COMPILER_GBDK.equalsIgnoreCase(selectedCompiler)
+                ? msg("debug.onlyGbdk", "El depurador de momento solo funciona con Game Boy (GBDK) en Emulicious.")
+                : msg("build.run.noFile", "No hay archivo abierto para ejecutar."), consoleOutputArea);
+            onFailure.run();
+            return;
+        }
+        java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean();
+        compileCurrentFile(consoleOutputArea, tabPane, tabFileMap, configModel, projectRootDir, compilerOutputListener,
+            exitCode -> {
+                finished.set(true);
+                RunTargetService.Resolution resolution = exitCode == 0
+                    ? runTargets.resolveArtifact(RunTargetService.Platform.GAMEBOY, file, projectRootDir, null)
+                    : null;
+                Platform.runLater(() -> {
+                    if (resolution instanceof RunTargetService.Found found) {
+                        onRomReady.accept(found.target().artifact());
+                        return;
+                    }
+                    if (exitCode == 0) {
+                        terminalController.appendConsoleOutput(
+                            msg("debug.romMissing", "No se encontró la ROM compilada para depurar."), consoleOutputArea);
+                    }
+                    onFailure.run();
+                });
+            }, true);
+        // Las comprobaciones previas (fichero no compilable, sin toolchain...) salen sin compilar.
+        if (!finished.get() && !isCompilationRunning()) {
+            onFailure.run();
+        }
+    }
+
+    /** Emulicious.jar incluido, si está. */
+    public java.util.Optional<File> bundledEmulicious() {
+        return toolchains.bundledEmulatorJar("Emulicious");
     }
 
     /**
@@ -133,7 +186,8 @@ public class BuildController {
                                     ConfigModel configModel,
                                     File projectRootDir,
                                     CompilationListener compilerOutputListener,
-                                    IntConsumer onFinish) {
+                                    IntConsumer onFinish,
+                                    boolean debug) {
 
         if (isCompilationRunning()) {
             terminalController.appendConsoleOutput(msg("build.compile.alreadyRunning", "Ya hay una compilación en curso. Espera a que termine antes de iniciar otra."), consoleOutputArea);
@@ -200,7 +254,7 @@ public class BuildController {
             return;
         }
 
-        CompilePlan plan = compileCommandService.plan(file, projectRootDir, configModel, selectedCompiler);
+        CompilePlan plan = compileCommandService.plan(file, projectRootDir, configModel, selectedCompiler, debug);
         if (plan instanceof CompilePlan.Failed failed) {
             reportCompileProblem(failed, consoleOutputArea);
             return;
@@ -546,7 +600,8 @@ public class BuildController {
                 } else {
                     Platform.runLater(() -> launchWithEmulator(selectedEmulator, file, projectRootDir, consoleOutputArea, ownerStage, configModel));
                 }
-            }
+            },
+            false
         );
     }
 

@@ -310,3 +310,28 @@
 .code-area .diff-gutter-remove { -fx-text-fill: #dc2626; -fx-font-weight: bold; -fx-padding: 0 6 0 4; }
 .code-area .diff-gutter-context { -fx-text-fill: #64748b; -fx-padding: 0 6 0 4; }
 .code-area .diff-gutter-plain { -fx-text-fill: transparent; -fx-padding: 0 6 0 4; }
+
+/* Depurador: breakpoints y linea en ejecucion */
+.code-area .debug-gutter-marker {
+    -fx-min-width: 10px;
+    -fx-pref-width: 10px;
+    -fx-max-width: 10px;
+    -fx-min-height: 10px;
+    -fx-pref-height: 10px;
+    -fx-max-height: 10px;
+}
+
+.code-area .debug-gutter-breakpoint {
+    -fx-background-color: #ef4444;
+    -fx-background-radius: 999px;
+}
+
+.code-area .debug-gutter-execution {
+    -fx-background-color: #facc15;
+    -fx-shape: "M0 0 L10 5 L0 10 Z";
+}
+
+.code-area .paragraph-box.debug-execution-line,
+.code-area .paragraph-text.debug-execution-line {
+    -fx-background-color: rgba(250, 204, 21, 0.18);
+}

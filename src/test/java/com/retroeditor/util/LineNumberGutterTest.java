@@ -56,6 +56,42 @@ class LineNumberGutterTest {
     }
 
     @Test
+    void debugMarkersShowBreakpointsAndTheExecutionLineAndToggleOnClick() throws Exception {
+        runOnFx(area -> {
+            area.replaceText("a\nb\nc");
+            java.util.Set<Integer> breakpoints = new java.util.HashSet<>(Set.of(1));
+            LineNumberGutter.apply(area, false);
+            LineNumberGutter.setDebugMarkers(area, new LineNumberGutter.DebugMarkers(
+                breakpoints::contains, () -> 3, line -> {
+                    if (!breakpoints.remove(line)) breakpoints.add(line);
+                }));
+
+            HBox first = assertInstanceOf(HBox.class, area.getParagraphGraphicFactory().apply(0));
+            var breakpoint = first.getChildren().get(0);
+            assertTrue(breakpoint.getStyleClass().contains("debug-gutter-breakpoint"));
+
+            HBox third = assertInstanceOf(HBox.class, area.getParagraphGraphicFactory().apply(2));
+            var execution = third.getChildren().get(0);
+            assertTrue(execution.getStyleClass().contains("debug-gutter-execution"));
+
+            HBox second = assertInstanceOf(HBox.class, area.getParagraphGraphicFactory().apply(1));
+            second.getOnMouseClicked().handle(new javafx.scene.input.MouseEvent(
+                javafx.scene.input.MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, javafx.scene.input.MouseButton.PRIMARY,
+                1, false, false, false, false, true, false, false, false, false, false, null));
+            assertTrue(breakpoints.contains(2));
+
+            // Repintar (p. ej. tras compilar con errores) conserva las marcas del depurador
+            LineNumberGutter.apply(area, true, Set.of(2), Set.of());
+            HBox again = assertInstanceOf(HBox.class, area.getParagraphGraphicFactory().apply(0));
+            assertEquals(3, again.getChildren().size());
+
+            LineNumberGutter.setDebugMarkers(area, null);
+            HBox plain = assertInstanceOf(HBox.class, area.getParagraphGraphicFactory().apply(0));
+            assertEquals(2, plain.getChildren().size());
+        });
+    }
+
+    @Test
     void combinesLineNumbersAndDiagnosticMarkers() throws Exception {
         runOnFx(area -> {
             area.replaceText("a\nb\nc");

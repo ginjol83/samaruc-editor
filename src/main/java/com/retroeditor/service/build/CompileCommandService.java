@@ -93,6 +93,15 @@ public final class CompileCommandService {
      * compilador no reconocido se trata como GBDK, igual que hasta ahora.
      */
     public CompilePlan plan(File file, File projectRootDir, ConfigModel configModel, String selectedCompiler) {
+        return plan(file, projectRootDir, configModel, selectedCompiler, false);
+    }
+
+    /**
+     * Como {@link #plan(File, File, ConfigModel, String)}; con {@code debug}, GBDK compila con
+     * {@code -debug} (genera el {@code .cdb} que lee el depurador de Emulicious).
+     */
+    public CompilePlan plan(File file, File projectRootDir, ConfigModel configModel, String selectedCompiler,
+                            boolean debug) {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(configModel, "configModel");
 
@@ -109,7 +118,7 @@ public final class CompileCommandService {
         if (COMPILER_CC65.equalsIgnoreCase(selectedCompiler)) {
             return planCc65(unit, outputDir, workingDirectory, configModel);
         }
-        return planGbdk(unit, outputDir, workingDirectory, configModel);
+        return planGbdk(unit, outputDir, workingDirectory, configModel, debug);
     }
 
     /**
@@ -442,7 +451,8 @@ public final class CompileCommandService {
 
     // ---- GBDK ----
 
-    private CompilePlan planGbdk(BuildUnit unit, File outputDir, File workingDirectory, ConfigModel configModel) {
+    private CompilePlan planGbdk(BuildUnit unit, File outputDir, File workingDirectory, ConfigModel configModel,
+                                 boolean debug) {
         Optional<File> gbdkBinDir = toolchains.bundledGbdkBin();
         if (gbdkBinDir.isEmpty()) {
             return new CompilePlan.Failed(BuildProblem.GBDK_NOT_FOUND, "");
@@ -473,6 +483,9 @@ public final class CompileCommandService {
         compilerArgs.addMacroFlags(cmd, configModel.getConfigProperty("gbdk_defines", ""));
         compilerArgs.addIncludeFlags(cmd, configModel.getConfigProperty("gbdk_includes", ""));
         compilerArgs.addExtraArgs(cmd, configModel.getConfigProperty("gbdk_extra_args", ""));
+        if (debug && !cmd.contains("-debug")) {
+            cmd.add("-debug");
+        }
 
         File rom = new File(outputDir, unit.baseName() + ".gb");
         if (!GBDK_DRIVER_LCC.equalsIgnoreCase(configModel.getConfigProperty(GBDK_DRIVER_KEY, GBDK_DRIVER_SAMARUC))) {
