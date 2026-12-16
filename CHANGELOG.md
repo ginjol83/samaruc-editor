@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar
+## 1.3.9 - 2026-12-16
 
 ### Cambiado
 - **Instalador más ligero sin perder funcionalidad**:
@@ -12,10 +12,12 @@
   - **Ayuda**: los manuales, los atajos de teclado, las licencias y la documentación de GBDK, Z88DK, CC65, openMSX y Mesen se abren en el navegador del sistema.
   - **Pestaña de inicio**: está hecha con controles nativos, con el mismo aspecto. Los proyectos y archivos recientes **se pueden pulsar** para abrirlos, y las novedades muestran la negrita y el código del CHANGELOG.
   - **Vista previa de Markdown**: también es nativa y además une las líneas seguidas de un párrafo y muestra separadores `---`.
+- **Más interfaz traducida**: las pestañas Proyecto, Estructura y Tareas de la barra lateral, los textos de ayuda de las rutas en Configuración, las opciones de Z88DK y GBDK, el menú de plegado de código y los tooltips de la consola salen en el idioma elegido.
 
 ### Corregido
 - **Game Boy: compilar con «optimizar para velocidad» o «para tamaño» se quedaba colgado**. `lcc` no conoce `--opt-code-speed`/`--opt-code-size` y se los pasaba al enlazador, que se quedaba esperando entrada. Ahora se pasan al compilador con `-Wf`. Además, los compiladores se lanzan con la entrada cerrada, para que ninguna otra opción pueda dejar una compilación esperando.
 - **JSpeccy y Emulicious en equipos sin Java instalado**: ahora se lanzan con el `java.exe` del runtime que incluye Samaruc en lugar de buscar `java` en el `PATH`, que en la versión instalada podía no existir.
+- **Acentos rotos** («CÃ³digo») en textos de la interfaz y en los README de proyectos nuevos; un test impide que vuelvan a aparecer.
 
 ## 1.3.8 - 2026-12-15
 

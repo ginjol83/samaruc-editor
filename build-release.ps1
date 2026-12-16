@@ -2,7 +2,7 @@
 param(
     [string]$AppName = 'Samaruc',
     [string]$InputDir = 'release/input',
-    [string]$MainJar = 'samaruc-1.3.8.jar',
+    [string]$MainJar = 'samaruc-1.3.9.jar',
     [string]$ReleaseDir = 'release',
     [string]$LibsDir = 'libs',
     [string]$SamplesDir = 'samples',
@@ -100,7 +100,7 @@ function New-AppImage {
         '--main-jar', $Jar,
         '--icon', $Icon,
         '--vendor', 'RetroEditor',
-        '--app-version', '1.3.8',
+        '--app-version', '1.3.9',
         '--add-modules', $RuntimeModules,
         # Sin --strip-native-commands (lo que jpackage pone por defecto): el runtime conserva
         # bin\java.exe, con el que se lanzan JSpeccy y Emulicious en equipos sin Java instalado.
@@ -138,7 +138,7 @@ function New-WindowsInstaller {
         '--name', $Name,
         '--icon', $Icon,
         '--app-image', $AppDir,
-        '--app-version', '1.3.8',
+        '--app-version', '1.3.9',
         '--win-menu',
         '--win-shortcut',
         '--win-menu-group', $Name,
