@@ -1,6 +1,7 @@
 # Build outputs
 /target/
-**/target/
+# Solo el target/ de Maven: una regla **/target/ dejaba fuera de git las carpetas target/
+# de los devkits (z88dk, cc65) y el paquete de release salia sin ellas.
 
 /release
 /release-smoke
