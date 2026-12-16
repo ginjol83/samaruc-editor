@@ -519,8 +519,8 @@ public class FXUtils {
     }
 
     /**
-     * Obtiene un nombre de archivo predeterminado para guardar en funciÃ³n del tÃ­tulo de la pestaÃ±a.
-     * @param tab PestaÃ±a actual.
+     * Obtiene un nombre de archivo predeterminado para guardar en función del título de la pestaña.
+     * @param tab Pestaña actual.
      * @return Nombre de archivo sugerido.
      */
     public String getDefaultFileName(Tab tab) {
@@ -536,16 +536,16 @@ public class FXUtils {
     }
 
     /**
-     * Cierra una pestaÃ±a especÃ­fica en el TabPane.
-     * @param tab PestaÃ±a a cerrar.
-     * @param tabPane TabPane que contiene la pestaÃ±a.
+     * Cierra una pestaña específica en el TabPane.
+     * @param tab Pestaña a cerrar.
+     * @param tabPane TabPane que contiene la pestaña.
      */
     public void closeTab(Tab tab, TabPane tabPane)   { tabPane.getTabs().remove(tab); }
     
     /**
-     * Obtiene la pestaÃ±a actualmente seleccionada en el TabPane.
-     * @param tabPane TabPane que contiene las pestaÃ±as.
-     * @return PestaÃ±a actualmente seleccionada.
+     * Obtiene la pestaña actualmente seleccionada en el TabPane.
+     * @param tabPane TabPane que contiene las pestañas.
+     * @return Pestaña actualmente seleccionada.
      */
     public Tab getSelectedTab(TabPane tabPane)       { return tabPane.getSelectionModel().getSelectedItem(); }
 
@@ -629,7 +629,7 @@ public class FXUtils {
         editorLayout.setRight(minimap);
         String initialText = content != null ? content : "";
 
-        // Habilita la funciÃ³n de numeraciÃ³n de lÃ­neas para los pÃ¡rrafos.
+        // Habilita la función de numeración de líneas para los párrafos.
         applyLineNumbers(codeArea);
         applyWordWrap(codeArea);
         codeArea.replaceText(initialText);
@@ -845,7 +845,7 @@ public class FXUtils {
             }
         };
 
-        // Reduce el tiempo de ejecuciÃ³n de las ediciones posteriores para evitar actualizaciones de estilo demasiado frecuentes
+        // Reduce el tiempo de ejecución de las ediciones posteriores para evitar actualizaciones de estilo demasiado frecuentes
         codeArea.multiPlainChanges()
                 .successionEnds(Duration.ofMillis(250))
                 .subscribe(ignore -> refreshBaseAndExtras.run());
@@ -949,7 +949,7 @@ public class FXUtils {
         previewView.setVisible(false);
         previewView.setManaged(false);
 
-        ToggleButton codeToggle = new ToggleButton("CÃ³digo");
+        ToggleButton codeToggle = new ToggleButton("Código");
         ToggleButton previewToggle = new ToggleButton("Vista previa");
         ToggleGroup group = new ToggleGroup();
         codeToggle.setToggleGroup(group);
@@ -1133,7 +1133,7 @@ public class FXUtils {
     }
 
     /**
-     * AÃ±ade una pestaÃ±a "Home" que carga un recurso HTML en un WebView.
+     * Añade una pestaña "Home" que carga un recurso HTML en un WebView.
      * @param resourcePath classpath del recurso (ej. "/views/home/home.html")
      */
     public Tab addHomeTab(String resourcePath, TabPane tabPane) {
@@ -1141,11 +1141,11 @@ public class FXUtils {
     }
 
     /**
-     * AÃ±ade una pestaÃ±a Home con tÃ­tulo e id personalizados.
+     * Añade una pestaña Home con título e id personalizados.
      * @param resourcePath classpath del recurso HTML
-     * @param tabPane contenedor de pestaÃ±as
-     * @param tabTitle texto de la pestaÃ±a
-     * @param tabId id opcional de la pestaÃ±a para localizarla luego
+     * @param tabPane contenedor de pestañas
+     * @param tabTitle texto de la pestaña
+     * @param tabId id opcional de la pestaña para localizarla luego
      */
     public Tab addHomeTab(String resourcePath, TabPane tabPane, String tabTitle, String tabId) {
         try {
@@ -1159,7 +1159,7 @@ public class FXUtils {
             tab.setClosable(true);
             if (tabId != null && !tabId.isEmpty()) tab.setId(tabId);
 
-            tabPane.getTabs().add(0, tab); // aÃ±ade como primera pestaÃ±a
+            tabPane.getTabs().add(0, tab); // añade como primera pestaña
             tabPane.getSelectionModel().select(tab);
 
             return tab;
@@ -1171,11 +1171,11 @@ public class FXUtils {
     }
 
     /**
-     * AÃ±ade una pestaÃ±a Home con contenido HTML ya renderizado.
+     * Añade una pestaña Home con contenido HTML ya renderizado.
      * @param htmlContent html completo
-     * @param tabPane contenedor de pestaÃ±as
-     * @param tabTitle texto de la pestaÃ±a
-     * @param tabId id opcional de la pestaÃ±a para localizarla luego
+     * @param tabPane contenedor de pestañas
+     * @param tabTitle texto de la pestaña
+     * @param tabId id opcional de la pestaña para localizarla luego
      */
     public Tab addHomeTabContent(String htmlContent, TabPane tabPane, String tabTitle, String tabId) {
         try {
@@ -1208,7 +1208,7 @@ public class FXUtils {
 
     /**
      * Obtiene el CodeArea del tab actualmente seleccionado en el TabPane.
-     * @param tabPane TabPane que contiene las pestaÃ±as.
+     * @param tabPane TabPane que contiene las pestañas.
      * @return CodeArea del tab seleccionado, o null si no hay tab seleccionado o no es un CodeArea.
      */
     public CodeArea getCurrentCodeArea(TabPane tabPane) {
@@ -1222,7 +1222,7 @@ public class FXUtils {
     }
 
     /**
-     * Actualiza los textos de la interfaz segÃºn el ResourceBundle proporcionado.
+     * Actualiza los textos de la interfaz según el ResourceBundle proporcionado.
      * @param uiElements
      * @param bundle
      */
@@ -1269,9 +1269,9 @@ public class FXUtils {
     }
 
     /**
-     * Obtiene el CodeArea contenido en una pestaÃ±a especÃ­fica.
-     * @param tab PestaÃ±a de la cual obtener el CodeArea.
-     * @return CodeArea contenido en la pestaÃ±a, o null si no es un CodeArea.
+     * Obtiene el CodeArea contenido en una pestaña específica.
+     * @param tab Pestaña de la cual obtener el CodeArea.
+     * @return CodeArea contenido en la pestaña, o null si no es un CodeArea.
      */
     public CodeArea getCodeArea(Tab tab) {
         if (tab == null) return null;
@@ -1304,12 +1304,12 @@ public class FXUtils {
     }
 
     /**
-     * AÃ±ade una nueva pestaÃ±a (tab) al TabPane y la asocia a un archivo en el mapa.
-     * @param file Archivo asociado a la pestaÃ±a (puede ser null para nuevo archivo).
+     * Añade una nueva pestaña (tab) al TabPane y la asocia a un archivo en el mapa.
+     * @param file Archivo asociado a la pestaña (puede ser null para nuevo archivo).
      * @param content Contenido inicial del CodeArea.
-     * @param tabFileMap Mapa que asocia pestaÃ±as a archivos.
+     * @param tabFileMap Mapa que asocia pestañas a archivos.
      * @param syntaxHighlighter Resaltador de sintaxis a utilizar.
-     * @param tabPane TabPane donde se aÃ±adirÃ¡ la nueva pestaÃ±a.
+     * @param tabPane TabPane donde se añadirá la nueva pestaña.
      * @param newFileCounter Contador para nombrar nuevos archivos sin guardar.
      */
     public void addNewTab(File file, String content, Map<Tab, File> tabFileMap, SyntaxHighlighter syntaxHighlighter, TabPane tabPane, int newFileCounter) {
@@ -1336,8 +1336,8 @@ public class FXUtils {
 
     /**
      * Crea un nuevo proyecto en una carpeta seleccionada por el usuario.
-     * @param parentStage La ventana principal (stage) de la aplicaciÃ³n.
-     * @return La carpeta del nuevo proyecto, o null si se cancela la operaciÃ³n.
+     * @param parentStage La ventana principal (stage) de la aplicación.
+     * @return La carpeta del nuevo proyecto, o null si se cancela la operación.
      */
     public File createNewProject(Stage parentStage) {
         return createNewProject(parentStage, null);
@@ -1350,9 +1350,9 @@ public class FXUtils {
 
     /**
      * Crea un nuevo proyecto en una carpeta seleccionada por el usuario.
-     * @param parentStage La ventana principal (stage) de la aplicaciÃ³n.
+     * @param parentStage La ventana principal (stage) de la aplicación.
      * @param bundle ResourceBundle opcional para i18n.
-     * @return La carpeta del nuevo proyecto, o null si se cancela la operaciÃ³n.
+     * @return La carpeta del nuevo proyecto, o null si se cancela la operación.
      */
     public File createNewProject(Stage parentStage, ResourceBundle bundle) {
         return createNewProject(parentStage, bundle, (File) null);
@@ -1380,7 +1380,7 @@ public class FXUtils {
 
                 if (!result.isPresent()) {
                     lastProjectCreationCancelled = true;
-                    return null; // Usuario cancelÃ³
+                    return null; // Usuario canceló
                 }
 
                 String nombre = result.get().trim();
@@ -1478,10 +1478,10 @@ public class FXUtils {
                             return null;
                         }
 
-                        continue; // Reintentar eliminaciÃ³n
+                        continue; // Reintentar eliminación
                     }
                     
-                    // En este punto, la carpeta antigua fue eliminada; intentar crear una nueva a continuaciÃ³n en el flujo normal
+                    // En este punto, la carpeta antigua fue eliminada; intentar crear una nueva a continuación en el flujo normal
                 }
 
                 try {
@@ -2244,7 +2244,7 @@ public class FXUtils {
             "",
             "## Estructura",
             "- Archivo principal: `src/main.c`",
-            "- Salida de compilaciÃ³n: `out/`",
+            "- Salida de compilación: `out/`",
             "",
             "## Toolchain recomendada",
             "- z88dk (`zcc`)",
@@ -2272,7 +2272,7 @@ public class FXUtils {
             "",
             "## Estructura",
             "- Archivo principal: `src/main.c`",
-            "- Salida de compilaciÃ³n: `out/`",
+            "- Salida de compilación: `out/`",
             "",
             "## Toolchain recomendada",
             "- GBDK (`lcc`)",
@@ -2320,7 +2320,7 @@ public class FXUtils {
             "- Atari XE/XL y Commodore 64 (CC65)",
             "",
             "## Notas",
-            "- Puedes cambiar la plataforma desde la configuraciÃ³n del compilador.",
+            "- Puedes cambiar la plataforma desde la configuración del compilador.",
             ""
         );
     }
@@ -2659,8 +2659,8 @@ public class FXUtils {
 
     /**
      * Abre un proyecto existente seleccionando una carpeta.
-     * @param parentStage La ventana principal (stage) de la aplicaciÃ³n.
-     * @return La carpeta del proyecto seleccionado, o null si se cancela la operaciÃ³n.
+     * @param parentStage La ventana principal (stage) de la aplicación.
+     * @return La carpeta del proyecto seleccionado, o null si se cancela la operación.
      */
     public File openExistingProject(Stage parentStage) {
         return openExistingProject(parentStage, null);
@@ -2668,9 +2668,9 @@ public class FXUtils {
 
     /**
      * Abre un proyecto existente seleccionando una carpeta.
-     * @param parentStage La ventana principal (stage) de la aplicaciÃ³n.
+     * @param parentStage La ventana principal (stage) de la aplicación.
      * @param bundle ResourceBundle opcional para i18n.
-     * @return La carpeta del proyecto seleccionado, o null si se cancela la operaciÃ³n.
+     * @return La carpeta del proyecto seleccionado, o null si se cancela la operación.
      */
     public File openExistingProject(Stage parentStage, ResourceBundle bundle) {
         return openExistingProject(parentStage, bundle, (File) null);
@@ -2707,11 +2707,11 @@ public class FXUtils {
     }
 
     /**
-     * Maneja la acciÃ³n de crear una nueva pestaÃ±a.
-     * @param event Evento de acciÃ³n.
+     * Maneja la acción de crear una nueva pestaña.
+     * @param event Evento de acción.
      * @param newFileCounter Contador para nombrar nuevos archivos sin guardar.
-     * @param tabPane TabPane donde se aÃ±adirÃ¡ la nueva pestaÃ±a.
-     * @param tabFileMap Mapa que asocia pestaÃ±as a archivos.
+     * @param tabPane TabPane donde se añadirá la nueva pestaña.
+     * @param tabFileMap Mapa que asocia pestañas a archivos.
      * @param syntaxHighlighter Resaltador de sintaxis a utilizar.
      */
     public void onNewTab(ActionEvent event, int newFileCounter, TabPane tabPane, Map<Tab, File> tabFileMap, SyntaxHighlighter syntaxHighlighter) {

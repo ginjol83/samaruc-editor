@@ -204,17 +204,17 @@
         <items>
             <TabPane fx:id="sidebarTabPane" minWidth="180.0" maxWidth="600.0" prefWidth="220.0" tabClosingPolicy="UNAVAILABLE">
                 <tabs>
-                    <Tab text="Proyecto">
+                    <Tab fx:id="sidebarProjectTab" text="Proyecto">
                         <content>
                             <AnchorPane fx:id="projectExplorerAnchor" />
                         </content>
                     </Tab>
-                    <Tab text="Estructura">
+                    <Tab fx:id="sidebarStructureTab" text="Estructura">
                         <content>
                             <AnchorPane fx:id="structureViewAnchor" />
                         </content>
                     </Tab>
-                    <Tab text="Tareas">
+                    <Tab fx:id="sidebarTodoTab" text="Tareas">
                         <content>
                             <AnchorPane fx:id="todoViewAnchor" />
                         </content>

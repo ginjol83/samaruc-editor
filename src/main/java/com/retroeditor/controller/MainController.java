@@ -305,6 +305,17 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     @FXML private MenuItem menuItemExtractConstant;
     @FXML private MenuItem menuItemExtractFunction;
     @FXML private MenuItem menuItemTileEditor;
+    @FXML private MenuItem menuItemGoToDefinition;
+    @FXML private MenuItem menuItemSplitEditor;
+    @FXML private Menu     menuFolding;
+    @FXML private MenuItem menuItemFoldBlock;
+    @FXML private MenuItem menuItemUnfoldBlock;
+    @FXML private MenuItem menuItemGameBoyAudioEditor;
+    @FXML private MenuItem menuItemProjectStats;
+    @FXML private MenuItem menuItemBasicDialect;
+    @FXML private Tab      sidebarProjectTab;
+    @FXML private Tab      sidebarStructureTab;
+    @FXML private Tab      sidebarTodoTab;
     @FXML private MenuItem menuItemTilemapEditor;
     @FXML private MenuItem menuItemZxScreenEditor;
     @FXML private MenuItem menuItemGitHubRepos;
@@ -921,6 +932,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemExtractConstant != null) menuItemExtractConstant.setText(bundle.getString("menu.refactor.extractConstant"));
         if (menuItemExtractFunction != null) menuItemExtractFunction.setText(bundle.getString("menu.refactor.extractFunction"));
         if (menuItemTileEditor    != null) menuItemTileEditor.setText(bundle.getString("menu.tools.tileEditor"));
+        applyMenuAndPanelTexts();
         if (menuItemTilemapEditor != null) menuItemTilemapEditor.setText(bundle.getString("menu.tools.tilemapEditor"));
         if (menuItemZxScreenEditor != null) menuItemZxScreenEditor.setText(bundle.getString("menu.tools.zxScreenEditor"));
         if (menuItemPngToC != null) menuItemPngToC.setText(bundle.getString("menu.tools.pngToC"));
@@ -5074,6 +5086,30 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         }
     }
 
+    /**
+     * Textos de menús, pestañas laterales y paneles que el FXML trae en español. Se llama al
+     * arrancar y en cada cambio de idioma.
+     */
+    private void applyMenuAndPanelTexts() {
+        if (menuItemCompilarYEjecutar != null) menuItemCompilarYEjecutar.setText(msg("button.compileAndRun", "Compilar y ejecutar"));
+        if (menuItemGoToDefinition != null) menuItemGoToDefinition.setText(msg("menu.goto.definition", "Ir a definición"));
+        if (menuItemSplitEditor != null) menuItemSplitEditor.setText(msg("menu.edit.splitEditor", "Dividir vista de editor"));
+        if (menuFolding         != null) menuFolding.setText(msg("menu.edit.folding", "Plegado de código"));
+        if (menuItemFoldBlock   != null) menuItemFoldBlock.setText(msg("menu.edit.foldBlock", "Plegar bloque"));
+        if (menuItemUnfoldBlock != null) menuItemUnfoldBlock.setText(msg("menu.edit.unfoldBlock", "Desplegar bloque"));
+        if (menuItemGameBoyAudioEditor != null) menuItemGameBoyAudioEditor.setText(msg("menu.tools.audioEditor", "Editor de audio"));
+        if (menuItemProjectStats != null) menuItemProjectStats.setText(msg("main.stats.title", "Estadísticas del proyecto"));
+        if (menuItemBasicDialect != null) menuItemBasicDialect.setText(msg("menu.tools.basicDialect", "Dialecto BASIC..."));
+        if (sidebarProjectTab   != null) sidebarProjectTab.setText(msg("sidebar.project", "Proyecto"));
+        if (sidebarStructureTab != null) sidebarStructureTab.setText(msg("sidebar.structure", "Estructura"));
+        if (sidebarTodoTab      != null) sidebarTodoTab.setText(msg("sidebar.todo", "Tareas"));
+        if (btnClearConsole     != null) btnClearConsole.setTooltip(new Tooltip(msg("tooltip.console.clear", "Limpiar consola")));
+        if (btnCopyConsole      != null) btnCopyConsole.setTooltip(new Tooltip(msg("tooltip.console.copy", "Copiar consola")));
+        if (btnClearMonitor     != null) btnClearMonitor.setTooltip(new Tooltip(msg("tooltip.monitor.clear", "Limpiar monitor")));
+        if (structureViewController != null) structureViewController.setRefreshTooltip(msg("tooltip.structure.refresh", "Actualizar estructura"));
+        if (todoViewController  != null) todoViewController.setFilterPrompt(msg("todo.filter.prompt", "Filtrar..."));
+    }
+
     private void applyBundleToUI() {
         if (bundle == null) return;
         applyAiTexts();
@@ -5133,6 +5169,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemExtractConstant != null) menuItemExtractConstant.setText(bundle.getString("menu.refactor.extractConstant"));
         if (menuItemExtractFunction != null) menuItemExtractFunction.setText(bundle.getString("menu.refactor.extractFunction"));
         if (menuItemTileEditor  != null) menuItemTileEditor.setText(bundle.getString("menu.tools.tileEditor"));
+        applyMenuAndPanelTexts();
         if (menuItemPngToC  != null) menuItemPngToC.setText(bundle.getString("menu.tools.pngToC"));
         if (menuItemGitHubRepos != null) menuItemGitHubRepos.setText(bundle.getString("menu.tools.githubRepos"));
         if (menuItemGitPanel    != null) menuItemGitPanel.setText(bundle.getString("menu.git.panel"));

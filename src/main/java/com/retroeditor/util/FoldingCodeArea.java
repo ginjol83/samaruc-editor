@@ -7,16 +7,16 @@ import java.util.UUID;
 import org.fxmisc.richtext.CodeArea;
 
 /**
- * {@link CodeArea} extendido con plegado de rangos de lÃ­neas.
+ * {@link CodeArea} extendido con plegado de rangos de líneas.
  *
- * <p>RichTextFX no expone mecanismo para ocultar pÃ¡rrafos a nivel de celda, por lo
- * que el plegado se implementa sustituyendo el texto de un rango de lÃ­neas por un
- * marcador que contiene un token Ãºnico. El texto original (oculto) se conserva en
+ * <p>RichTextFX no expone mecanismo para ocultar párrafos a nivel de celda, por lo
+ * que el plegado se implementa sustituyendo el texto de un rango de líneas por un
+ * marcador que contiene un token único. El texto original (oculto) se conserva en
  * memoria y se restaura al desplegar.</p>
  *
- * <p>Los rangos se localizan siempre por su token â€” nunca por offsets â€” de modo
+ * <p>Los rangos se localizan siempre por su token — nunca por offsets — de modo
  * que las ediciones previas a un marcador no desincronizan el plegado. Si el
- * usuario borra o corrompe un marcador, la regiÃ³n asociada se descarta.</p>
+ * usuario borra o corrompe un marcador, la región asociada se descarta.</p>
  *
  * <p>Los consumidores que extraigan texto (guardar, compilar, autosave, formatear,
  * renombrar...) deben llamar a {@link #expandAll()} antes de leer el buffer para
@@ -92,7 +92,7 @@ public class FoldingCodeArea extends CodeArea {
         return new int[] { start, end };
     }
 
-    /** Desplazamiento (0-based) del inicio de la lÃ­nea dada, lÃ­neas 1-based. */
+    /** Desplazamiento (0-based) del inicio de la línea dada, líneas 1-based. */
     static int lineStartOffset(String text, int line) {
         if (text == null || line <= 1) return text == null ? 0 : 0;
         int pos = 0;
@@ -130,13 +130,13 @@ public class FoldingCodeArea extends CodeArea {
     }
 
     /**
-     * Computa el rango de sustituciÃ³n al plegar las lÃ­neas {@code startLine..endLine}
+     * Computa el rango de sustitución al plegar las líneas {@code startLine..endLine}
      * (inclusive, 1-based). El texto oculto es exactamente
-     * {@code text.substring(startOffset, endOffset)} (incluye el salto de lÃ­nea
-     * final de {@code endLine} cuando no es la Ãºltima lÃ­nea). LÃ³gica pura, sin
+     * {@code text.substring(startOffset, endOffset)} (incluye el salto de línea
+     * final de {@code endLine} cuando no es la última línea). Lógica pura, sin
      * JavaFX, para poder comprobarla en tests.
      *
-     * @return offsets de sustituciÃ³n, o {@code null} si el rango no es plegable
+     * @return offsets de sustitución, o {@code null} si el rango no es plegable
      */
 public static FoldResult computeFold(String text, int startLine, int endLine) {
         if (text == null || startLine < 1 || endLine <= startLine) return null;
@@ -146,7 +146,7 @@ public static FoldResult computeFold(String text, int startLine, int endLine) {
         return new FoldResult(start, end);
     }
 
-    /** Texto resultante de plegar, sustituyendo el rango por una Ãºnica lÃ­nea marcador. */
+    /** Texto resultante de plegar, sustituyendo el rango por una única línea marcador. */
     public static String foldToText(String text, int startLine, int endLine, String marker) {
         FoldResult res = computeFold(text, startLine, endLine);
         if (res == null) return text;
@@ -157,10 +157,10 @@ public static FoldResult computeFold(String text, int startLine, int endLine) {
     }
 
     /**
-     * Texto de la expansiÃ³n de un marcador: localiza {@code token} y sustituye la
-     * lÃ­nea que lo contiene por el texto oculto {@code hidden}. LÃ³gica pura.
+     * Texto de la expansión de un marcador: localiza {@code token} y sustituye la
+     * línea que lo contiene por el texto oculto {@code hidden}. Lógica pura.
      *
-     * @return el texto expandido, o {@code null} si el token no estÃ¡ presente
+     * @return el texto expandido, o {@code null} si el token no está presente
      */
     public static String expandToText(String text, String token, String hidden) {
         if (text == null || token == null || token.isEmpty()) return null;
@@ -181,10 +181,10 @@ public static FoldResult computeFold(String text, int startLine, int endLine) {
     }
 
     /**
-     * Pliega las lÃ­neas {@code startLine..endLine} (inclusive, 1-based) bajo un
-     * marcador Ãºnico. Si el rango solapa un plegado activo, es un no-op.
+     * Pliega las líneas {@code startLine..endLine} (inclusive, 1-based) bajo un
+     * marcador único. Si el rango solapa un plegado activo, es un no-op.
      *
-     * @return {@code true} si se aplicÃ³ el plegado
+     * @return {@code true} si se aplicó el plegado
      */
     public boolean foldRange(int startLine, int endLine, String title) {
         if (startLine < 1 || endLine <= startLine) return false;
@@ -196,7 +196,7 @@ public static FoldResult computeFold(String text, int startLine, int endLine) {
         int count = endLine - startLine + 1;
         String token = "@" + ownerToken + "-" + (++nextId);
         String label = title != null && !title.isBlank() ? title.trim() : "";
-        String marker = "â–¾ " + label + (label.isEmpty() ? "" : " ") + "[" + count + " lÃ­neas] " + token;
+        String marker = "▾ " + label + (label.isEmpty() ? "" : " ") + "[" + count + " líneas] " + token;
         String indent = leadingWhitespace(text, res.getStartOffset());
         String folded = text.substring(0, res.getStartOffset())
                 + indent + marker + "\n"
@@ -217,9 +217,9 @@ public static FoldResult computeFold(String text, int startLine, int endLine) {
     }
 
     /**
-     * Despliega la regiÃ³n cuyo marcador estÃ© mÃ¡s cercano al caret.
+     * Despliega la región cuyo marcador esté más cercano al caret.
      *
-     * @return {@code true} si se desplegÃ³ alguna regiÃ³n
+     * @return {@code true} si se desplegó alguna región
      */
     public boolean unfoldAtCaret() {
         String text = getText();
@@ -240,11 +240,11 @@ public static FoldResult computeFold(String text, int startLine, int endLine) {
     }
 
     /**
-     * Expande todas las regiones activas del Ã¡rea dada (no-op si no es una
+     * Expande todas las regiones activas del área dada (no-op si no es una
      * {@link FoldingCodeArea}). Los consumidores de texto deben invocarlo antes
      * de leer el buffer para no persistir la forma plegada.
      *
-     * @return {@code true} si el Ã¡rea era plegable y tenÃ­a regiones activas
+     * @return {@code true} si el área era plegable y tenía regiones activas
      */
     public static boolean expandAllFolds(CodeArea area) {
         return area instanceof FoldingCodeArea f && f.expandAll();

@@ -13,6 +13,11 @@ import javafx.scene.control.TextField;
 public class TodoViewController {
 
     @FXML private TextField todoFilterField;
+
+    /** Texto de ayuda del campo de filtro, en el idioma de la interfaz. */
+    public void setFilterPrompt(String text) {
+        if (todoFilterField != null) todoFilterField.setPromptText(text);
+    }
     @FXML private ListView<TodoItem> todoListView;
 
     private final java.util.List<TodoItem> allItems = new java.util.ArrayList<>();

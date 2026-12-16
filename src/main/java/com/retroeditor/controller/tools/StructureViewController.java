@@ -8,6 +8,8 @@ import com.retroeditor.service.StructureViewService.StructureSymbol;
 
 import javafx.beans.value.ChangeListener;
 import javafx.fxml.FXML;
+import javafx.scene.control.Button;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.TreeItem;
 import javafx.scene.control.TreeView;
 import org.fxmisc.richtext.CodeArea;
@@ -15,6 +17,12 @@ import org.fxmisc.richtext.CodeArea;
 public class StructureViewController {
 
     @FXML private TreeView<StructureSymbol> structureTreeView;
+    @FXML private Button btnRefreshOutline;
+
+    /** Tooltip del botón de actualizar, en el idioma de la interfaz. */
+    public void setRefreshTooltip(String text) {
+        if (btnRefreshOutline != null) btnRefreshOutline.setTooltip(new Tooltip(text));
+    }
 
     private final StructureViewService structureViewService = new StructureViewService();
     private Consumer<Integer> onSymbolSelectedCallback;
