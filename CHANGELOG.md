@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar
+## 1.3.10 - 2026-12-16
 
 ### Corregido
 - **Amstrad CPC: en la versión instalada 1.3.9 no se podía compilar nada que usara `printf`, incluida la plantilla de CPC** (`undefined symbol: writebyte`). La poda del paquete quitaba `writebyte.c`, que Samaruc compila junto a cada programa de CPC porque la librería de z88dk no lo trae. Ahora se conserva.
