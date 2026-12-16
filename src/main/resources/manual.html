@@ -381,6 +381,9 @@ mvn javafx:run</code></pre>
   <li>Los errores y advertencias se muestran con detalles de línea y archivo.</li>
 </ol>
 
+<h3 id="informe-memoria">Informe de memoria (Game Boy)</h3>
+<p>Al terminar bien una compilación de Game Boy, la consola muestra cuánto ocupa cada región: los bancos de ROM de 16 KB (<code>ROM0</code> es el fijo; <code>ROM1</code>, <code>ROM2</code>… los conmutables), la <code>WRAM</code> de 8 KB (incluye los 160 bytes que GBDK reserva para la copia de la OAM; la pila crece desde el final de esta región y no se cuenta), la <code>SRAM</code> de cartucho por banco y la <code>HRAM</code>. Si una región pasa del 90 %, aparece un aviso: es el momento de mover código o datos a otro banco (por ejemplo con <code>#pragma bank 255</code> y <code>-autobank</code>).</p>
+
 <h3 id="proyectos-varios-ficheros">Proyectos de varios ficheros</h3>
 <p>Si el proyecto tiene en su raíz un fichero <code>samaruc.json</code>, al compilar cualquiera de sus fuentes se compilan <strong>todas</strong> y se enlazan en un solo programa, sin necesidad de Makefile. Los proyectos nuevos lo crean con este contenido:</p>
 <pre><code>{

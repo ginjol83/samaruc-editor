@@ -17,6 +17,8 @@ import com.retroeditor.controller.terminal.TerminalController;
 import com.retroeditor.emulator.EmulatorLauncher;
 import com.retroeditor.model.ConfigModel;
 import com.retroeditor.service.UserActionMonitor;
+import com.retroeditor.service.build.memory.MemoryReport;
+import com.retroeditor.service.build.memory.MemoryReportService;
 import com.retroeditor.service.build.BuildArtifactService;
 import com.retroeditor.service.build.CompileCommandService;
 import com.retroeditor.service.build.CompilePlan;
@@ -64,6 +66,7 @@ public class BuildController {
     private final CpcDiskImageService cpcDiskImageService = new CpcDiskImageService();
     private final ToolchainLocator toolchains = new ToolchainLocator();
     private final CompileCommandService compileCommandService = new CompileCommandService(toolchains);
+    private final MemoryReportService memoryReportService = new MemoryReportService();
     private final CompilationRunner compilationRunner = new CompilationRunner();
     private final MakeBuildService makeBuildService = new MakeBuildService(toolchains, compileCommandService);
     private final BasicBuildService basicBuildService = new BasicBuildService(compileCommandService);
@@ -222,8 +225,32 @@ public class BuildController {
             consoleOutputArea,
             compilerOutputListener,
             null,
-            onFinish
+            exitCode -> {
+                if (exitCode == 0) {
+                    ready.memoryMap().ifPresent(map -> reportMemoryUsage(map, consoleOutputArea));
+                }
+                if (onFinish != null) {
+                    onFinish.accept(exitCode);
+                }
+            }
         );
+    }
+
+    /** Ocupación por banco/región a partir del mapa del enlazador, con aviso si alguna pasa del 90 %. */
+    private void reportMemoryUsage(CompilePlan.MemoryMap map, StyleClassedTextArea consoleOutputArea) {
+        memoryReportService.read(map).ifPresent(report -> {
+            terminalController.appendConsoleOutput(
+                msgFmt("build.memory.header", "Uso de memoria de {0}:", map.image().getName()), consoleOutputArea);
+            for (String line : report.lines()) {
+                terminalController.appendConsoleOutput("  " + line, consoleOutputArea);
+            }
+            for (MemoryReport.Region region : report.nearlyFull()) {
+                terminalController.appendConsoleOutput(
+                    msgFmt("build.memory.nearlyFull", "Aviso: {0} está al {1} % de su capacidad.",
+                        region.name(), String.valueOf(Math.round(region.fraction() * 100))),
+                    consoleOutputArea);
+            }
+        });
     }
 
     /** Escribe en la consola qué se va a compilar y dónde, igual que antes de extraer el servicio. */

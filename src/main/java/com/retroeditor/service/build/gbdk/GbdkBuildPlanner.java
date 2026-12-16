@@ -147,6 +147,8 @@ public final class GbdkBuildPlanner {
         cmd.addAll(platform.linkerFlags());
         if (options.debug()) cmd.addAll(platform.linkerDebug());
         cmd.addAll(options.linkerOptions());
+        // El .map (junto al .ihx) es para el informe de memoria; no cambia la ROM.
+        if (!options.linkerOptions().contains("-m")) cmd.add("-m");
         cmd.addAll(platform.linkerSymbols());
         for (GbdkPlatform.Library library : platform.libraries()) {
             cmd.add("-k");

@@ -30,6 +30,7 @@ class GbdkBuildPlannerTest {
     private List<String> linkWith(List<String> extraFlags, List<String> inputs) {
         java.util.ArrayList<String> cmd = new java.util.ArrayList<>(List.of(p("bin/sdldgb.exe"), "-n", "-i"));
         cmd.addAll(extraFlags);
+        cmd.add("-m"); // mapa para el informe de memoria
         cmd.addAll(List.of("-g", "_shadow_OAM=0xC000", "-g", ".STACK=0xE000", "-g", ".refresh_OAM=0xFF80",
             "-b", "_DATA=0xC0A0", "-b", "_CODE=0x0200",
             "-k", p("lib/sm83") + File.separator, "-l", "sm83.lib",

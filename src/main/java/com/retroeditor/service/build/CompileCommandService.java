@@ -495,7 +495,9 @@ public final class CompileCommandService {
                     objDir = new File(outputDir, "obj");
                     commands = planner.plan(unit.primary(), rom, objDir, options.get());
                 }
-                return new CompilePlan.Ready(commands, workingDirectory, outputDir, Optional.empty(), List.of(objDir));
+                File map = new File(outputDir, unit.baseName() + ".map");
+                return new CompilePlan.Ready(commands, workingDirectory, outputDir, Optional.empty(), List.of(objDir),
+                    Optional.of(new CompilePlan.MemoryMap(CompilePlan.MapFormat.GAME_BOY, map, rom)));
             }
         }
 

@@ -16,17 +16,25 @@ public sealed interface CompilePlan {
      * @param outputDirectory  carpeta {@code out/} donde se deja el resultado
      * @param nativeBuild      detalle de la compilación nativa con gcc, si lo es
      * @param extraDirectories carpetas que deben existir antes de ejecutar (además de {@code outputDirectory})
+     * @param memoryMap        mapa del enlazador del que sacar el informe de memoria, si lo genera
      */
     record Ready(List<List<String>> commands,
                  File workingDirectory,
                  File outputDirectory,
                  Optional<NativeBuild> nativeBuild,
-                 List<File> extraDirectories) implements CompilePlan {
+                 List<File> extraDirectories,
+                 Optional<MemoryMap> memoryMap) implements CompilePlan {
         public Ready {
             commands = commands.stream().map(List::copyOf).toList();
             Objects.requireNonNull(outputDirectory, "outputDirectory");
             nativeBuild = nativeBuild != null ? nativeBuild : Optional.empty();
             extraDirectories = extraDirectories != null ? List.copyOf(extraDirectories) : List.of();
+            memoryMap = memoryMap != null ? memoryMap : Optional.empty();
+        }
+
+        public Ready(List<List<String>> commands, File workingDirectory, File outputDirectory,
+                     Optional<NativeBuild> nativeBuild, List<File> extraDirectories) {
+            this(commands, workingDirectory, outputDirectory, nativeBuild, extraDirectories, Optional.empty());
         }
 
         public Ready(List<List<String>> commands, File workingDirectory, File outputDirectory,
@@ -45,6 +53,27 @@ public sealed interface CompilePlan {
     record NativeBuild(String compiler, File outputFile, List<File> changedSources) {
         public NativeBuild {
             changedSources = List.copyOf(changedSources);
+        }
+    }
+
+    /** Formatos de mapa del enlazador que Samaruc sabe leer. */
+    enum MapFormat {
+        /** {@code sdldgb -m} de GBDK (Game Boy). */
+        GAME_BOY
+    }
+
+    /**
+     * Mapa que deja el enlazador y programa al que corresponde.
+     *
+     * @param format formato del mapa
+     * @param map    fichero {@code .map}
+     * @param image  ROM o programa generado
+     */
+    record MemoryMap(MapFormat format, File map, File image) {
+        public MemoryMap {
+            Objects.requireNonNull(format, "format");
+            Objects.requireNonNull(map, "map");
+            Objects.requireNonNull(image, "image");
         }
     }
 

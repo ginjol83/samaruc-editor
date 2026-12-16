@@ -3,6 +3,7 @@
 ## Sin publicar
 
 ### Añadido
+- **Informe de memoria de Game Boy tras compilar**: la consola muestra lo que ocupa cada banco de ROM (ROM0, ROM1…), WRAM, SRAM y HRAM, con una barra y el porcentaje, y avisa si alguno pasa del 90 %. Sale del `.map` que el driver pide al enlazador (no cambia la ROM). Con `lcc` no aparece.
 - **Proyectos de varios ficheros sin Makefile**: con un `samaruc.json` en la raíz (`{"name": "mijuego", "sources": ["src"]}`), compilar cualquiera de sus fuentes compila y enlaza todas las de `sources` (`.c`, `.s`, `.asm`, también en subcarpetas) en `out/<name>`, y *Ejecutar* abre ese programa. Funciona en todas las plataformas retro (GBDK, z88dk y cc65). En Game Boy solo se recompilan los fuentes que cambiaron, o todos si cambia una cabecera o las opciones. Los proyectos nuevos (salvo Makefile y BASIC) lo crean; un fichero fuera de `sources` se sigue compilando solo.
 
 ### Cambiado

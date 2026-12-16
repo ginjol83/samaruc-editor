@@ -24,13 +24,13 @@ import com.retroeditor.model.ConfigModel;
  * Compilación real para los tests de integración: prepara el plan con
  * {@link CompileCommandService} y lo ejecuta con {@link CompilationRunner}, como el botón Compilar.
  */
-final class RealBuild {
+public final class RealBuild {
 
     static final long TIMEOUT_SECONDS = 180;
 
     /** Resultado: código de salida, salida del compilador y plan ejecutado. */
-    record Result(int exitCode, List<String> output, CompilePlan.Ready plan) {
-        String describe() {
+    public record Result(int exitCode, List<String> output, CompilePlan.Ready plan) {
+        public String describe() {
             StringBuilder sb = new StringBuilder();
             for (List<String> command : plan.commands()) {
                 sb.append("> ").append(CompileCommandService.formatCommandForDisplay(command)).append('\n');
@@ -49,7 +49,7 @@ final class RealBuild {
      * Raíz con {@code libs/devkits}: {@code -Dsamaruc.toolchains.root} o la del proyecto.
      * Sin devkits el test se omite, salvo que la raíz se haya pedido expresamente (CI de release).
      */
-    static Path toolchainsRoot() {
+    public static Path toolchainsRoot() {
         Assumptions.assumeTrue(System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win"),
             "los devkits integrados son ejecutables de Windows");
         String explicitRoot = System.getProperty("samaruc.toolchains.root");
@@ -62,7 +62,7 @@ final class RealBuild {
     }
 
     /** Configuración sin rutas propias (usa los devkits integrados) más {@code settings}. */
-    static ConfigModel config(Map<String, String> settings) {
+    public static ConfigModel config(Map<String, String> settings) {
         ConfigModel config = new ConfigModel();
         config.setConfigProperty("spectrum_bin", "");
         config.setConfigProperty("cc65_bin", "");
@@ -70,7 +70,7 @@ final class RealBuild {
         return config;
     }
 
-    static Result run(Path toolchainsRoot, File source, File projectDir, ConfigModel config, String compiler)
+    public static Result run(Path toolchainsRoot, File source, File projectDir, ConfigModel config, String compiler)
             throws IOException, InterruptedException {
         ToolchainLocator toolchains = new ToolchainLocator(toolchainsRoot, true, null);
         CompilePlan plan = new CompileCommandService(toolchains).plan(source, projectDir, config, compiler);
