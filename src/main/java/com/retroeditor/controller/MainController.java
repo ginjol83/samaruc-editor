@@ -341,6 +341,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     @FXML private MenuItem menuItemSelectAllOccurrences;
     @FXML private MenuItem menuItemColumnSelectionHint;
     @FXML private Menu menuBookmarks;
+    @FXML private MenuItem menuItemToggleComment;
     @FXML private MenuItem menuItemExpandSelection;
     @FXML private MenuItem menuItemShrinkSelection;
     @FXML private Menu menuTransform;
@@ -559,6 +560,9 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private static final KeyCombination ACCEL_MOVE_UP      = new KeyCodeCombination(KeyCode.UP, KeyCombination.ALT_DOWN);
     private static final KeyCombination ACCEL_MOVE_DOWN    = new KeyCodeCombination(KeyCode.DOWN, KeyCombination.ALT_DOWN);
     private static final KeyCombination ACCEL_TOGGLE_COMMENT = new KeyCodeCombination(KeyCode.SLASH, KeyCombination.CONTROL_DOWN);
+    // En el teclado espanol la "/" es Shift+7: Ctrl+/ llega como Ctrl+Shift+7.
+    private static final KeyCombination ACCEL_TOGGLE_COMMENT_ES = new KeyCodeCombination(KeyCode.DIGIT7, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
+    private static final KeyCombination ACCEL_TOGGLE_COMMENT_NUMPAD = new KeyCodeCombination(KeyCode.DIVIDE, KeyCombination.CONTROL_DOWN);
     private static final KeyCombination ACCEL_AUTO_COMPLETE = new KeyCodeCombination(KeyCode.SPACE, KeyCombination.CONTROL_DOWN);
     private static final KeyCombination ACCEL_FORMAT_CODE   = new KeyCodeCombination(KeyCode.L, KeyCombination.CONTROL_DOWN, KeyCombination.ALT_DOWN);
     private static final KeyCombination ACCEL_WORD_WRAP     = new KeyCodeCombination(KeyCode.Z, KeyCombination.ALT_DOWN);
@@ -2985,6 +2989,12 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     @FXML
     private void onSelectAllOccurrences(ActionEvent event) {
         MultiSelection.of(focusedCodeArea()).ifPresent(MultiSelection::selectAllOccurrences);
+    }
+
+    @FXML
+    private void onToggleComment(ActionEvent event) {
+        TabPane pane = paneForTab(focusedEditorTab());
+        editOptionsController.toggleLineComments(pane != null ? pane : tabPane);
     }
 
     @FXML
@@ -5682,6 +5692,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemToggleBookmark != null) menuItemToggleBookmark.setText(msg("menu.edit.bookmarks.toggle", "Poner/quitar marcador"));
         if (menuItemNextBookmark != null) menuItemNextBookmark.setText(msg("menu.edit.bookmarks.next", "Siguiente marcador"));
         if (menuItemPreviousBookmark != null) menuItemPreviousBookmark.setText(msg("menu.edit.bookmarks.previous", "Marcador anterior"));
+        if (menuItemToggleComment != null) menuItemToggleComment.setText(msg("menu.edit.toggleComment", "Comentar/descomentar líneas"));
         if (menuItemExpandSelection != null) menuItemExpandSelection.setText(msg("menu.edit.expandSelection", "Ampliar selección"));
         if (menuItemShrinkSelection != null) menuItemShrinkSelection.setText(msg("menu.edit.shrinkSelection", "Reducir selección"));
         if (menuTransform != null) menuTransform.setText(msg("menu.edit.transform", "Transformar"));
@@ -6747,6 +6758,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         commands.add(new CommandPalette.Entry(msg("menu.edit.bookmarks.toggle", "Poner/quitar marcador"), h, () -> onToggleBookmark(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.bookmarks.next", "Siguiente marcador"), h, () -> onNextBookmark(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.bookmarks.previous", "Marcador anterior"), h, () -> onPreviousBookmark(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.toggleComment", "Comentar/descomentar líneas"), h, () -> onToggleComment(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.expandSelection", "Ampliar selección"), h, () -> onExpandSelection(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.shrinkSelection", "Reducir selección"), h, () -> onShrinkSelection(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.transform.upper", "A mayúsculas"), h, () -> onUpperCase(null)));
@@ -6883,7 +6895,9 @@ public class MainController implements ProjectContextPort, FileOpenPort {
 
         scene.getAccelerators().put(ACCEL_MOVE_UP, () -> editOptionsController.moveLinesUp(tabPane));
         scene.getAccelerators().put(ACCEL_MOVE_DOWN, () -> editOptionsController.moveLinesDown(tabPane));
-        scene.getAccelerators().put(ACCEL_TOGGLE_COMMENT, () -> editOptionsController.toggleLineComments(tabPane));
+        scene.getAccelerators().put(ACCEL_TOGGLE_COMMENT, () -> onToggleComment(null));
+        scene.getAccelerators().put(ACCEL_TOGGLE_COMMENT_ES, () -> onToggleComment(null));
+        scene.getAccelerators().put(ACCEL_TOGGLE_COMMENT_NUMPAD, () -> onToggleComment(null));
         scene.getAccelerators().put(ACCEL_AUTO_COMPLETE, () -> editOptionsController.showAutoComplete(tabPane));
         scene.getAccelerators().put(ACCEL_FORMAT_CODE, () -> onFormatCode(null));
         scene.getAccelerators().put(ACCEL_WORD_WRAP, this::toggleWordWrap);
@@ -6927,6 +6941,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemToggleBookmark != null) menuItemToggleBookmark.setAccelerator(ACCEL_TOGGLE_BOOKMARK);
         if (menuItemNextBookmark != null) menuItemNextBookmark.setAccelerator(ACCEL_NEXT_BOOKMARK);
         if (menuItemPreviousBookmark != null) menuItemPreviousBookmark.setAccelerator(ACCEL_PREV_BOOKMARK);
+        if (menuItemToggleComment != null) menuItemToggleComment.setAccelerator(ACCEL_TOGGLE_COMMENT);
         if (menuItemExpandSelection != null) menuItemExpandSelection.setAccelerator(ACCEL_EXPAND_SELECTION);
         if (menuItemShrinkSelection != null) menuItemShrinkSelection.setAccelerator(ACCEL_SHRINK_SELECTION);
         if (menuItemUpperCase != null) menuItemUpperCase.setAccelerator(ACCEL_UPPER_CASE);

@@ -21,6 +21,7 @@
 - Las guías, la regla, los espacios y la limpieza se configuran en *Configuración → Apariencia*; las guías y los espacios también se activan desde el menú *Ver*.
 
 ### Corregido
+- **Comentar/descomentar líneas no tenía atajo usable en teclados españoles**: `Ctrl+/` no se puede pulsar porque la `/` es `Shift+7`. Ahora también funcionan `Ctrl+Shift+7` y `Ctrl+/` del teclado numérico, y la acción tiene entrada en el menú *Editar* y en la paleta de comandos.
 - **Con varios cursores, escribir un paréntesis, corchete o comilla** podía añadir un par de más en el cursor principal (el autocierre actuaba además del multicursor).
 
 ## 1.3.11 - 2026-12-21
