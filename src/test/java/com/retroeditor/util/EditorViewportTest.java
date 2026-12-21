@@ -24,6 +24,9 @@ class EditorViewportTest {
         } catch (IllegalStateException ignored) {
             // Toolkit already initialized
         }
+        // Estas pruebas cierran ventanas: sin esto, al cerrar la ultima JavaFX se apaga
+        // y los runLater de las clases de prueba siguientes no llegan a ejecutarse.
+        Platform.setImplicitExit(false);
     }
 
     @Test
