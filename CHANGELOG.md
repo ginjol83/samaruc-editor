@@ -17,8 +17,9 @@
 - **Guías de sangría**: líneas verticales finas en cada nivel de sangría (activadas por defecto).
 - **Regla de columna** opcional: una línea vertical en la columna que se elija, por ejemplo 80, o 32 para el ancho de pantalla del Spectrum.
 - **Mostrar espacios en blanco** (opcional): un punto por espacio y una flecha por tabulador.
+- **Resaltar las apariciones** de la palabra del cursor (solo palabras completas) o del texto seleccionado en la parte visible del editor. Activado por defecto; se quita en *Configuración → Apariencia* o en el menú *Ver*.
 - **Limpieza opcional al guardar**: quitar los espacios del final de las líneas y terminar el archivo con un salto de línea. Están desactivadas por defecto; se hace en el propio editor, sin mover el cursor y en un solo paso de deshacer.
-- Las guías, la regla, los espacios y la limpieza se configuran en *Configuración → Apariencia*; las guías y los espacios también se activan desde el menú *Ver*.
+- Las guías, la regla, los espacios, el resaltado de apariciones y la limpieza se configuran en *Configuración → Apariencia*; las guías, los espacios y el resaltado también se activan desde el menú *Ver*.
 
 ### Corregido
 - **Comentar/descomentar líneas no tenía atajo usable en teclados españoles**: `Ctrl+/` no se puede pulsar porque la `/` es `Shift+7`. Ahora también funcionan `Ctrl+Shift+7` y `Ctrl+/` del teclado numérico, y la acción tiene entrada en el menú *Editar* y en la paleta de comandos.

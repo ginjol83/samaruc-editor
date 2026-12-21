@@ -156,6 +156,7 @@ public class ConfigController {
     @FXML private Spinner<Integer> spEditorZoom;
     @FXML private CheckBox         chkIndentGuides;
     @FXML private CheckBox         chkShowWhitespace;
+    @FXML private CheckBox         chkHighlightOccurrences;
     @FXML private Label            lblColumnRuler;
     @FXML private Spinner<Integer> spColumnRuler;
     @FXML private CheckBox         chkTrimTrailingWhitespace;
@@ -596,6 +597,7 @@ public class ConfigController {
         }
         if (chkIndentGuides != null) chkIndentGuides.setSelected(configModel.isIndentGuides());
         if (chkShowWhitespace != null) chkShowWhitespace.setSelected(configModel.isShowWhitespace());
+        if (chkHighlightOccurrences != null) chkHighlightOccurrences.setSelected(configModel.isHighlightOccurrences());
         if (spColumnRuler != null && spColumnRuler.getValueFactory() != null) {
             spColumnRuler.getValueFactory().setValue(configModel.getColumnRuler());
         }
@@ -2658,6 +2660,7 @@ public class ConfigController {
         }
         if (chkIndentGuides != null) configModel.setIndentGuides(chkIndentGuides.isSelected());
         if (chkShowWhitespace != null) configModel.setShowWhitespace(chkShowWhitespace.isSelected());
+        if (chkHighlightOccurrences != null) configModel.setHighlightOccurrences(chkHighlightOccurrences.isSelected());
         if (spColumnRuler != null && spColumnRuler.getValue() != null) {
             configModel.setColumnRuler(spColumnRuler.getValue());
         }
@@ -3057,6 +3060,7 @@ public class ConfigController {
         if (chkWrapLines != null) chkWrapLines.setText(bundle.containsKey("config.appearance.word_wrap") ? bundle.getString("config.appearance.word_wrap") : "Ajustar líneas al ancho del editor");
         if (chkIndentGuides != null) chkIndentGuides.setText(bundle.containsKey("config.appearance.indent_guides") ? bundle.getString("config.appearance.indent_guides") : "Mostrar gu\u00edas de sangr\u00eda");
         if (chkShowWhitespace != null) chkShowWhitespace.setText(bundle.containsKey("config.appearance.show_whitespace") ? bundle.getString("config.appearance.show_whitespace") : "Mostrar espacios en blanco");
+        if (chkHighlightOccurrences != null) chkHighlightOccurrences.setText(bundle.containsKey("config.appearance.highlight_occurrences") ? bundle.getString("config.appearance.highlight_occurrences") : "Resaltar las apariciones de la palabra del cursor");
         if (lblColumnRuler != null) lblColumnRuler.setText(bundle.containsKey("config.appearance.column_ruler") ? bundle.getString("config.appearance.column_ruler") : "Regla en la columna (0 = sin regla):");
         if (chkTrimTrailingWhitespace != null) chkTrimTrailingWhitespace.setText(bundle.containsKey("config.appearance.trim_trailing_whitespace") ? bundle.getString("config.appearance.trim_trailing_whitespace") : "Al guardar, quitar los espacios del final de las l\u00edneas");
         if (chkInsertFinalNewline != null) chkInsertFinalNewline.setText(bundle.containsKey("config.appearance.insert_final_newline") ? bundle.getString("config.appearance.insert_final_newline") : "Al guardar, terminar el archivo con un salto de l\u00ednea");

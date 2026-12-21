@@ -1,11 +1,15 @@
 package com.retroeditor.util;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import org.fxmisc.flowless.VirtualizedScrollPane;
 import org.fxmisc.richtext.CodeArea;
 
 import com.retroeditor.service.IndentGuideService;
+import com.retroeditor.service.MultiRangeEditService;
+import com.retroeditor.service.OccurrenceHighlightService;
 
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
@@ -34,20 +38,30 @@ public final class EditorGuides {
     private static final Color GUIDE_COLOR = Color.rgb(128, 128, 128, 0.25);
 
     private static final Color WHITESPACE_COLOR = Color.rgb(128, 128, 128, 0.55);
+    private static final Color OCCURRENCE_FILL = Color.rgb(128, 128, 128, 0.20);
+    private static final Color OCCURRENCE_BORDER = Color.rgb(128, 128, 128, 0.50);
+    /** Apariciones que se pintan como mucho (solo las visibles). */
+    private static final int MAX_OCCURRENCES = 300;
 
     /**
-     * Que se dibuja: columna de la regla (0 = sin regla), guias de sangria y
-     * espacios en blanco (un punto por espacio y una flecha por tabulador).
+     * Que se dibuja: columna de la regla (0 = sin regla), guias de sangria,
+     * espacios en blanco (un punto por espacio y una flecha por tabulador) y
+     * las apariciones de la palabra del cursor o del texto seleccionado.
      */
-    public record Settings(int rulerColumn, boolean indentGuides, boolean showWhitespace) {
-        public static final Settings NONE = new Settings(0, false, false);
+    public record Settings(int rulerColumn, boolean indentGuides, boolean showWhitespace,
+                           boolean highlightOccurrences) {
+        public static final Settings NONE = new Settings(0, false, false, false);
 
         public Settings(int rulerColumn, boolean indentGuides) {
-            this(rulerColumn, indentGuides, false);
+            this(rulerColumn, indentGuides, false, false);
+        }
+
+        public Settings(int rulerColumn, boolean indentGuides, boolean showWhitespace) {
+            this(rulerColumn, indentGuides, showWhitespace, false);
         }
 
         boolean isEmpty() {
-            return rulerColumn <= 0 && !indentGuides && !showWhitespace;
+            return rulerColumn <= 0 && !indentGuides && !showWhitespace && !highlightOccurrences;
         }
     }
 
@@ -76,6 +90,12 @@ public final class EditorGuides {
         area.wrapTextProperty().addListener((obs, a, b) -> scheduleRefresh());
         area.plainTextChanges().subscribe(change -> scheduleRefresh());
         area.sceneProperty().addListener((obs, a, b) -> scheduleRefresh());
+        area.caretPositionProperty().addListener((obs, a, b) -> {
+            if (settings.highlightOccurrences()) scheduleRefresh();
+        });
+        area.selectionProperty().addListener((obs, a, b) -> {
+            if (settings.highlightOccurrences()) scheduleRefresh();
+        });
     }
 
     /**
@@ -130,6 +150,7 @@ public final class EditorGuides {
         double height = overlay.getHeight();
         double leftLimit = metrics.textStartX() - origin.getX();
 
+        if (settings.highlightOccurrences()) drawOccurrences(origin, leftLimit);
         if (settings.showWhitespace()) {
             whitespaceCanvas.setWidth(overlay.getWidth());
             whitespaceCanvas.setHeight(height);
@@ -145,6 +166,46 @@ public final class EditorGuides {
                 ruler.setStroke(RULER_COLOR);
                 overlay.getChildren().add(ruler);
             }
+        }
+    }
+
+    private void drawOccurrences(Point2D origin, double leftLimit) {
+        int caretLine = area.getCurrentParagraph();
+        if (caretLine < 0 || caretLine >= area.getParagraphs().size()) return;
+        String selected = area.getSelection().getLength() > 0 ? area.getSelectedText() : null;
+        Optional<OccurrenceHighlightService.Needle> needle = OccurrenceHighlightService.needleAt(
+            area.getParagraph(caretLine).getText(), area.getCaretColumn(), selected);
+        if (needle.isEmpty()) return;
+
+        List<Bounds> found = new ArrayList<>();
+        int visible = area.getVisibleParagraphs().size();
+        for (int v = 0; v < visible && found.size() < MAX_OCCURRENCES; v++) {
+            int paragraph = area.visibleParToAllParIndex(v);
+            String text = area.getParagraph(paragraph).getText();
+            if (!text.contains(needle.get().text())) continue;
+            int lineStart = area.getAbsolutePosition(paragraph, 0);
+            for (MultiRangeEditService.Range range
+                    : MultiRangeEditService.allOccurrences(text, needle.get().text(), needle.get().wholeWord())) {
+                area.getCharacterBoundsOnScreen(lineStart + range.start(), lineStart + range.end())
+                    .ifPresent(found::add);
+                if (found.size() >= MAX_OCCURRENCES) break;
+            }
+        }
+        // Una sola aparicion (la del cursor) no aporta nada y solo ensucia.
+        if (found.size() < 2) return;
+        for (Bounds bounds : found) {
+            double x = bounds.getMinX() - origin.getX();
+            double maxX = bounds.getMaxX() - origin.getX();
+            if (maxX < leftLimit) continue;
+            x = Math.max(x, leftLimit);
+            Rectangle box = new Rectangle(x, bounds.getMinY() - origin.getY(), maxX - x, bounds.getHeight());
+            box.getStyleClass().add("editor-occurrence");
+            box.setArcWidth(3);
+            box.setArcHeight(3);
+            box.setFill(OCCURRENCE_FILL);
+            box.setStroke(OCCURRENCE_BORDER);
+            box.setStrokeWidth(0.75);
+            overlay.getChildren().add(box);
         }
     }
 

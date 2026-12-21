@@ -111,6 +111,40 @@ class EditorGuidesTest {
         });
     }
 
+    @Test
+    void highlightsTheOtherOccurrencesOfTheWordAtTheCaret() throws Exception {
+        runOnFx(() -> {
+            CodeArea area = new CodeArea("int count;\ncount = count + 1;\nint counter;");
+            area.setStyle("-fx-font-family: \"Monospaced\"; -fx-font-size: 14px;");
+            VirtualizedScrollPane<CodeArea> scroll = new VirtualizedScrollPane<>(area);
+            StackPane root = (StackPane) EditorGuides.wrap(scroll, new EditorGuides.Settings(0, false, false, true));
+            Stage stage = new Stage();
+            stage.setScene(new Scene(root, 400, 160));
+            try {
+                stage.show();
+                pump(root);
+                area.moveTo(6);
+                EditorGuides guides = EditorGuides.of(area).orElseThrow();
+                guides.refresh();
+
+                Pane overlay = (Pane) root.getChildren().get(1);
+                List<javafx.scene.shape.Rectangle> boxes = overlay.getChildren().stream()
+                    .filter(node -> node.getStyleClass().contains("editor-occurrence"))
+                    .map(javafx.scene.shape.Rectangle.class::cast)
+                    .toList();
+                // "count" en la linea 1 y dos veces en la 2; "counter" no cuenta.
+                assertEquals(3, boxes.size());
+
+                area.moveTo(area.getText().indexOf("1;"));
+                guides.refresh();
+                assertTrue(overlay.getChildren().stream()
+                    .noneMatch(node -> node.getStyleClass().contains("editor-occurrence")));
+            } finally {
+                stage.close();
+            }
+        });
+    }
+
     private static SnapshotParameters transparent() {
         SnapshotParameters params = new SnapshotParameters();
         params.setFill(Color.TRANSPARENT);

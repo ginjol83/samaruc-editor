@@ -511,6 +511,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private CheckMenuItem viewWordWrapItem;
     private CheckMenuItem viewIndentGuidesItem;
     private CheckMenuItem viewWhitespaceItem;
+    private CheckMenuItem viewOccurrencesItem;
     private MenuItem viewZoomInItem;
     private MenuItem viewZoomOutItem;
     private MenuItem viewZoomResetItem;
@@ -712,6 +713,8 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         configModel.indentGuidesProperty().addListener((obs, oldV, newV) ->
             Platform.runLater(this::applyEditorGuides));
         configModel.showWhitespaceProperty().addListener((obs, oldV, newV) ->
+            Platform.runLater(this::applyEditorGuides));
+        configModel.highlightOccurrencesProperty().addListener((obs, oldV, newV) ->
             Platform.runLater(this::applyEditorGuides));
 
         buildController.compilationRunningProperty().addListener((obs, wasRunning, isRunning) -> updateCompileStatusUI());
@@ -5862,13 +5865,15 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         addViewToggle("indent_guides", viewIndentGuidesItem, this::applyEditorGuides, null, true);
         viewWhitespaceItem = new CheckMenuItem();
         addViewToggle("show_whitespace", viewWhitespaceItem, this::applyEditorGuides, null, false);
+        viewOccurrencesItem = new CheckMenuItem();
+        addViewToggle("highlight_occurrences", viewOccurrencesItem, this::applyEditorGuides, null, true);
         viewZoomInItem = new MenuItem();
         viewZoomOutItem = new MenuItem();
         viewZoomResetItem = new MenuItem();
         viewZoomInItem.setOnAction(e -> changeEditorZoom(10));
         viewZoomOutItem.setOnAction(e -> changeEditorZoom(-10));
         viewZoomResetItem.setOnAction(e -> resetEditorZoom());
-        menuVer.getItems().addAll(viewWordWrapItem, viewIndentGuidesItem, viewWhitespaceItem);
+        menuVer.getItems().addAll(viewWordWrapItem, viewIndentGuidesItem, viewWhitespaceItem, viewOccurrencesItem);
         menuVer.getItems().add(new SeparatorMenuItem());
         menuVer.getItems().addAll(viewZoomInItem, viewZoomOutItem, viewZoomResetItem);
         menuVer.getItems().add(new SeparatorMenuItem());
@@ -6048,6 +6053,9 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (viewWhitespaceItem != null && viewWhitespaceItem.isSelected() != configModel.isShowWhitespace()) {
             viewWhitespaceItem.setSelected(configModel.isShowWhitespace());
         }
+        if (viewOccurrencesItem != null && viewOccurrencesItem.isSelected() != configModel.isHighlightOccurrences()) {
+            viewOccurrencesItem.setSelected(configModel.isHighlightOccurrences());
+        }
         fxUtils.applyEditorGuides(tabPane, secondaryTabPane);
     }
 
@@ -6135,6 +6143,9 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         }
         if (viewIndentGuidesItem != null) {
             viewIndentGuidesItem.setText(msg("config.appearance.indent_guides", "Mostrar guías de sangría"));
+        }
+        if (viewOccurrencesItem != null) {
+            viewOccurrencesItem.setText(msg("config.appearance.highlight_occurrences", "Resaltar las apariciones de la palabra del cursor"));
         }
         if (viewWhitespaceItem != null) {
             viewWhitespaceItem.setText(msg("config.appearance.show_whitespace", "Mostrar espacios en blanco"));
