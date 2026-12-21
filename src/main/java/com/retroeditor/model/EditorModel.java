@@ -12,11 +12,14 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.retroeditor.service.FileFormat;
 import com.retroeditor.service.LineEndings;
 import com.retroeditor.service.UserActionMonitor;
 
@@ -36,6 +39,27 @@ public class EditorModel {
     private final Map<File, Charset> fileCharsets = new HashMap<>();
     /** Final de linea original de cada archivo; el contenido se guarda en memoria con {@code \n}. */
     private final Map<File, LineEndings> fileLineEndings = new HashMap<>();
+    private final List<Consumer<File>> formatListeners = new CopyOnWriteArrayList<>();
+
+    /**
+     * Avisa a {@code listener} cada vez que cambia el formato (codificacion o
+     * final de linea) de un archivo: al abrirlo, guardarlo, renombrarlo o cerrarlo.
+     * Se invoca en el hilo que hizo la operacion.
+     */
+    public void addFormatListener(Consumer<File> listener) {
+        if (listener != null) formatListeners.add(listener);
+    }
+
+    /** Codificacion y final de linea de {@code file} (UTF-8 y LF si no se conoce). */
+    public FileFormat getFormat(File file) {
+        return new FileFormat(getCharset(file), getLineEndings(file));
+    }
+
+    private void fireFormatChanged(File file) {
+        for (Consumer<File> listener : formatListeners) {
+            listener.accept(file);
+        }
+    }
 
     /**
      * Abre un archivo y carga su contenido en el modelo.
@@ -53,6 +77,7 @@ public class EditorModel {
 
         putContent(file, decoded.content());
         fileCharsets.put(file, decoded.charset());
+        fireFormatChanged(file);
         UserActionMonitor.fileOpened(file.getName(), file.length());
     }
 
@@ -64,6 +89,7 @@ public class EditorModel {
         byte[] bytes = Files.readAllBytes(file.toPath());
         putContent(file, new String(bytes, StandardCharsets.ISO_8859_1));
         fileCharsets.put(file, StandardCharsets.ISO_8859_1);
+        fireFormatChanged(file);
         UserActionMonitor.fileOpened(file.getName(), file.length());
     }
 
@@ -75,6 +101,7 @@ public class EditorModel {
         fileContents.put(file, "");
         fileCharsets.put(file, StandardCharsets.UTF_8);
         fileLineEndings.put(file, LineEndings.LF);
+        fireFormatChanged(file);
         UserActionMonitor.fileCreated(file.getAbsolutePath());
     }
 
@@ -106,6 +133,7 @@ public class EditorModel {
         fileContents.put(target, normalized);
         fileCharsets.put(target, charset);
         fileLineEndings.put(target, lineEndings);
+        fireFormatChanged(target);
         UserActionMonitor.fileSaved(target.getName(), content.length());
     }
 
@@ -165,6 +193,7 @@ public class EditorModel {
         fileContents.remove(file);
         fileCharsets.remove(file);
         fileLineEndings.remove(file);
+        fireFormatChanged(file);
         UserActionMonitor.fileClosed(file.getName());
     }
 
@@ -187,6 +216,7 @@ public class EditorModel {
         if (lineEndings != null) {
             fileLineEndings.put(renamedFile, lineEndings);
         }
+        fireFormatChanged(renamedFile);
     }
 
     private record Decoded(String content, Charset charset) {

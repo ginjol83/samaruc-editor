@@ -166,5 +166,29 @@ class EditorModelTest {
         Assertions.assertEquals("a\nb\nc\n", Files.readString(existing, StandardCharsets.UTF_8));
         Assertions.assertEquals("x\ny\n", Files.readString(created, StandardCharsets.UTF_8));
     }
+
+    /**
+     * The format shown in the status bar follows open/save, and listeners hear about each change.
+     */
+    @Test
+    void formatIsReportedAndListenersAreNotifiedOnOpenAndSave() throws IOException {
+        EditorModel model = new EditorModel();
+        java.util.List<java.io.File> notified = new java.util.ArrayList<>();
+        model.addFormatListener(notified::add);
+        Path filePath = tempDir.resolve("legacy.c");
+        Files.write(filePath, "cami\u00F3n\r\n".getBytes(Charset.forName("windows-1252")));
+
+        model.openFile(filePath.toFile());
+        com.retroeditor.service.FileFormat format = model.getFormat(filePath.toFile());
+        Assertions.assertEquals("windows-1252", format.charsetLabel());
+        Assertions.assertEquals("CRLF", format.lineEndings().label());
+
+        model.saveFile(filePath.toFile(), "cami\u00F3n \u2603\n");
+        Assertions.assertEquals("UTF-8", model.getFormat(filePath.toFile()).charsetLabel());
+        Assertions.assertEquals(java.util.List.of(filePath.toFile(), filePath.toFile()), notified);
+
+        Assertions.assertEquals(com.retroeditor.service.FileFormat.DEFAULT,
+            model.getFormat(tempDir.resolve("unknown.c").toFile()));
+    }
 }
 

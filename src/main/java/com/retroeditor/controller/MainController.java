@@ -74,6 +74,8 @@ import com.retroeditor.service.SnippetService;
 import com.retroeditor.service.SnippetRepository;
 import com.retroeditor.service.ExternalFileChangeMonitor;
 import com.retroeditor.service.ExternalFileChangeService;
+import com.retroeditor.service.FileFormat;
+import com.retroeditor.service.IndentationService;
 import com.retroeditor.service.LocalHistoryService;
 import com.retroeditor.service.AutoSaveService;
 import com.retroeditor.service.TodoScanService;
@@ -279,6 +281,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     @FXML private Label lblFooter;
     @FXML private Label lblCompileStatus;
     @FXML private Label lblCursorPos;
+    @FXML private Label lblFileFormat;
     @FXML private Label lblGitBranch;
     @FXML private Label lblOpStatus;
     @FXML private Label lblExternalChange;
@@ -667,6 +670,12 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                     structureViewController.setActiveCodeArea(fxUtils.getCurrentCodeArea(tabPane));
                 }
                 fxUtils.updateCursorStatus(tabPane);
+                // El fichero se asocia a la pestaña justo después de seleccionarla al abrir.
+                Platform.runLater(this::updateFileFormatStatus);
+            });
+            editorModel.addFormatListener(file -> {
+                if (Platform.isFxApplicationThread()) updateFileFormatStatus();
+                else Platform.runLater(this::updateFileFormatStatus);
             });
 
             // Listener para cuando se cierran pestañas
@@ -988,6 +997,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (lblCursorPos != null) {
             fxUtils.setCursorStatusLabel(lblCursorPos);
         }
+        updateFileFormatStatus();
 
         installDebugMenu();
         updateOutputTabsI18n();
@@ -2651,6 +2661,26 @@ public class MainController implements ProjectContextPort, FileOpenPort {
 
         compilationDiagnosticsUiHelper.apply(codeArea, errorLines, warningLines,
             diagnostics.messagesByLine(), showLineNumbers);
+    }
+
+    /**
+     * Muestra en la barra de estado la sangria, la codificacion y el final de
+     * linea con los que se guardara el fichero de la pestana activa.
+     */
+    private void updateFileFormatStatus() {
+        if (lblFileFormat == null || tabPane == null) return;
+        Tab tab = tabPane.getSelectionModel().getSelectedItem();
+        boolean editor = tab != null && getCodeAreaFromTab(tab) != null;
+        lblFileFormat.setVisible(editor);
+        lblFileFormat.setManaged(editor);
+        if (!editor) return;
+        File file = tabFileMap.get(tab);
+        FileFormat format = file != null ? editorModel.getFormat(file) : FileFormat.DEFAULT;
+        lblFileFormat.setText(msgFmt("status.fileFormat", "Espacios: {0}  \u00b7  {1}  \u00b7  {2}",
+            IndentationService.TAB_SIZE, format.charsetLabel(), format.lineEndings().label()));
+        if (lblFileFormat.getTooltip() == null) lblFileFormat.setTooltip(new Tooltip());
+        lblFileFormat.getTooltip().setText(msg("status.fileFormat.tooltip",
+            "Sangr\u00eda, codificaci\u00f3n y fin de l\u00ednea con los que se guardar\u00e1 el fichero"));
     }
 
     private CodeArea getCodeAreaFromTab(Tab tab) {

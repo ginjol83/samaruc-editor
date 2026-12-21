@@ -376,6 +376,10 @@
                         <Label fx:id="lblCursorPos"
                                text=""
                                styleClass="footer-label footer-cursor" />
+                        <Label fx:id="lblFileFormat"
+                               text=""
+                               visible="false" managed="false"
+                               styleClass="footer-label footer-cursor" />
                         <Label fx:id="lblFooter"
                                text="Desarrollado por Andres Gimenez © 2025"
                                styleClass="footer-label" />
