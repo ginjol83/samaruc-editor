@@ -12,7 +12,6 @@
 - **Ir al corchete pareja** con `Ctrl+Shift+M`; si el cursor no toca ningún corchete, va a la apertura del bloque que lo contiene.
 - **Marcadores de línea**: `Ctrl+F2` pone o quita uno, y `Alt+F2` / `Alt+Shift+F2` van al siguiente y al anterior. Se ven en el margen, siguen a su línea al editar y se recuerdan al cerrar y volver a abrir el archivo o Samaruc.
 - **Cambiar el fin de línea o la codificación** desde la barra de estado: al hacer clic en el formato se elige LF o CRLF y UTF-8, windows-1252 o ISO-8859-1. Se aplica al guardar, y la pestaña queda marcada como modificada hasta entonces.
-- Todo está en el menú *Editar*, en la paleta de comandos y en la tabla de atajos del manual.
 - **Transformar texto** (menú *Editar → Transformar*): pasar a mayúsculas (`Ctrl+Shift+U`) o minúsculas (`Ctrl+U`) la selección o la palabra del cursor, ordenar líneas (ascendente o descendente), unir líneas (`Ctrl+J`) y quitar los espacios del final de las líneas. Cada una se deshace con un solo `Ctrl+Z`.
 - **Ampliar y reducir la selección** por bloques con `Alt+Shift+→` / `Alt+Shift+←`: palabra, contenido de una cadena, la cadena con sus comillas, lo que hay entre paréntesis, corchetes o llaves, el bloque con ellos, la línea…
 - **Guías de sangría**: líneas verticales finas en cada nivel de sangría (activadas por defecto).
@@ -22,6 +21,7 @@
 - **Mostrar espacios en blanco** (opcional): un punto por espacio y una flecha por tabulador.
 - **Resaltar las apariciones** de la palabra del cursor (solo palabras completas) o del texto seleccionado en la parte visible del editor. Activado por defecto; se quita en *Configuración → Apariencia* o en el menú *Ver*.
 - **Limpieza opcional al guardar**: quitar los espacios del final de las líneas y terminar el archivo con un salto de línea. Están desactivadas por defecto; se hace en el propio editor, sin mover el cursor y en un solo paso de deshacer.
+- Las acciones nuevas están en el menú *Editar*, en la paleta de comandos y en la tabla de atajos del manual.
 - Las guías, la regla, los espacios, el resaltado de apariciones y la limpieza se configuran en *Configuración → Apariencia*; las guías, los espacios y el resaltado también se activan desde el menú *Ver*.
 
 ### Corregido
