@@ -136,6 +136,7 @@ public class ConfigModel {
     private final IntegerProperty editorZoom                               = new SimpleIntegerProperty(this, EDITOR_ZOOM_PROPERTY, EDITOR_ZOOM_DEFAULT);
     private final IntegerProperty columnRuler                              = new SimpleIntegerProperty(this, COLUMN_RULER_PROPERTY, 0);
     private final BooleanProperty indentGuides                             = new SimpleBooleanProperty(this, "indent_guides", true);
+    private final BooleanProperty showWhitespace                           = new SimpleBooleanProperty(this, "show_whitespace", false);
     private final BooleanProperty trimTrailingWhitespaceOnSave             = new SimpleBooleanProperty(this, "trim_trailing_whitespace_on_save", false);
     private final BooleanProperty insertFinalNewlineOnSave                 = new SimpleBooleanProperty(this, "insert_final_newline_on_save", false);
     private final StringProperty  terminalShell                           = new SimpleStringProperty (this, "terminal_shell", TERMINAL_SHELL_AUTO);
@@ -279,6 +280,7 @@ public class ConfigModel {
             case EDITOR_ZOOM_PROPERTY        : return String.valueOf(getEditorZoom());
             case COLUMN_RULER_PROPERTY       : return String.valueOf(getColumnRuler());
             case "indent_guides"             : return String.valueOf(isIndentGuides());
+            case "show_whitespace"           : return String.valueOf(isShowWhitespace());
             case "trim_trailing_whitespace_on_save" : return String.valueOf(isTrimTrailingWhitespaceOnSave());
             case "insert_final_newline_on_save"     : return String.valueOf(isInsertFinalNewlineOnSave());
             case "terminal_shell"            : return getTerminalShell() != null ? getTerminalShell() : defaultValue;
@@ -373,6 +375,7 @@ public class ConfigModel {
             case EDITOR_ZOOM_PROPERTY         : setEditorZoom(parseEditorZoom(value)); break;
             case COLUMN_RULER_PROPERTY        : setColumnRuler(parseColumnRuler(value)); break;
             case "indent_guides"              : setIndentGuides(Boolean.parseBoolean(value)); break;
+            case "show_whitespace"            : setShowWhitespace(Boolean.parseBoolean(value)); break;
             case "trim_trailing_whitespace_on_save" : setTrimTrailingWhitespaceOnSave(Boolean.parseBoolean(value)); break;
             case "insert_final_newline_on_save"     : setInsertFinalNewlineOnSave(Boolean.parseBoolean(value)); break;
             case "terminal_shell"             : setTerminalShell(value); break;
@@ -504,6 +507,7 @@ public class ConfigModel {
         editorZoom              .set(parseEditorZoom(source.getProperty(EDITOR_ZOOM_PROPERTY, Integer.toString(EDITOR_ZOOM_DEFAULT))));
         columnRuler             .set(parseColumnRuler(source.getProperty(COLUMN_RULER_PROPERTY, "0")));
         indentGuides            .set(Boolean.parseBoolean(source.getProperty("indent_guides", "true")));
+        showWhitespace          .set(Boolean.parseBoolean(source.getProperty("show_whitespace", "false")));
         trimTrailingWhitespaceOnSave.set(Boolean.parseBoolean(source.getProperty("trim_trailing_whitespace_on_save", "false")));
         insertFinalNewlineOnSave.set(Boolean.parseBoolean(source.getProperty("insert_final_newline_on_save", "false")));
         terminalShell          .set(normalizeTerminalShell(source.getProperty("terminal_shell", TERMINAL_SHELL_AUTO)));
@@ -570,6 +574,7 @@ public class ConfigModel {
         p.setProperty(EDITOR_ZOOM_PROPERTY, Integer.toString(getEditorZoom()));
         p.setProperty(COLUMN_RULER_PROPERTY, Integer.toString(getColumnRuler()));
         p.setProperty("indent_guides", String.valueOf(isIndentGuides()));
+        p.setProperty("show_whitespace", String.valueOf(isShowWhitespace()));
         p.setProperty("trim_trailing_whitespace_on_save", String.valueOf(isTrimTrailingWhitespaceOnSave()));
         p.setProperty("insert_final_newline_on_save", String.valueOf(isInsertFinalNewlineOnSave()));
         p.setProperty("gbdk_opt_level", getGbdkOptLevel() != null ? getGbdkOptLevel() : GBDK_OPT_NONE);
@@ -855,6 +860,9 @@ public class ConfigModel {
     public BooleanProperty indentGuidesProperty()      { return indentGuides; }
     public boolean         isIndentGuides()            { return indentGuides.get(); }
     public void            setIndentGuides(boolean v)  { indentGuides.set(v); }
+    public BooleanProperty showWhitespaceProperty()    { return showWhitespace; }
+    public boolean         isShowWhitespace()          { return showWhitespace.get(); }
+    public void            setShowWhitespace(boolean v){ showWhitespace.set(v); }
     public BooleanProperty trimTrailingWhitespaceOnSaveProperty() { return trimTrailingWhitespaceOnSave; }
     public boolean         isTrimTrailingWhitespaceOnSave()       { return trimTrailingWhitespaceOnSave.get(); }
     public void            setTrimTrailingWhitespaceOnSave(boolean v) { trimTrailingWhitespaceOnSave.set(v); }

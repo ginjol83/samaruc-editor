@@ -85,6 +85,7 @@
                     <CheckBox fx:id="chkShowMinimap" selected="true" text="Mostrar minimapa" />
                     <CheckBox fx:id="chkWrapLines" text="Ajustar líneas al ancho del editor" />
                     <CheckBox fx:id="chkIndentGuides" selected="true" text="Mostrar guías de sangría" />
+                    <CheckBox fx:id="chkShowWhitespace" text="Mostrar espacios en blanco" />
                     <HBox spacing="8" alignment="CENTER_LEFT">
                         <Label fx:id="lblColumnRuler" text="Regla en la columna (0 = sin regla):" />
                         <Spinner fx:id="spColumnRuler" prefWidth="120" editable="true" />

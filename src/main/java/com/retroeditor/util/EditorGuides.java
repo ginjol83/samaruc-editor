@@ -11,6 +11,8 @@ import javafx.application.Platform;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
@@ -19,8 +21,9 @@ import javafx.scene.shape.Rectangle;
 
 /**
  * Capa transparente encima del editor que dibuja la regla de columna
- * (p. ej. a 80 caracteres, o a 32 para el ancho de pantalla del Spectrum) y
- * las guias verticales de sangria. No recibe el raton.
+ * (p. ej. a 80 caracteres, o a 32 para el ancho de pantalla del Spectrum),
+ * las guias verticales de sangria y, si se pide, los espacios en blanco.
+ * No recibe el raton.
  */
 public final class EditorGuides {
 
@@ -30,17 +33,28 @@ public final class EditorGuides {
     private static final Color RULER_COLOR = Color.rgb(128, 128, 128, 0.45);
     private static final Color GUIDE_COLOR = Color.rgb(128, 128, 128, 0.25);
 
-    /** Que se dibuja: columna de la regla (0 = sin regla) y guias de sangria. */
-    public record Settings(int rulerColumn, boolean indentGuides) {
-        public static final Settings NONE = new Settings(0, false);
+    private static final Color WHITESPACE_COLOR = Color.rgb(128, 128, 128, 0.55);
+
+    /**
+     * Que se dibuja: columna de la regla (0 = sin regla), guias de sangria y
+     * espacios en blanco (un punto por espacio y una flecha por tabulador).
+     */
+    public record Settings(int rulerColumn, boolean indentGuides, boolean showWhitespace) {
+        public static final Settings NONE = new Settings(0, false, false);
+
+        public Settings(int rulerColumn, boolean indentGuides) {
+            this(rulerColumn, indentGuides, false);
+        }
 
         boolean isEmpty() {
-            return rulerColumn <= 0 && !indentGuides;
+            return rulerColumn <= 0 && !indentGuides && !showWhitespace;
         }
     }
 
     private final CodeArea area;
     private final Pane overlay = new Pane();
+    /** Los espacios se pintan en un lienzo: pueden ser miles y no merecen un nodo cada uno. */
+    private final Canvas whitespaceCanvas = new Canvas();
     private Settings settings = Settings.NONE;
     private boolean refreshPending;
 
@@ -59,6 +73,7 @@ public final class EditorGuides {
         area.widthProperty().addListener((obs, a, b) -> scheduleRefresh());
         area.heightProperty().addListener((obs, a, b) -> scheduleRefresh());
         area.styleProperty().addListener((obs, a, b) -> scheduleRefresh());
+        area.wrapTextProperty().addListener((obs, a, b) -> scheduleRefresh());
         area.plainTextChanges().subscribe(change -> scheduleRefresh());
         area.sceneProperty().addListener((obs, a, b) -> scheduleRefresh());
     }
@@ -105,6 +120,8 @@ public final class EditorGuides {
     /** Vuelve a dibujar las guias segun lo que se ve ahora en el editor. */
     void refresh() {
         overlay.getChildren().clear();
+        GraphicsContext gc = whitespaceCanvas.getGraphicsContext2D();
+        gc.clearRect(0, 0, whitespaceCanvas.getWidth(), whitespaceCanvas.getHeight());
         if (settings.isEmpty() || area.getScene() == null || area.getParagraphs().isEmpty()) return;
         Metrics metrics = metrics();
         if (metrics == null) return;
@@ -113,6 +130,12 @@ public final class EditorGuides {
         double height = overlay.getHeight();
         double leftLimit = metrics.textStartX() - origin.getX();
 
+        if (settings.showWhitespace()) {
+            whitespaceCanvas.setWidth(overlay.getWidth());
+            whitespaceCanvas.setHeight(height);
+            overlay.getChildren().add(whitespaceCanvas);
+            drawWhitespace(gc, metrics, origin, leftLimit);
+        }
         if (settings.indentGuides()) drawIndentGuides(metrics, origin, leftLimit);
         if (settings.rulerColumn() > 0) {
             double x = metrics.columnX(settings.rulerColumn()) - origin.getX();
@@ -121,6 +144,68 @@ public final class EditorGuides {
                 ruler.getStyleClass().add("editor-column-ruler");
                 ruler.setStroke(RULER_COLOR);
                 overlay.getChildren().add(ruler);
+            }
+        }
+    }
+
+    private void drawWhitespace(GraphicsContext gc, Metrics metrics, Point2D origin, double leftLimit) {
+        gc.setFill(WHITESPACE_COLOR);
+        gc.setStroke(WHITESPACE_COLOR);
+        gc.setLineWidth(1);
+        double width = whitespaceCanvas.getWidth();
+        double dot = Math.max(1.5, metrics.charWidth() / 5);
+        int visible = area.getVisibleParagraphs().size();
+        for (int v = 0; v < visible; v++) {
+            int paragraph = area.visibleParToAllParIndex(v);
+            String text = area.getParagraph(paragraph).getText();
+            if (text.indexOf(' ') < 0 && text.indexOf('\t') < 0) continue;
+            Optional<Bounds> bounds = area.getParagraphBoundsOnScreen(paragraph);
+            if (bounds.isEmpty()) continue;
+            int lineStart = area.getAbsolutePosition(paragraph, 0);
+            int column = 0;
+            for (int i = 0; i < text.length(); i++) {
+                char c = text.charAt(i);
+                int nextColumn = c == '\t'
+                    ? column + IndentGuideService.INDENT_SIZE - column % IndentGuideService.INDENT_SIZE
+                    : column + 1;
+                if (c == ' ' || c == '\t') {
+                    double left;
+                    double right;
+                    double midY;
+                    if (area.isWrapText()) {
+                        // Con ajuste de linea la columna no da la fila: se pregunta al editor.
+                        Optional<Bounds> charBounds = area.getCharacterBoundsOnScreen(lineStart + i, lineStart + i + 1);
+                        if (charBounds.isEmpty()) {
+                            column = nextColumn;
+                            continue;
+                        }
+                        double pad = Math.max(0, (charBounds.get().getWidth()
+                            - (c == '\t' ? (nextColumn - column) * metrics.charWidth() : metrics.charWidth())) / 2);
+                        left = charBounds.get().getMinX() + pad - origin.getX();
+                        right = charBounds.get().getMaxX() - pad - origin.getX();
+                        midY = charBounds.get().getMinY() + charBounds.get().getHeight() / 2 - origin.getY();
+                    } else {
+                        left = metrics.columnX(column) - origin.getX();
+                        right = metrics.columnX(nextColumn) - origin.getX();
+                        midY = (bounds.get().getMinY() + bounds.get().getMaxY()) / 2 - origin.getY();
+                    }
+                    if (right >= leftLimit && left <= width) {
+                        if (c == ' ') {
+                            double cx = (left + right) / 2;
+                            gc.fillOval(cx - dot / 2, midY - dot / 2, dot, dot);
+                        } else {
+                            double x1 = left + 2;
+                            double x2 = right - 2;
+                            if (x2 > x1) {
+                                double head = Math.min(3, (x2 - x1) / 2);
+                                gc.strokeLine(x1, midY, x2, midY);
+                                gc.strokeLine(x2 - head, midY - head, x2, midY);
+                                gc.strokeLine(x2 - head, midY + head, x2, midY);
+                            }
+                        }
+                    }
+                }
+                column = nextColumn;
             }
         }
     }

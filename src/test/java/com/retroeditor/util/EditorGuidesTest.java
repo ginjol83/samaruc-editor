@@ -16,6 +16,11 @@ import org.junit.jupiter.api.Test;
 
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
+import javafx.geometry.Point2D;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.image.WritableImage;
+import javafx.scene.paint.Color;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.layout.Pane;
@@ -71,6 +76,45 @@ class EditorGuidesTest {
                 stage.close();
             }
         });
+    }
+
+    @Test
+    void paintsADotOnEverySpaceWhenWhitespaceIsShown() throws Exception {
+        runOnFx(() -> {
+            CodeArea area = new CodeArea("a b\n\tc");
+            area.setStyle("-fx-font-family: \"Monospaced\"; -fx-font-size: 14px;");
+            VirtualizedScrollPane<CodeArea> scroll = new VirtualizedScrollPane<>(area);
+            StackPane root = (StackPane) EditorGuides.wrap(scroll, new EditorGuides.Settings(0, false, true));
+            Stage stage = new Stage();
+            stage.setScene(new Scene(root, 300, 120));
+            try {
+                stage.show();
+                pump(root);
+                EditorGuides.of(area).orElseThrow().refresh();
+
+                Pane overlay = (Pane) root.getChildren().get(1);
+                Canvas canvas = (Canvas) overlay.getChildren().stream()
+                    .filter(Canvas.class::isInstance).findFirst().orElseThrow();
+                WritableImage image = canvas.snapshot(transparent(), null);
+
+                Bounds space = area.getCharacterBoundsOnScreen(1, 2).orElseThrow();
+                Point2D center = overlay.screenToLocal(space.getCenterX(), space.getCenterY());
+                assertTrue(image.getPixelReader().getColor((int) center.getX(), (int) center.getY()).getOpacity() > 0,
+                    "deberia haber un punto en el espacio");
+                Bounds letter = area.getCharacterBoundsOnScreen(0, 1).orElseThrow();
+                Point2D letterCenter = overlay.screenToLocal(letter.getCenterX(), letter.getCenterY());
+                assertEquals(0.0, image.getPixelReader().getColor((int) letterCenter.getX(), (int) letterCenter.getY()).getOpacity(),
+                    "sobre una letra no se pinta nada");
+            } finally {
+                stage.close();
+            }
+        });
+    }
+
+    private static SnapshotParameters transparent() {
+        SnapshotParameters params = new SnapshotParameters();
+        params.setFill(Color.TRANSPARENT);
+        return params;
     }
 
     private static List<Line> lines(Pane overlay, String styleClass) {

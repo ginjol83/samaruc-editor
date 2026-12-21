@@ -316,7 +316,8 @@ public class FXUtils {
     /** Regla de columna y guias de sangria segun la configuracion. */
     public EditorGuides.Settings editorGuideSettings() {
         if (configModel == null) return new EditorGuides.Settings(0, true);
-        return new EditorGuides.Settings(configModel.getColumnRuler(), configModel.isIndentGuides());
+        return new EditorGuides.Settings(configModel.getColumnRuler(), configModel.isIndentGuides(),
+            configModel.isShowWhitespace());
     }
 
     /** Reaplica la regla de columna y las guias de sangria a los editores de los paneles. */
