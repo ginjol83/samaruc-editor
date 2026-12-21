@@ -65,6 +65,17 @@
                             <SeparatorMenuItem />
                             <MenuItem fx:id="menuItemColumnSelectionHint" text="Selección en columna: Alt+arrastrar o Ctrl+Alt+Shift+flechas" disable="true" />
                         </Menu>
+                        <MenuItem fx:id="menuItemExpandSelection" text="Ampliar selección" onAction="#onExpandSelection" />
+                        <MenuItem fx:id="menuItemShrinkSelection" text="Reducir selección" onAction="#onShrinkSelection" />
+                        <Menu fx:id="menuTransform" text="Transformar">
+                            <MenuItem fx:id="menuItemUpperCase" text="A mayúsculas" onAction="#onUpperCase" />
+                            <MenuItem fx:id="menuItemLowerCase" text="A minúsculas" onAction="#onLowerCase" />
+                            <SeparatorMenuItem />
+                            <MenuItem fx:id="menuItemSortLines" text="Ordenar líneas" onAction="#onSortLines" />
+                            <MenuItem fx:id="menuItemSortLinesDesc" text="Ordenar líneas (descendente)" onAction="#onSortLinesDescending" />
+                            <MenuItem fx:id="menuItemJoinLines" text="Unir líneas" onAction="#onJoinLines" />
+                            <MenuItem fx:id="menuItemTrimWhitespace" text="Quitar espacios al final de las líneas" onAction="#onTrimTrailingWhitespace" />
+                        </Menu>
                         <Menu fx:id="menuBookmarks" text="Marcadores">
                             <MenuItem fx:id="menuItemToggleBookmark" text="Poner/quitar marcador" onAction="#onToggleBookmark" />
                             <MenuItem fx:id="menuItemNextBookmark" text="Siguiente marcador" onAction="#onNextBookmark" />

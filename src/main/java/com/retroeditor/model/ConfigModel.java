@@ -33,6 +33,9 @@ public class ConfigModel {
     public static final int EDITOR_ZOOM_DEFAULT = 100;
     public static final int EDITOR_ZOOM_MIN = 80;
     public static final int EDITOR_ZOOM_MAX = 160;
+    public static final String COLUMN_RULER_PROPERTY = "column_ruler";
+    /** Columna maxima de la regla; 0 la quita. */
+    public static final int COLUMN_RULER_MAX = 400;
     public static final String TERMINAL_SHELL_AUTO = "auto";
     public static final String TERMINAL_SHELL_CMD = "cmd";
     public static final String TERMINAL_SHELL_POWERSHELL = "powershell";
@@ -131,6 +134,10 @@ public class ConfigModel {
     private final BooleanProperty showMinimap                             = new SimpleBooleanProperty(this, "show_minimap", true);
     private final BooleanProperty wordWrap                                 = new SimpleBooleanProperty(this, "word_wrap", false);
     private final IntegerProperty editorZoom                               = new SimpleIntegerProperty(this, EDITOR_ZOOM_PROPERTY, EDITOR_ZOOM_DEFAULT);
+    private final IntegerProperty columnRuler                              = new SimpleIntegerProperty(this, COLUMN_RULER_PROPERTY, 0);
+    private final BooleanProperty indentGuides                             = new SimpleBooleanProperty(this, "indent_guides", true);
+    private final BooleanProperty trimTrailingWhitespaceOnSave             = new SimpleBooleanProperty(this, "trim_trailing_whitespace_on_save", false);
+    private final BooleanProperty insertFinalNewlineOnSave                 = new SimpleBooleanProperty(this, "insert_final_newline_on_save", false);
     private final StringProperty  terminalShell                           = new SimpleStringProperty (this, "terminal_shell", TERMINAL_SHELL_AUTO);
 
     private WorkspaceModel activeWorkspace = null;
@@ -270,6 +277,10 @@ public class ConfigModel {
             case "show_minimap"              : return String.valueOf(isShowMinimap());
             case "word_wrap"                 : return String.valueOf(isWordWrap());
             case EDITOR_ZOOM_PROPERTY        : return String.valueOf(getEditorZoom());
+            case COLUMN_RULER_PROPERTY       : return String.valueOf(getColumnRuler());
+            case "indent_guides"             : return String.valueOf(isIndentGuides());
+            case "trim_trailing_whitespace_on_save" : return String.valueOf(isTrimTrailingWhitespaceOnSave());
+            case "insert_final_newline_on_save"     : return String.valueOf(isInsertFinalNewlineOnSave());
             case "terminal_shell"            : return getTerminalShell() != null ? getTerminalShell() : defaultValue;
             case "gbdk_opt_level"  : return getGbdkOptLevel()  != null ? getGbdkOptLevel() : defaultValue;
             case "gbdk_opt_speed"  : return Boolean.toString(isGbdkOptSpeed());
@@ -360,6 +371,10 @@ public class ConfigModel {
             case "show_minimap"               : setShowMinimap(Boolean.parseBoolean(value)); break;
             case "word_wrap"                  : setWordWrap(Boolean.parseBoolean(value)); break;
             case EDITOR_ZOOM_PROPERTY         : setEditorZoom(parseEditorZoom(value)); break;
+            case COLUMN_RULER_PROPERTY        : setColumnRuler(parseColumnRuler(value)); break;
+            case "indent_guides"              : setIndentGuides(Boolean.parseBoolean(value)); break;
+            case "trim_trailing_whitespace_on_save" : setTrimTrailingWhitespaceOnSave(Boolean.parseBoolean(value)); break;
+            case "insert_final_newline_on_save"     : setInsertFinalNewlineOnSave(Boolean.parseBoolean(value)); break;
             case "terminal_shell"             : setTerminalShell(value); break;
 
             case "gbdk_opt_level"  : setGbdkOptLevel(value);                                break;
@@ -487,6 +502,10 @@ public class ConfigModel {
         showMinimap             .set(Boolean.parseBoolean(source.getProperty("show_minimap", "true")));
         wordWrap                .set(Boolean.parseBoolean(source.getProperty("word_wrap", "false")));
         editorZoom              .set(parseEditorZoom(source.getProperty(EDITOR_ZOOM_PROPERTY, Integer.toString(EDITOR_ZOOM_DEFAULT))));
+        columnRuler             .set(parseColumnRuler(source.getProperty(COLUMN_RULER_PROPERTY, "0")));
+        indentGuides            .set(Boolean.parseBoolean(source.getProperty("indent_guides", "true")));
+        trimTrailingWhitespaceOnSave.set(Boolean.parseBoolean(source.getProperty("trim_trailing_whitespace_on_save", "false")));
+        insertFinalNewlineOnSave.set(Boolean.parseBoolean(source.getProperty("insert_final_newline_on_save", "false")));
         terminalShell          .set(normalizeTerminalShell(source.getProperty("terminal_shell", TERMINAL_SHELL_AUTO)));
     }
 
@@ -549,6 +568,10 @@ public class ConfigModel {
         p.setProperty("show_minimap", String.valueOf(isShowMinimap()));
         p.setProperty("word_wrap", String.valueOf(isWordWrap()));
         p.setProperty(EDITOR_ZOOM_PROPERTY, Integer.toString(getEditorZoom()));
+        p.setProperty(COLUMN_RULER_PROPERTY, Integer.toString(getColumnRuler()));
+        p.setProperty("indent_guides", String.valueOf(isIndentGuides()));
+        p.setProperty("trim_trailing_whitespace_on_save", String.valueOf(isTrimTrailingWhitespaceOnSave()));
+        p.setProperty("insert_final_newline_on_save", String.valueOf(isInsertFinalNewlineOnSave()));
         p.setProperty("gbdk_opt_level", getGbdkOptLevel() != null ? getGbdkOptLevel() : GBDK_OPT_NONE);
         p.setProperty("gbdk_opt_speed", Boolean.toString(isGbdkOptSpeed()));
         p.setProperty("gbdk_opt_size", Boolean.toString(isGbdkOptSize()));
@@ -826,6 +849,18 @@ public class ConfigModel {
     public IntegerProperty editorZoomProperty()        { return editorZoom; }
     public int             getEditorZoom()             { return normalizeEditorZoom(editorZoom.get()); }
     public void            setEditorZoom(int v)        { editorZoom.set(normalizeEditorZoom(v)); }
+    public IntegerProperty columnRulerProperty()       { return columnRuler; }
+    public int             getColumnRuler()            { return Math.max(0, Math.min(COLUMN_RULER_MAX, columnRuler.get())); }
+    public void            setColumnRuler(int v)       { columnRuler.set(Math.max(0, Math.min(COLUMN_RULER_MAX, v))); }
+    public BooleanProperty indentGuidesProperty()      { return indentGuides; }
+    public boolean         isIndentGuides()            { return indentGuides.get(); }
+    public void            setIndentGuides(boolean v)  { indentGuides.set(v); }
+    public BooleanProperty trimTrailingWhitespaceOnSaveProperty() { return trimTrailingWhitespaceOnSave; }
+    public boolean         isTrimTrailingWhitespaceOnSave()       { return trimTrailingWhitespaceOnSave.get(); }
+    public void            setTrimTrailingWhitespaceOnSave(boolean v) { trimTrailingWhitespaceOnSave.set(v); }
+    public BooleanProperty insertFinalNewlineOnSaveProperty()     { return insertFinalNewlineOnSave; }
+    public boolean         isInsertFinalNewlineOnSave()           { return insertFinalNewlineOnSave.get(); }
+    public void            setInsertFinalNewlineOnSave(boolean v) { insertFinalNewlineOnSave.set(v); }
     public BooleanProperty syntaxCheckOnSaveProperty() { return syntaxCheckOnSave; }
     public boolean         isSyntaxCheckOnSave()        { return syntaxCheckOnSave.get(); }
     public void            setSyntaxCheckOnSave(boolean v) { syntaxCheckOnSave.set(v); }
@@ -840,6 +875,14 @@ public class ConfigModel {
 
     public static int normalizeEditorZoom(int value) {
         return Math.max(EDITOR_ZOOM_MIN, Math.min(EDITOR_ZOOM_MAX, value));
+    }
+
+    private static int parseColumnRuler(String value) {
+        try {
+            return Math.max(0, Math.min(COLUMN_RULER_MAX, Integer.parseInt(value.trim())));
+        } catch (RuntimeException ex) {
+            return 0;
+        }
     }
 
     private static int parseEditorZoom(String value) {

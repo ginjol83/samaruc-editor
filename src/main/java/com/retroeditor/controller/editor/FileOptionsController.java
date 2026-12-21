@@ -134,6 +134,7 @@ public class FileOptionsController {
 
         if (file != null && codeArea != null) {
             FoldingCodeArea.expandAllFolds(codeArea);
+            fxUtils.cleanUpBeforeSave(codeArea);
             try {
                 editorModel.saveFile(file, codeArea.getText());
                 LocalHistoryService.recordSnapshot(file, codeArea.getText());
@@ -182,6 +183,7 @@ public class FileOptionsController {
         if (file != null && codeArea != null) {
             UserActionMonitor.fileSaveAsDialogShown(file.getName());
             FoldingCodeArea.expandAllFolds(codeArea);
+            fxUtils.cleanUpBeforeSave(codeArea);
             try {
                 // La copia conserva la codificacion del archivo de la pestana.
                 File previous = tabFileMap.get(tab);

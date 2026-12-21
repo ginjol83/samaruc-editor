@@ -130,6 +130,7 @@ import com.retroeditor.service.github.GitHubShareService;
 
 import com.retroeditor.util.CompilationDiagnosticsUiHelper;
 import com.retroeditor.util.EditorBookmarks;
+import com.retroeditor.util.EditorTextActions;
 import com.retroeditor.util.MultiSelection;
 import com.retroeditor.util.FXUtils;
 import com.retroeditor.emulator.EmulatorLauncher;
@@ -339,6 +340,15 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     @FXML private MenuItem menuItemSelectAllOccurrences;
     @FXML private MenuItem menuItemColumnSelectionHint;
     @FXML private Menu menuBookmarks;
+    @FXML private MenuItem menuItemExpandSelection;
+    @FXML private MenuItem menuItemShrinkSelection;
+    @FXML private Menu menuTransform;
+    @FXML private MenuItem menuItemUpperCase;
+    @FXML private MenuItem menuItemLowerCase;
+    @FXML private MenuItem menuItemSortLines;
+    @FXML private MenuItem menuItemSortLinesDesc;
+    @FXML private MenuItem menuItemJoinLines;
+    @FXML private MenuItem menuItemTrimWhitespace;
     @FXML private MenuItem menuItemToggleBookmark;
     @FXML private MenuItem menuItemNextBookmark;
     @FXML private MenuItem menuItemPreviousBookmark;
@@ -561,6 +571,11 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private static final KeyCombination ACCEL_TOGGLE_BOOKMARK = new KeyCodeCombination(KeyCode.F2, KeyCombination.CONTROL_DOWN);
     private static final KeyCombination ACCEL_NEXT_BOOKMARK   = new KeyCodeCombination(KeyCode.F2, KeyCombination.ALT_DOWN);
     private static final KeyCombination ACCEL_PREV_BOOKMARK   = new KeyCodeCombination(KeyCode.F2, KeyCombination.ALT_DOWN, KeyCombination.SHIFT_DOWN);
+    private static final KeyCombination ACCEL_EXPAND_SELECTION = new KeyCodeCombination(KeyCode.RIGHT, KeyCombination.ALT_DOWN, KeyCombination.SHIFT_DOWN);
+    private static final KeyCombination ACCEL_SHRINK_SELECTION = new KeyCodeCombination(KeyCode.LEFT, KeyCombination.ALT_DOWN, KeyCombination.SHIFT_DOWN);
+    private static final KeyCombination ACCEL_UPPER_CASE      = new KeyCodeCombination(KeyCode.U, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
+    private static final KeyCombination ACCEL_LOWER_CASE      = new KeyCodeCombination(KeyCode.U, KeyCombination.CONTROL_DOWN);
+    private static final KeyCombination ACCEL_JOIN_LINES      = new KeyCodeCombination(KeyCode.J, KeyCombination.CONTROL_DOWN);
     private static final KeyCombination ACCEL_FOLD          = new KeyCodeCombination(KeyCode.OPEN_BRACKET, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
     private static final KeyCombination ACCEL_UNFOLD        = new KeyCodeCombination(KeyCode.CLOSE_BRACKET, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
     private static final KeyCombination ACCEL_BUILD        = new KeyCodeCombination(KeyCode.F5);
@@ -684,6 +699,11 @@ public class MainController implements ProjectContextPort, FileOpenPort {
 
         configModel.showMinimapProperty().addListener((obs, oldV, newV) ->
             Platform.runLater(this::applyMinimapVisibility));
+
+        configModel.columnRulerProperty().addListener((obs, oldV, newV) ->
+            Platform.runLater(() -> fxUtils.applyEditorGuides(tabPane, secondaryTabPane)));
+        configModel.indentGuidesProperty().addListener((obs, oldV, newV) ->
+            Platform.runLater(() -> fxUtils.applyEditorGuides(tabPane, secondaryTabPane)));
 
         buildController.compilationRunningProperty().addListener((obs, wasRunning, isRunning) -> updateCompileStatusUI());
 
@@ -2851,6 +2871,46 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     @FXML
     private void onSelectAllOccurrences(ActionEvent event) {
         MultiSelection.of(focusedCodeArea()).ifPresent(MultiSelection::selectAllOccurrences);
+    }
+
+    @FXML
+    private void onExpandSelection(ActionEvent event) {
+        EditorTextActions.expandSelection(focusedCodeArea());
+    }
+
+    @FXML
+    private void onShrinkSelection(ActionEvent event) {
+        EditorTextActions.shrinkSelection(focusedCodeArea());
+    }
+
+    @FXML
+    private void onUpperCase(ActionEvent event) {
+        EditorTextActions.upperCase(focusedCodeArea());
+    }
+
+    @FXML
+    private void onLowerCase(ActionEvent event) {
+        EditorTextActions.lowerCase(focusedCodeArea());
+    }
+
+    @FXML
+    private void onSortLines(ActionEvent event) {
+        EditorTextActions.sortLines(focusedCodeArea(), false);
+    }
+
+    @FXML
+    private void onSortLinesDescending(ActionEvent event) {
+        EditorTextActions.sortLines(focusedCodeArea(), true);
+    }
+
+    @FXML
+    private void onJoinLines(ActionEvent event) {
+        EditorTextActions.joinLines(focusedCodeArea());
+    }
+
+    @FXML
+    private void onTrimTrailingWhitespace(ActionEvent event) {
+        EditorTextActions.cleanUpForSave(focusedCodeArea(), true, false);
     }
 
     @FXML
@@ -5507,6 +5567,15 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemToggleBookmark != null) menuItemToggleBookmark.setText(msg("menu.edit.bookmarks.toggle", "Poner/quitar marcador"));
         if (menuItemNextBookmark != null) menuItemNextBookmark.setText(msg("menu.edit.bookmarks.next", "Siguiente marcador"));
         if (menuItemPreviousBookmark != null) menuItemPreviousBookmark.setText(msg("menu.edit.bookmarks.previous", "Marcador anterior"));
+        if (menuItemExpandSelection != null) menuItemExpandSelection.setText(msg("menu.edit.expandSelection", "Ampliar selección"));
+        if (menuItemShrinkSelection != null) menuItemShrinkSelection.setText(msg("menu.edit.shrinkSelection", "Reducir selección"));
+        if (menuTransform != null) menuTransform.setText(msg("menu.edit.transform", "Transformar"));
+        if (menuItemUpperCase != null) menuItemUpperCase.setText(msg("menu.edit.transform.upper", "A mayúsculas"));
+        if (menuItemLowerCase != null) menuItemLowerCase.setText(msg("menu.edit.transform.lower", "A minúsculas"));
+        if (menuItemSortLines != null) menuItemSortLines.setText(msg("menu.edit.transform.sort", "Ordenar líneas"));
+        if (menuItemSortLinesDesc != null) menuItemSortLinesDesc.setText(msg("menu.edit.transform.sortDesc", "Ordenar líneas (descendente)"));
+        if (menuItemJoinLines != null) menuItemJoinLines.setText(msg("menu.edit.transform.join", "Unir líneas"));
+        if (menuItemTrimWhitespace != null) menuItemTrimWhitespace.setText(msg("menu.edit.transform.trim", "Quitar espacios al final de las líneas"));
         if (menuItemSplitEditor != null) menuItemSplitEditor.setText(msg("menu.edit.splitEditor", "Dividir vista de editor"));
         if (menuFolding         != null) menuFolding.setText(msg("menu.edit.folding", "Plegado de código"));
         if (menuItemFoldBlock   != null) menuItemFoldBlock.setText(msg("menu.edit.foldBlock", "Plegar bloque"));
@@ -6542,6 +6611,14 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         commands.add(new CommandPalette.Entry(msg("menu.edit.bookmarks.toggle", "Poner/quitar marcador"), h, () -> onToggleBookmark(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.bookmarks.next", "Siguiente marcador"), h, () -> onNextBookmark(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.bookmarks.previous", "Marcador anterior"), h, () -> onPreviousBookmark(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.expandSelection", "Ampliar selección"), h, () -> onExpandSelection(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.shrinkSelection", "Reducir selección"), h, () -> onShrinkSelection(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.transform.upper", "A mayúsculas"), h, () -> onUpperCase(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.transform.lower", "A minúsculas"), h, () -> onLowerCase(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.transform.sort", "Ordenar líneas"), h, () -> onSortLines(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.transform.sortDesc", "Ordenar líneas (descendente)"), h, () -> onSortLinesDescending(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.transform.join", "Unir líneas"), h, () -> onJoinLines(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.transform.trim", "Quitar espacios al final de las líneas"), h, () -> onTrimTrailingWhitespace(null)));
         commands.add(new CommandPalette.Entry(msg("button.compile", "Compilar"), h, () -> onCompilar(null)));
         commands.add(new CommandPalette.Entry(msg("button.compileAndRun", "Compilar y ejecutar"), h, () -> onCompilarYEjecutar(null)));
         commands.add(new CommandPalette.Entry(msg("button.run", "Ejecutar"), h, () -> onEjecutar(null)));
@@ -6714,6 +6791,11 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemToggleBookmark != null) menuItemToggleBookmark.setAccelerator(ACCEL_TOGGLE_BOOKMARK);
         if (menuItemNextBookmark != null) menuItemNextBookmark.setAccelerator(ACCEL_NEXT_BOOKMARK);
         if (menuItemPreviousBookmark != null) menuItemPreviousBookmark.setAccelerator(ACCEL_PREV_BOOKMARK);
+        if (menuItemExpandSelection != null) menuItemExpandSelection.setAccelerator(ACCEL_EXPAND_SELECTION);
+        if (menuItemShrinkSelection != null) menuItemShrinkSelection.setAccelerator(ACCEL_SHRINK_SELECTION);
+        if (menuItemUpperCase != null) menuItemUpperCase.setAccelerator(ACCEL_UPPER_CASE);
+        if (menuItemLowerCase != null) menuItemLowerCase.setAccelerator(ACCEL_LOWER_CASE);
+        if (menuItemJoinLines != null) menuItemJoinLines.setAccelerator(ACCEL_JOIN_LINES);
         if (menuItemFind        != null) menuItemFind.setAccelerator(ACCEL_FIND_FILE);
         if (menuItemFindProject != null) menuItemFindProject.setAccelerator(ACCEL_FIND_PROJECT);
         if (viewWordWrapItem    != null) viewWordWrapItem.setAccelerator(ACCEL_WORD_WRAP);

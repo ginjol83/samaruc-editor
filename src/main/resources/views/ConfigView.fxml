@@ -84,6 +84,13 @@
                     <CheckBox fx:id="chkShowLineNumbers" selected="true" text="Mostrar números de línea" />
                     <CheckBox fx:id="chkShowMinimap" selected="true" text="Mostrar minimapa" />
                     <CheckBox fx:id="chkWrapLines" text="Ajustar líneas al ancho del editor" />
+                    <CheckBox fx:id="chkIndentGuides" selected="true" text="Mostrar guías de sangría" />
+                    <HBox spacing="8" alignment="CENTER_LEFT">
+                        <Label fx:id="lblColumnRuler" text="Regla en la columna (0 = sin regla):" />
+                        <Spinner fx:id="spColumnRuler" prefWidth="120" editable="true" />
+                    </HBox>
+                    <CheckBox fx:id="chkTrimTrailingWhitespace" text="Al guardar, quitar los espacios del final de las líneas" />
+                    <CheckBox fx:id="chkInsertFinalNewline" text="Al guardar, terminar el archivo con un salto de línea" />
                     <HBox spacing="8" alignment="CENTER_LEFT">
                         <Label fx:id="lblEditorZoom" text="Zoom del editor:" />
                         <Spinner fx:id="spEditorZoom" prefWidth="120" editable="true" />

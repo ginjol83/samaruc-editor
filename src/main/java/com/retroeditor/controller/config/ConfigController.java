@@ -154,6 +154,11 @@ public class ConfigController {
     @FXML private CheckBox         chkWrapLines;
     @FXML private Label            lblEditorZoom;
     @FXML private Spinner<Integer> spEditorZoom;
+    @FXML private CheckBox         chkIndentGuides;
+    @FXML private Label            lblColumnRuler;
+    @FXML private Spinner<Integer> spColumnRuler;
+    @FXML private CheckBox         chkTrimTrailingWhitespace;
+    @FXML private CheckBox         chkInsertFinalNewline;
     @FXML private TextField        txtProjectDetectThreshold;
     @FXML private TextField        txtMakeExecutable;
     @FXML private TextField        txtMakeBuildTarget;
@@ -588,6 +593,12 @@ public class ConfigController {
         if (chkWrapLines != null) {
             chkWrapLines.setSelected(configModel.isWordWrap());
         }
+        if (chkIndentGuides != null) chkIndentGuides.setSelected(configModel.isIndentGuides());
+        if (spColumnRuler != null && spColumnRuler.getValueFactory() != null) {
+            spColumnRuler.getValueFactory().setValue(configModel.getColumnRuler());
+        }
+        if (chkTrimTrailingWhitespace != null) chkTrimTrailingWhitespace.setSelected(configModel.isTrimTrailingWhitespaceOnSave());
+        if (chkInsertFinalNewline != null) chkInsertFinalNewline.setSelected(configModel.isInsertFinalNewlineOnSave());
         if (spEditorZoom != null && spEditorZoom.getValueFactory() != null) {
             spEditorZoom.getValueFactory().setValue(configModel.getEditorZoom());
         }
@@ -2643,6 +2654,12 @@ public class ConfigController {
         if (spEditorZoom != null && spEditorZoom.getValue() != null) {
             configModel.setEditorZoom(spEditorZoom.getValue());
         }
+        if (chkIndentGuides != null) configModel.setIndentGuides(chkIndentGuides.isSelected());
+        if (spColumnRuler != null && spColumnRuler.getValue() != null) {
+            configModel.setColumnRuler(spColumnRuler.getValue());
+        }
+        if (chkTrimTrailingWhitespace != null) configModel.setTrimTrailingWhitespaceOnSave(chkTrimTrailingWhitespace.isSelected());
+        if (chkInsertFinalNewline != null) configModel.setInsertFinalNewlineOnSave(chkInsertFinalNewline.isSelected());
         persistConfig();
         applyApplicationAppearanceToCurrentScene(appearance);
         if (onAppearanceApplied != null) {
@@ -3035,6 +3052,10 @@ public class ConfigController {
         if (chkShowLineNumbers != null) chkShowLineNumbers.setText(bundle.containsKey("config.appearance.show_line_numbers") ? bundle.getString("config.appearance.show_line_numbers") : "Mostrar numeros de linea");
         if (chkShowMinimap != null) chkShowMinimap.setText(bundle.containsKey("config.appearance.show_minimap") ? bundle.getString("config.appearance.show_minimap") : "Mostrar minimapa");
         if (chkWrapLines != null) chkWrapLines.setText(bundle.containsKey("config.appearance.word_wrap") ? bundle.getString("config.appearance.word_wrap") : "Ajustar líneas al ancho del editor");
+        if (chkIndentGuides != null) chkIndentGuides.setText(bundle.containsKey("config.appearance.indent_guides") ? bundle.getString("config.appearance.indent_guides") : "Mostrar gu\u00edas de sangr\u00eda");
+        if (lblColumnRuler != null) lblColumnRuler.setText(bundle.containsKey("config.appearance.column_ruler") ? bundle.getString("config.appearance.column_ruler") : "Regla en la columna (0 = sin regla):");
+        if (chkTrimTrailingWhitespace != null) chkTrimTrailingWhitespace.setText(bundle.containsKey("config.appearance.trim_trailing_whitespace") ? bundle.getString("config.appearance.trim_trailing_whitespace") : "Al guardar, quitar los espacios del final de las l\u00edneas");
+        if (chkInsertFinalNewline != null) chkInsertFinalNewline.setText(bundle.containsKey("config.appearance.insert_final_newline") ? bundle.getString("config.appearance.insert_final_newline") : "Al guardar, terminar el archivo con un salto de l\u00ednea");
         if (lblEditorZoom != null) lblEditorZoom.setText(bundle.containsKey("config.appearance.editor_zoom") ? bundle.getString("config.appearance.editor_zoom") : "Zoom del editor:");
         if (btnGuardarCompilador != null) btnGuardarCompilador .setText(bundle.getString("button.saveConfig"));
         if (btnSaveMakeOpts      != null) btnSaveMakeOpts      .setText(bundle.getString("button.saveMake"));
@@ -3229,6 +3250,10 @@ public class ConfigController {
         }
         if (spLineNumberSize != null && spLineNumberSize.getValueFactory() == null) {
             spLineNumberSize.setValueFactory(new SpinnerValueFactory.DoubleSpinnerValueFactory(6, 40, 12, 0.5));
+        }
+        if (spColumnRuler != null && spColumnRuler.getValueFactory() == null) {
+            spColumnRuler.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(
+                0, ConfigModel.COLUMN_RULER_MAX, 0, 1));
         }
         if (spEditorZoom != null && spEditorZoom.getValueFactory() == null) {
             spEditorZoom.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(

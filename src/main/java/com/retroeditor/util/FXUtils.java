@@ -313,6 +313,33 @@ public class FXUtils {
         codeArea.setWrapText(isWordWrap());
     }
 
+    /** Regla de columna y guias de sangria segun la configuracion. */
+    public EditorGuides.Settings editorGuideSettings() {
+        if (configModel == null) return new EditorGuides.Settings(0, true);
+        return new EditorGuides.Settings(configModel.getColumnRuler(), configModel.isIndentGuides());
+    }
+
+    /** Reaplica la regla de columna y las guias de sangria a los editores de los paneles. */
+    public void applyEditorGuides(TabPane... panes) {
+        EditorGuides.Settings settings = editorGuideSettings();
+        for (TabPane pane : panes) {
+            if (pane == null) continue;
+            for (Tab tab : pane.getTabs()) {
+                EditorGuides.of(getCodeArea(tab)).ifPresent(guides -> guides.setSettings(settings));
+            }
+        }
+    }
+
+    /**
+     * Limpieza opcional del texto antes de guardar (espacios al final de las
+     * lineas y salto de linea final), segun la configuracion.
+     */
+    public void cleanUpBeforeSave(CodeArea codeArea) {
+        if (configModel == null || codeArea == null) return;
+        EditorTextActions.cleanUpForSave(codeArea,
+            configModel.isTrimTrailingWhitespaceOnSave(), configModel.isInsertFinalNewlineOnSave());
+    }
+
     public void applyWordWrap(TabPane pane) {
         if (pane == null) return;
         for (Tab tab : pane.getTabs()) {
@@ -627,7 +654,7 @@ public class FXUtils {
         CodeMinimapPane minimap = new CodeMinimapPane(codeArea);
         minimap.setEditorTheme(editorThemeSupplier != null ? editorThemeSupplier.get() : null);
         BorderPane editorLayout = new BorderPane();
-        editorLayout.setCenter(editorScrollPane);
+        editorLayout.setCenter(EditorGuides.wrap(editorScrollPane, editorGuideSettings()));
         editorLayout.setRight(minimap);
         String initialText = content != null ? content : "";
 
