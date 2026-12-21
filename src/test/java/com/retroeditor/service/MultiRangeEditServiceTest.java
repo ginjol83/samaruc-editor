@@ -66,4 +66,12 @@ class MultiRangeEditServiceTest {
         assertEquals(List.of(new Range(3, 4), new Range(5, 7), new Range(0, 1)),
                 MultiRangeEditService.deletionRanges(ranges, true, 10));
     }
+
+    @Test
+    void previousOccurrenceWrapsToTheEnd() {
+        String text = "a b a c a";
+        assertEquals(new Range(0, 1), MultiRangeEditService.previousOccurrence(text, "a", new Range(4, 5), true).orElseThrow());
+        assertEquals(new Range(8, 9), MultiRangeEditService.previousOccurrence(text, "a", new Range(0, 1), true).orElseThrow());
+        assertTrue(MultiRangeEditService.previousOccurrence("solo a", "a", new Range(5, 6), true).isEmpty());
+    }
 }

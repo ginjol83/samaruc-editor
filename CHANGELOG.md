@@ -8,6 +8,7 @@
   - **En columna**: `Alt`+arrastrar con el ratón o `Ctrl+Alt+Shift`+flechas seleccionan un rectángulo, una selección por línea.
   - Lo primero que se escribe, borra o pega cambia todas las selecciones a la vez, y se deshace con un solo `Ctrl+Z`; después quedan como cursores del multicursor. Copiar junta los textos con saltos de línea, y si el portapapeles tiene una línea por selección, pegar pone cada una en la suya.
 - **Ir atrás y adelante** (`Alt+←` / `Alt+→`) por los sitios del código visitados: se guarda la posición antes de cada salto de más de 10 líneas (ir a la definición, a una línea, a un error…) y al cambiar de pestaña, también en la vista dividida; al volver se reutiliza la pestaña donde ya está abierto el archivo.
+- **Ir a la siguiente o anterior aparición de la palabra** del cursor (o del texto seleccionado) con `Ctrl+F3` / `Ctrl+Shift+F3`, sin abrir el buscador.
 - **Ir a símbolo del archivo** con `Ctrl+F12`: lista las funciones, etiquetas, macros y estructuras del archivo; se escribe para filtrar y se salta a la elegida (el salto queda en el historial de *Ir atrás*).
 - **Ir al corchete pareja** con `Ctrl+Shift+M`; si el cursor no toca ningún corchete, va a la apertura del bloque que lo contiene.
 - **Marcadores de línea**: `Ctrl+F2` pone o quita uno, y `Alt+F2` / `Alt+Shift+F2` van al siguiente y al anterior. Se ven en el margen, siguen a su línea al editar y se recuerdan al cerrar y volver a abrir el archivo o Samaruc.

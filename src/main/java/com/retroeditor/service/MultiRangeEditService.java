@@ -89,6 +89,22 @@ public final class MultiRangeEditService {
     }
 
     /**
+     * Aparicion de {@code needle} anterior a {@code before} (dando la vuelta al
+     * principio del texto), distinta de {@code before}.
+     */
+    public static Optional<Range> previousOccurrence(String text, String needle, Range before, boolean wholeWord) {
+        List<Range> all = allOccurrences(text, needle, wholeWord);
+        if (all.isEmpty()) return Optional.empty();
+        int limit = before != null ? before.start() : text.length();
+        Range candidate = null;
+        for (Range r : all) {
+            if (r.start() < limit) candidate = r;
+        }
+        if (candidate == null) candidate = all.get(all.size() - 1);
+        return candidate.equals(before) ? Optional.empty() : Optional.of(candidate);
+    }
+
+    /**
      * Seleccion en columna entre las lineas {@code firstLine} y {@code lastLine}
      * (en cualquier orden) y las columnas {@code fromColumn}–{@code toColumn},
      * recortada a la longitud de cada linea. Las lineas mas cortas que la

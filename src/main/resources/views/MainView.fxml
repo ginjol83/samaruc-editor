@@ -61,6 +61,9 @@
                         <MenuItem fx:id="menuItemNavigateBack" text="Ir atrás" onAction="#onNavigateBack" />
                         <MenuItem fx:id="menuItemNavigateForward" text="Ir adelante" onAction="#onNavigateForward" />
                         <Menu fx:id="menuMultiSelection" text="Selección múltiple">
+                            <MenuItem fx:id="menuItemJumpNextWord" text="Ir a la siguiente aparición de la palabra" onAction="#onJumpNextWord" />
+                            <MenuItem fx:id="menuItemJumpPreviousWord" text="Ir a la aparición anterior de la palabra" onAction="#onJumpPreviousWord" />
+                            <SeparatorMenuItem />
                             <MenuItem fx:id="menuItemSelectNextOccurrence" text="Añadir siguiente ocurrencia" onAction="#onSelectNextOccurrence" />
                             <MenuItem fx:id="menuItemSelectAllOccurrences" text="Seleccionar todas las ocurrencias" onAction="#onSelectAllOccurrences" />
                             <SeparatorMenuItem />

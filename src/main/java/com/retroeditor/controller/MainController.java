@@ -133,6 +133,7 @@ import com.retroeditor.service.github.GitHubShareService;
 import com.retroeditor.util.CompilationDiagnosticsUiHelper;
 import com.retroeditor.util.EditorBookmarks;
 import com.retroeditor.util.EditorTextActions;
+import com.retroeditor.util.WordOccurrenceJump;
 import com.retroeditor.util.MultiSelection;
 import com.retroeditor.util.FXUtils;
 import com.retroeditor.emulator.EmulatorLauncher;
@@ -339,6 +340,8 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     @FXML private MenuItem menuItemNavigateBack;
     @FXML private MenuItem menuItemNavigateForward;
     @FXML private Menu menuMultiSelection;
+    @FXML private MenuItem menuItemJumpNextWord;
+    @FXML private MenuItem menuItemJumpPreviousWord;
     @FXML private MenuItem menuItemSelectNextOccurrence;
     @FXML private MenuItem menuItemSelectAllOccurrences;
     @FXML private MenuItem menuItemColumnSelectionHint;
@@ -577,6 +580,8 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private static final KeyCombination ACCEL_GOTO_BRACKET  = new KeyCodeCombination(KeyCode.M, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
     private static final KeyCombination ACCEL_NAV_BACK      = new KeyCodeCombination(KeyCode.LEFT, KeyCombination.ALT_DOWN);
     private static final KeyCombination ACCEL_NAV_FORWARD   = new KeyCodeCombination(KeyCode.RIGHT, KeyCombination.ALT_DOWN);
+    private static final KeyCombination ACCEL_JUMP_NEXT_WORD = new KeyCodeCombination(KeyCode.F3, KeyCombination.CONTROL_DOWN);
+    private static final KeyCombination ACCEL_JUMP_PREV_WORD = new KeyCodeCombination(KeyCode.F3, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
     private static final KeyCombination ACCEL_NEXT_OCCURRENCE = new KeyCodeCombination(KeyCode.J, KeyCombination.ALT_DOWN);
     private static final KeyCombination ACCEL_ALL_OCCURRENCES = new KeyCodeCombination(KeyCode.L, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
     private static final KeyCombination ACCEL_TOGGLE_BOOKMARK = new KeyCodeCombination(KeyCode.F2, KeyCombination.CONTROL_DOWN);
@@ -3009,6 +3014,16 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             area.moveTo(target);
             area.requestFollowCaret();
         });
+    }
+
+    @FXML
+    private void onJumpNextWord(ActionEvent event) {
+        WordOccurrenceJump.jump(focusedCodeArea(), false);
+    }
+
+    @FXML
+    private void onJumpPreviousWord(ActionEvent event) {
+        WordOccurrenceJump.jump(focusedCodeArea(), true);
     }
 
     @FXML
@@ -5716,6 +5731,8 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemNavigateBack != null) menuItemNavigateBack.setText(msg("menu.edit.navigateBack", "Ir atrás"));
         if (menuItemNavigateForward != null) menuItemNavigateForward.setText(msg("menu.edit.navigateForward", "Ir adelante"));
         if (menuMultiSelection != null) menuMultiSelection.setText(msg("menu.edit.multiSelection", "Selección múltiple"));
+        if (menuItemJumpNextWord != null) menuItemJumpNextWord.setText(msg("menu.edit.jumpNextWord", "Ir a la siguiente aparición de la palabra"));
+        if (menuItemJumpPreviousWord != null) menuItemJumpPreviousWord.setText(msg("menu.edit.jumpPreviousWord", "Ir a la aparición anterior de la palabra"));
         if (menuItemSelectNextOccurrence != null) menuItemSelectNextOccurrence.setText(msg("menu.edit.selectNextOccurrence", "Añadir siguiente ocurrencia"));
         if (menuItemSelectAllOccurrences != null) menuItemSelectAllOccurrences.setText(msg("menu.edit.selectAllOccurrences", "Seleccionar todas las ocurrencias"));
         if (menuItemColumnSelectionHint != null) menuItemColumnSelectionHint.setText(msg("menu.edit.columnSelectionHint", "Selección en columna: Alt+arrastrar o Ctrl+Alt+Shift+flechas"));
@@ -6793,6 +6810,8 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         commands.add(new CommandPalette.Entry(msg("menu.edit.goToBracket", "Ir al corchete pareja"), h, () -> onGoToBracket(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.navigateBack", "Ir atrás"), h, () -> onNavigateBack(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.navigateForward", "Ir adelante"), h, () -> onNavigateForward(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.jumpNextWord", "Ir a la siguiente aparición de la palabra"), h, () -> onJumpNextWord(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.jumpPreviousWord", "Ir a la aparición anterior de la palabra"), h, () -> onJumpPreviousWord(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.selectNextOccurrence", "Añadir siguiente ocurrencia"), h, () -> onSelectNextOccurrence(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.selectAllOccurrences", "Seleccionar todas las ocurrencias"), h, () -> onSelectAllOccurrences(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.bookmarks.toggle", "Poner/quitar marcador"), h, () -> onToggleBookmark(null)));
@@ -6977,6 +6996,8 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemGoToBracket != null) menuItemGoToBracket.setAccelerator(ACCEL_GOTO_BRACKET);
         if (menuItemNavigateBack != null) menuItemNavigateBack.setAccelerator(ACCEL_NAV_BACK);
         if (menuItemNavigateForward != null) menuItemNavigateForward.setAccelerator(ACCEL_NAV_FORWARD);
+        if (menuItemJumpNextWord != null) menuItemJumpNextWord.setAccelerator(ACCEL_JUMP_NEXT_WORD);
+        if (menuItemJumpPreviousWord != null) menuItemJumpPreviousWord.setAccelerator(ACCEL_JUMP_PREV_WORD);
         if (menuItemSelectNextOccurrence != null) menuItemSelectNextOccurrence.setAccelerator(ACCEL_NEXT_OCCURRENCE);
         if (menuItemSelectAllOccurrences != null) menuItemSelectAllOccurrences.setAccelerator(ACCEL_ALL_OCCURRENCES);
         if (menuItemToggleBookmark != null) menuItemToggleBookmark.setAccelerator(ACCEL_TOGGLE_BOOKMARK);
