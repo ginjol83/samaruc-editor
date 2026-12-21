@@ -128,5 +128,43 @@ class EditorModelTest {
         Assertions.assertArrayEquals("cami\u00F3n".getBytes(cp1252), Files.readAllBytes(copy));
         Assertions.assertEquals(cp1252, model.getCharset(copy.toFile()));
     }
+
+    /**
+     * A CRLF file is held with LF in memory (as the editor shows it) and saved back as CRLF.
+     */
+    @Test
+    void crlfFilesAreNormalizedInMemoryAndSavedBackAsCrlf() throws IOException {
+        EditorModel model = new EditorModel();
+        Path filePath = tempDir.resolve("windows.c");
+        Files.writeString(filePath, "int a;\r\nint b;\r\n", StandardCharsets.UTF_8);
+
+        model.openFile(filePath.toFile());
+        Assertions.assertEquals("int a;\nint b;\n", model.getFileContent(filePath.toFile()));
+        Assertions.assertEquals(com.retroeditor.service.LineEndings.CRLF, model.getLineEndings(filePath.toFile()));
+
+        model.saveFile(filePath.toFile(), "int a;\nint b;\nint c;\n");
+
+        Assertions.assertEquals("int a;\r\nint b;\r\nint c;\r\n", Files.readString(filePath, StandardCharsets.UTF_8));
+        Assertions.assertEquals("int a;\nint b;\nint c;\n", model.getFileContent(filePath.toFile()));
+    }
+
+    /**
+     * LF files stay LF, and new files are created with LF.
+     */
+    @Test
+    void lfAndNewFilesAreSavedWithLf() throws IOException {
+        EditorModel model = new EditorModel();
+        Path existing = tempDir.resolve("unix.c");
+        Path created = tempDir.resolve("new.c");
+        Files.writeString(existing, "a\nb\n", StandardCharsets.UTF_8);
+
+        model.openFile(existing.toFile());
+        model.saveFile(existing.toFile(), "a\nb\nc\n");
+        model.newFile(created.toFile());
+        model.saveFile(created.toFile(), "x\ny\n");
+
+        Assertions.assertEquals("a\nb\nc\n", Files.readString(existing, StandardCharsets.UTF_8));
+        Assertions.assertEquals("x\ny\n", Files.readString(created, StandardCharsets.UTF_8));
+    }
 }
 

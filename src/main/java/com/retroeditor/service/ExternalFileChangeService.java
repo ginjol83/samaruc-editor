@@ -44,7 +44,7 @@ public final class ExternalFileChangeService {
     public static String readCurrentContent(File file) {
         byte[] bytes = readAllBytesSafe(file);
         if (bytes == null) return null;
-        return decodeWithFallback(bytes);
+        return LineEndings.normalize(decodeWithFallback(bytes));
     }
 
     /**
@@ -52,7 +52,9 @@ public final class ExternalFileChangeService {
      */
     public static String fingerprint(String content) {
         if (content == null) return "null";
-        return fingerprint(content.getBytes(StandardCharsets.UTF_8));
+        // El editor trabaja con \n y guarda con el final de linea original:
+        // cambiar solo CRLF/LF no cuenta como cambio del contenido.
+        return fingerprint(LineEndings.normalize(content).getBytes(StandardCharsets.UTF_8));
     }
 
     /**

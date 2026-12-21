@@ -60,4 +60,16 @@ class ExternalFileChangeServiceTest {
 
         Assertions.assertFalse(ExternalFileChangeService.hasExternalChange(file.toFile(), ExternalFileChangeService.fingerprint(content)));
     }
+
+    @Test
+    void savingACrlfFileWithTheEditorTextIsNotAnExternalChange() throws IOException {
+        Path file = tempDir.resolve("windows.c");
+        Files.writeString(file, "int a;\r\nint b;\r\n", StandardCharsets.UTF_8);
+
+        // El editor registra su texto con \n; en disco sigue en CRLF.
+        String registered = ExternalFileChangeService.fingerprint("int a;\nint b;\n");
+
+        Assertions.assertFalse(ExternalFileChangeService.hasExternalChange(file.toFile(), registered));
+        Assertions.assertEquals("int a;\nint b;\n", ExternalFileChangeService.readCurrentContent(file.toFile()));
+    }
 }

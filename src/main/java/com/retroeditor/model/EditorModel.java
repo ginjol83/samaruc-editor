@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.retroeditor.service.LineEndings;
 import com.retroeditor.service.UserActionMonitor;
 
 /**
@@ -33,6 +34,8 @@ public class EditorModel {
     private final Map<File, String> fileContents = new HashMap<>();
     /** Codificacion con la que se leyo cada archivo; se reutiliza al guardarlo. */
     private final Map<File, Charset> fileCharsets = new HashMap<>();
+    /** Final de linea original de cada archivo; el contenido se guarda en memoria con {@code \n}. */
+    private final Map<File, LineEndings> fileLineEndings = new HashMap<>();
 
     /**
      * Abre un archivo y carga su contenido en el modelo.
@@ -48,7 +51,7 @@ public class EditorModel {
 
         Decoded decoded = decodeWithFallback(bytes);
 
-        fileContents.put(file, decoded.content());
+        putContent(file, decoded.content());
         fileCharsets.put(file, decoded.charset());
         UserActionMonitor.fileOpened(file.getName(), file.length());
     }
@@ -59,8 +62,7 @@ public class EditorModel {
      */
     public void openFileAsSingleByteText(File file) throws IOException {
         byte[] bytes = Files.readAllBytes(file.toPath());
-        String content = new String(bytes, StandardCharsets.ISO_8859_1);
-        fileContents.put(file, content);
+        putContent(file, new String(bytes, StandardCharsets.ISO_8859_1));
         fileCharsets.put(file, StandardCharsets.ISO_8859_1);
         UserActionMonitor.fileOpened(file.getName(), file.length());
     }
@@ -72,12 +74,14 @@ public class EditorModel {
     public void newFile(File file) {
         fileContents.put(file, "");
         fileCharsets.put(file, StandardCharsets.UTF_8);
+        fileLineEndings.put(file, LineEndings.LF);
         UserActionMonitor.fileCreated(file.getAbsolutePath());
     }
 
     /**
      * Guarda el contenido en el archivo especificado, con la misma codificacion
-     * con la que se abrio (UTF-8 si es nuevo o desconocido).
+     * y el mismo final de linea con los que se abrio (UTF-8 y LF si es nuevo o
+     * desconocido).
      * @param file Archivo donde guardar.
      * @param content Contenido a guardar.
      * @throws IOException Si ocurre un error al escribir el archivo.
@@ -87,17 +91,21 @@ public class EditorModel {
     }
 
     /**
-     * Guarda {@code content} en {@code target} con la codificacion de
-     * {@code source} (el archivo de la pestana antes de «Guardar como»).
+     * Guarda {@code content} en {@code target} con la codificacion y el final
+     * de linea de {@code source} (el archivo de la pestana antes de «Guardar como»).
      * Si el texto tiene caracteres que esa codificacion no puede representar
      * se guarda en UTF-8 para no perderlos, y el archivo pasa a ser UTF-8.
      */
     public void saveFileAs(File source, File target, String content) throws IOException {
-        Charset charset = encodingFor(source, content);
-        Files.writeString(target.toPath(), content, charset);
+        LineEndings lineEndings = getLineEndings(source);
+        String normalized = LineEndings.normalize(content);
+        String onDisk = lineEndings.apply(normalized);
+        Charset charset = encodingFor(source, onDisk);
+        Files.writeString(target.toPath(), onDisk, charset);
 
-        fileContents.put(target, content);
+        fileContents.put(target, normalized);
         fileCharsets.put(target, charset);
+        fileLineEndings.put(target, lineEndings);
         UserActionMonitor.fileSaved(target.getName(), content.length());
     }
 
@@ -107,6 +115,19 @@ public class EditorModel {
     public Charset getCharset(File file) {
         Charset charset = file != null ? fileCharsets.get(file) : null;
         return charset != null ? charset : StandardCharsets.UTF_8;
+    }
+
+    /**
+     * Final de linea original de {@code file}, o LF si no se conoce.
+     */
+    public LineEndings getLineEndings(File file) {
+        LineEndings lineEndings = file != null ? fileLineEndings.get(file) : null;
+        return lineEndings != null ? lineEndings : LineEndings.LF;
+    }
+
+    private void putContent(File file, String content) {
+        fileLineEndings.put(file, LineEndings.detect(content));
+        fileContents.put(file, LineEndings.normalize(content));
     }
 
     private Charset encodingFor(File source, String content) {
@@ -143,6 +164,7 @@ public class EditorModel {
     public void closeFile(File file) {
         fileContents.remove(file);
         fileCharsets.remove(file);
+        fileLineEndings.remove(file);
         UserActionMonitor.fileClosed(file.getName());
     }
 
@@ -160,6 +182,10 @@ public class EditorModel {
         Charset charset = fileCharsets.remove(previousFile);
         if (charset != null) {
             fileCharsets.put(renamedFile, charset);
+        }
+        LineEndings lineEndings = fileLineEndings.remove(previousFile);
+        if (lineEndings != null) {
+            fileLineEndings.put(renamedFile, lineEndings);
         }
     }
 
