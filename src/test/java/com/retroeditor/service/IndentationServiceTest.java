@@ -94,4 +94,22 @@ class IndentationServiceTest {
         assertEquals(0, IndentationService.closingBraceOutdent("    x"));
         assertEquals(0, IndentationService.closingBraceOutdent(""));
     }
+
+    @Test
+    void backspaceInTheIndentationGoesBackToThePreviousTabStop() {
+        assertEquals(4, IndentationService.backspaceLength("        "));
+        assertEquals(2, IndentationService.backspaceLength("      "));
+        assertEquals(1, IndentationService.backspaceLength(" "));
+        assertEquals(0, IndentationService.backspaceLength("    x "));
+        assertEquals(0, IndentationService.backspaceLength("\t"));
+        assertEquals(0, IndentationService.backspaceLength(""));
+    }
+
+    @Test
+    void homeTogglesBetweenTheFirstCharacterAndColumnZero() {
+        assertEquals(4, IndentationService.smartHomeColumn("    foo();", 9));
+        assertEquals(0, IndentationService.smartHomeColumn("    foo();", 4));
+        assertEquals(4, IndentationService.smartHomeColumn("    foo();", 0));
+        assertEquals(0, IndentationService.smartHomeColumn("foo();", 3));
+    }
 }

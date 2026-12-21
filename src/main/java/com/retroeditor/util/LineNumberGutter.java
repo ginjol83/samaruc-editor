@@ -134,6 +134,8 @@ public final class LineNumberGutter {
                 marker.setText("\u25CF");
                 marker.getStyleClass().add("diag-gutter-marker-warning");
             }
+            DiagnosticMessages.messageFor(area, line)
+                    .ifPresent(message -> marker.setTooltip(DiagnosticMessages.tooltip(message)));
 
             if (debug == null && lineNumberNode == null) {
                 return marker;

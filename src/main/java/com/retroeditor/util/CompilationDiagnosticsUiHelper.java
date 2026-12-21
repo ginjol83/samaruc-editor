@@ -1,5 +1,6 @@
 package com.retroeditor.util;
 
+import java.util.Map;
 import java.util.Set;
 
 import org.fxmisc.richtext.CodeArea;
@@ -26,6 +27,7 @@ public class CompilationDiagnosticsUiHelper {
                 codeArea.setParagraphStyle(i, EditorLineHighlight.withoutDiagnostics(codeArea, i));
             }
 
+            DiagnosticMessages.set(codeArea, Map.of());
             LineNumberGutter.apply(codeArea, showLineNumbers);
         } finally {
             EditorViewport.restore(codeArea, viewport);
@@ -38,6 +40,15 @@ public class CompilationDiagnosticsUiHelper {
 
     public void apply(CodeArea codeArea, Set<Integer> errorLines, Set<Integer> warningLines,
                       boolean showLineNumbers) {
+        apply(codeArea, errorLines, warningLines, Map.of(), showLineNumbers);
+    }
+
+    /**
+     * @param messages mensaje del compilador por linea (desde 1), que se muestra
+     *                 al pasar el raton por la linea o por su marca del margen
+     */
+    public void apply(CodeArea codeArea, Set<Integer> errorLines, Set<Integer> warningLines,
+                      Map<Integer, String> messages, boolean showLineNumbers) {
         if (codeArea == null) return;
 
         EditorViewport.Snapshot viewport = EditorViewport.capture(codeArea);
@@ -66,6 +77,7 @@ public class CompilationDiagnosticsUiHelper {
                         STYLE_COMPILE_ERROR_LINE));
             }
 
+            DiagnosticMessages.set(codeArea, messages);
             LineNumberGutter.apply(codeArea, showLineNumbers, safeErrors, safeWarnings);
         } finally {
             EditorViewport.restore(codeArea, viewport);

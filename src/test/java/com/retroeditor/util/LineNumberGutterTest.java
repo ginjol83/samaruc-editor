@@ -131,6 +131,24 @@ class LineNumberGutterTest {
         });
     }
 
+    @Test
+    void gutterMarkerShowsTheCompilerMessageAsTooltip() throws Exception {
+        runOnFx(area -> {
+            area.replaceText("a\nb\nc");
+            new CompilationDiagnosticsUiHelper().apply(area, Set.of(2), Set.of(),
+                    java.util.Map.of(2, "expected ';' before '}' token"), true);
+
+            assertEquals("expected ';' before '}' token",
+                    DiagnosticMessages.messageFor(area, 2).orElseThrow());
+            HBox gutter = assertInstanceOf(HBox.class, area.getParagraphGraphicFactory().apply(1));
+            Label marker = assertInstanceOf(Label.class, gutter.getChildren().get(0));
+            assertEquals("expected ';' before '}' token", marker.getTooltip().getText());
+
+            new CompilationDiagnosticsUiHelper().clear(area, true);
+            assertTrue(DiagnosticMessages.messageFor(area, 2).isEmpty());
+        });
+    }
+
     private static void runOnFx(Consumer<CodeArea> action) throws Exception {
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<Throwable> error = new AtomicReference<>();

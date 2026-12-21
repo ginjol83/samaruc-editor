@@ -1,6 +1,8 @@
 package com.retroeditor.util;
 
+import static javafx.scene.input.KeyCode.BACK_SPACE;
 import static javafx.scene.input.KeyCode.ENTER;
+import static javafx.scene.input.KeyCode.HOME;
 import static javafx.scene.input.KeyCode.TAB;
 import static javafx.scene.input.KeyCombination.SHIFT_DOWN;
 import static org.fxmisc.wellbehaved.event.EventPattern.keyPressed;
@@ -17,8 +19,12 @@ import org.fxmisc.wellbehaved.event.Nodes;
 import com.retroeditor.service.IndentationService;
 
 /**
- * Tab, Shift+Tab y Enter del editor, como en un IDE:
+ * Tab, Shift+Tab, Enter, Retroceso e Inicio del editor, como en un IDE:
  * <ul>
+ *   <li>Retroceso dentro de la sangria borra hasta la parada de tabulacion
+ *       anterior (4 espacios) en vez de un solo espacio.</li>
+ *   <li>Inicio alterna entre el primer caracter no blanco de la linea y la
+ *       columna 0; con Shift selecciona hasta alli.</li>
  *   <li>Enter mantiene la sangria y la aumenta tras abrir un bloque (ver
  *       {@link IndentationService#newline}); una llave de cierre escrita al
  *       principio de la linea le quita un nivel.</li>
@@ -53,7 +59,11 @@ public final class TabIndentKeys {
         Nodes.addInputMap(area, InputMap.sequence(
                 InputMap.consume(keyPressed(TAB), e -> indent(area)),
                 InputMap.consume(keyPressed(TAB, SHIFT_DOWN), e -> outdent(area)),
-                InputMap.consume(keyPressed(ENTER), e -> newline(area, fileName.get()))));
+                InputMap.consume(keyPressed(ENTER), e -> newline(area, fileName.get())),
+                InputMap.consumeWhen(keyPressed(BACK_SPACE), () -> indentBackspaceLength(area) > 0,
+                        e -> backspaceIndent(area)),
+                InputMap.consume(keyPressed(HOME), e -> smartHome(area, false)),
+                InputMap.consume(keyPressed(HOME, SHIFT_DOWN), e -> smartHome(area, true))));
         // KEY_TYPED y no KEY_PRESSED: en teclados como el espanol la llave sale con AltGr.
         area.addEventFilter(KeyEvent.KEY_TYPED, event -> {
             if ("}".equals(event.getCharacter())) outdentBeforeClosingBrace(area);
@@ -74,6 +84,34 @@ public final class TabIndentKeys {
         int from = selection.getStart() - edit.deleteBefore();
         area.replaceText(from, selection.getEnd() + edit.deleteAfter(), edit.insert());
         area.moveTo(from + edit.caret());
+        area.requestFollowCaret();
+    }
+
+    private static int indentBackspaceLength(CodeArea area) {
+        if (!area.isEditable() || area.getSelection().getLength() > 0) return 0;
+        int caret = area.getCaretPosition();
+        int lineStart = area.getAbsolutePosition(area.getCurrentParagraph(), 0);
+        return IndentationService.backspaceLength(area.getText(lineStart, caret));
+    }
+
+    static void backspaceIndent(CodeArea area) {
+        int length = indentBackspaceLength(area);
+        if (length == 0) return;
+        int caret = area.getCaretPosition();
+        area.deleteText(caret - length, caret);
+        area.requestFollowCaret();
+    }
+
+    static void smartHome(CodeArea area, boolean select) {
+        int paragraph = area.getCurrentParagraph();
+        int column = IndentationService.smartHomeColumn(
+                area.getParagraph(paragraph).getText(), area.getCaretColumn());
+        int target = area.getAbsolutePosition(paragraph, column);
+        if (select) {
+            area.selectRange(area.getAnchor(), target);
+        } else {
+            area.moveTo(target);
+        }
         area.requestFollowCaret();
     }
 

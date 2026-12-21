@@ -80,6 +80,42 @@ class TabIndentKeysTest {
         });
     }
 
+    @Test
+    void backspaceInTheIndentationDeletesAWholeLevel() throws Exception {
+        runOnFx(area -> {
+            area.replaceText("        x");
+            area.moveTo(8);
+            press(area, KeyCode.BACK_SPACE, false);
+            assertEquals("    x", area.getText());
+
+            area.replaceText("    ab");
+            area.moveTo(6);
+            press(area, KeyCode.BACK_SPACE, false);
+            assertEquals("    a", area.getText());
+        });
+    }
+
+    @Test
+    void homeTogglesBetweenTheFirstCharacterAndColumnZeroAndShiftSelects() throws Exception {
+        runOnFx(area -> {
+            area.replaceText("x\n    foo();");
+            area.moveTo(area.getLength());
+            press(area, KeyCode.HOME, false);
+            assertEquals(6, area.getCaretPosition());
+            press(area, KeyCode.HOME, false);
+            assertEquals(2, area.getCaretPosition());
+
+            area.moveTo(area.getLength());
+            press(area, KeyCode.HOME, true);
+            assertEquals("foo();", area.getSelectedText());
+        });
+    }
+
+    private static void press(CodeArea area, KeyCode code, boolean shift) {
+        Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, shift, false, false, false));
+        Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", code, shift, false, false, false));
+    }
+
     private static void pressEnter(CodeArea area) {
         Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
         Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_TYPED, "\r", "", KeyCode.UNDEFINED, false, false, false, false));

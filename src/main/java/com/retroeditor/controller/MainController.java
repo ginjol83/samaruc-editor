@@ -2423,6 +2423,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             });
             File key = toFileKey(location.getFile());
             CompileLineDiagnostics diagnostics = compileDiagnosticsByFile.computeIfAbsent(key, k -> new CompileLineDiagnostics());
+            diagnostics.addMessage(location.getLine(), problem.map(Problem::message).orElse(outputLine.trim()));
             if (location.isWarning()) {
                 diagnostics.warnings.add(location.getLine());
                 lastCompilationHasWarnings = true;
@@ -2483,10 +2484,13 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         CompilationDiagnosticParserService.DiagnosticLocation location =
             compilationDiagnosticParserService.parseCompilerDiagnosticLocation(sourceFile, outputLine, this::resolveConsoleFileReference);
         if (location == null || location.getLine() <= 0) return;
+        String message = problemsService.parse(sourceFile, outputLine, this::resolveConsoleFileReference)
+            .map(Problem::message).orElse(outputLine.trim());
 
         Platform.runLater(() -> {
             File key = toFileKey(location.getFile());
             CompileLineDiagnostics diagnostics = compileDiagnosticsByFile.computeIfAbsent(key, k -> new CompileLineDiagnostics());
+            diagnostics.addMessage(location.getLine(), message);
             if (location.isWarning()) {
                 diagnostics.warnings.add(location.getLine());
             } else {
@@ -2645,7 +2649,8 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         Set<Integer> errorLines = diagnostics.errors;
         Set<Integer> warningLines = diagnostics.warnings;
 
-        compilationDiagnosticsUiHelper.apply(codeArea, errorLines, warningLines, showLineNumbers);
+        compilationDiagnosticsUiHelper.apply(codeArea, errorLines, warningLines,
+            diagnostics.messagesByLine(), showLineNumbers);
     }
 
     private CodeArea getCodeAreaFromTab(Tab tab) {
@@ -5084,6 +5089,19 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private static final class CompileLineDiagnostics {
         private final Set<Integer> errors = new HashSet<>();
         private final Set<Integer> warnings = new HashSet<>();
+        private final Map<Integer, Set<String>> messages = new HashMap<>();
+
+        private void addMessage(int line, String message) {
+            if (message == null || message.isBlank()) return;
+            messages.computeIfAbsent(line, k -> new java.util.LinkedHashSet<>()).add(message.trim());
+        }
+
+        /** Mensajes de cada linea, uno por renglon y sin repetir. */
+        private Map<Integer, String> messagesByLine() {
+            Map<Integer, String> joined = new HashMap<>();
+            messages.forEach((line, texts) -> joined.put(line, String.join("\n", texts)));
+            return joined;
+        }
     }
 
     /**

@@ -85,6 +85,29 @@ public final class IndentationService {
         return outdentLength(before);
     }
 
+    /**
+     * Caracteres que borra Retroceso dentro de la sangria: hasta la parada de
+     * tabulacion anterior si antes del cursor solo hay espacios, o {@code 0}
+     * para dejar el comportamiento normal (borrar un caracter).
+     */
+    public static int backspaceLength(String before) {
+        if (before == null || before.isEmpty()) return 0;
+        for (int i = 0; i < before.length(); i++) {
+            if (before.charAt(i) != ' ') return 0;
+        }
+        int toPreviousStop = before.length() % TAB_SIZE;
+        return toPreviousStop == 0 ? TAB_SIZE : toPreviousStop;
+    }
+
+    /**
+     * Columna a la que lleva Inicio: al primer caracter no blanco de la linea
+     * o, si el cursor ya esta ahi, a la columna 0.
+     */
+    public static int smartHomeColumn(String line, int caretColumn) {
+        int firstText = line == null ? 0 : leadingWhitespace(line).length();
+        return caretColumn == firstText ? 0 : firstText;
+    }
+
     private static String leadingWhitespace(String line) {
         int i = 0;
         while (i < line.length() && (line.charAt(i) == ' ' || line.charAt(i) == '\t')) i++;
