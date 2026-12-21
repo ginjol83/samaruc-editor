@@ -96,6 +96,26 @@ class TabIndentKeysTest {
     }
 
     @Test
+    void backspaceBetweenAnEmptyPairDeletesBothHalves() throws Exception {
+        runOnFx(area -> {
+            area.replaceText("f()");
+            area.moveTo(2);
+            press(area, KeyCode.BACK_SPACE, false);
+            assertEquals("f", area.getText());
+
+            area.replaceText("s = \"\";");
+            area.moveTo(5);
+            press(area, KeyCode.BACK_SPACE, false);
+            assertEquals("s = ;", area.getText());
+
+            // Con algo dentro, solo el caracter anterior.
+            area.replaceText("(a)");
+            area.moveTo(2);
+            press(area, KeyCode.BACK_SPACE, false);
+            assertEquals("()", area.getText());
+        });
+    }
+    @Test
     void homeTogglesBetweenTheFirstCharacterAndColumnZeroAndShiftSelects() throws Exception {
         runOnFx(area -> {
             area.replaceText("x\n    foo();");

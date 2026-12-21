@@ -23,6 +23,8 @@ import com.retroeditor.service.IndentationService;
  * <ul>
  *   <li>Retroceso dentro de la sangria borra hasta la parada de tabulacion
  *       anterior (4 espacios) en vez de un solo espacio.</li>
+ *   <li>Retroceso entre una pareja vacia, como {@code (|)} o {@code "|"}, borra
+ *       las dos mitades.</li>
  *   <li>Inicio alterna entre el primer caracter no blanco de la linea y la
  *       columna 0; con Shift selecciona hasta alli.</li>
  *   <li>Enter mantiene la sangria y la aumenta tras abrir un bloque (ver
@@ -60,6 +62,8 @@ public final class TabIndentKeys {
                 InputMap.consume(keyPressed(TAB), e -> indent(area)),
                 InputMap.consume(keyPressed(TAB, SHIFT_DOWN), e -> outdent(area)),
                 InputMap.consume(keyPressed(ENTER), e -> newline(area, fileName.get())),
+                InputMap.consumeWhen(keyPressed(BACK_SPACE), () -> isInsideEmptyPair(area),
+                        e -> deleteEmptyPair(area)),
                 InputMap.consumeWhen(keyPressed(BACK_SPACE), () -> indentBackspaceLength(area) > 0,
                         e -> backspaceIndent(area)),
                 InputMap.consume(keyPressed(HOME), e -> smartHome(area, false)),
@@ -84,6 +88,20 @@ public final class TabIndentKeys {
         int from = selection.getStart() - edit.deleteBefore();
         area.replaceText(from, selection.getEnd() + edit.deleteAfter(), edit.insert());
         area.moveTo(from + edit.caret());
+        area.requestFollowCaret();
+    }
+
+    private static boolean isInsideEmptyPair(CodeArea area) {
+        if (!area.isEditable() || area.getSelection().getLength() > 0) return false;
+        int caret = area.getCaretPosition();
+        if (caret <= 0 || caret >= area.getLength()) return false;
+        String around = area.getText(caret - 1, caret + 1);
+        return IndentationService.isEmptyPair(around.charAt(0), around.charAt(1));
+    }
+
+    static void deleteEmptyPair(CodeArea area) {
+        int caret = area.getCaretPosition();
+        area.deleteText(caret - 1, caret + 1);
         area.requestFollowCaret();
     }
 

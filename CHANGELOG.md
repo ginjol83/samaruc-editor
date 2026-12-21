@@ -17,6 +17,7 @@
 - **Guías de sangría**: líneas verticales finas en cada nivel de sangría (activadas por defecto).
 - **Regla de columna** opcional: una línea vertical en la columna que se elija, por ejemplo 80, o 32 para el ancho de pantalla del Spectrum.
 - **Envolver la selección**: con texto seleccionado, escribir `(`, `[`, `{` o unas comillas lo rodea en vez de sustituirlo, y la selección se mantiene.
+- **Retroceso entre una pareja vacía**, como `(|)` o `"|"`, borra las dos mitades, la que añadió el autocierre incluida.
 - **Mostrar espacios en blanco** (opcional): un punto por espacio y una flecha por tabulador.
 - **Resaltar las apariciones** de la palabra del cursor (solo palabras completas) o del texto seleccionado en la parte visible del editor. Activado por defecto; se quita en *Configuración → Apariencia* o en el menú *Ver*.
 - **Limpieza opcional al guardar**: quitar los espacios del final de las líneas y terminar el archivo con un salto de línea. Están desactivadas por defecto; se hace en el propio editor, sin mover el cursor y en un solo paso de deshacer.

@@ -112,4 +112,12 @@ class IndentationServiceTest {
         assertEquals(4, IndentationService.smartHomeColumn("    foo();", 0));
         assertEquals(0, IndentationService.smartHomeColumn("foo();", 3));
     }
+
+    @Test
+    void recognisesEmptyPairs() {
+        org.junit.jupiter.api.Assertions.assertTrue(IndentationService.isEmptyPair('(', ')'));
+        org.junit.jupiter.api.Assertions.assertTrue(IndentationService.isEmptyPair('"', '"'));
+        org.junit.jupiter.api.Assertions.assertFalse(IndentationService.isEmptyPair('(', ']'));
+        org.junit.jupiter.api.Assertions.assertFalse(IndentationService.isEmptyPair('a', 'a'));
+    }
 }

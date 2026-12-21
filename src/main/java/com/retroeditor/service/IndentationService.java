@@ -100,6 +100,21 @@ public final class IndentationService {
     }
 
     /**
+     * Si el cursor esta entre una pareja vacia, como {@code (|)} o {@code "|"}:
+     * entonces Retroceso borra las dos mitades, la que escribio el autocierre incluida.
+     */
+    public static boolean isEmptyPair(char before, char after) {
+        return switch (before) {
+            case '(' -> after == ')';
+            case '[' -> after == ']';
+            case '{' -> after == '}';
+            case '"' -> after == '"';
+            case '\'' -> after == '\'';
+            default -> false;
+        };
+    }
+
+    /**
      * Columna a la que lleva Inicio: al primer caracter no blanco de la linea
      * o, si el cursor ya esta ahi, a la columna 0.
      */
