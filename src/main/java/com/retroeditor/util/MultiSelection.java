@@ -5,7 +5,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -173,35 +172,24 @@ public final class MultiSelection {
         });
     }
 
-    /** Columna (en caracteres) bajo el punto {@code x, y} del area, aunque pase del final de la linea. */
+    /**
+     * Linea y columna (en caracteres) bajo el punto {@code x, y} del area. Dentro
+     * del texto, la de la posicion del raton (exacta tambien con ajuste de linea
+     * y tabuladores); pasado el final de la linea, la que corresponda a esa x,
+     * para poder seleccionar columnas que esa linea no tiene.
+     */
     private int[] lineAndColumnAt(double x, double y) {
         int offset = area.hit(x, y).getInsertionIndex();
         var position = area.offsetToPosition(offset, Bias.Forward);
         int line = position.getMajor();
         int column = position.getMinor();
-        Optional<double[]> metrics = textMetrics();
+        if (column < area.getParagraphLength(line)) return new int[] {line, column};
         Point2D screen = area.localToScreen(x, y);
+        Optional<EditorTextMetrics> metrics = EditorTextMetrics.measure(area);
         if (metrics.isPresent() && screen != null) {
-            double left = metrics.get()[0];
-            double width = metrics.get()[1];
-            column = Math.max(0, (int) Math.round((screen.getX() - left) / width));
+            column = Math.max(column, metrics.get().columnAt(screen.getX()));
         }
         return new int[] {line, column};
-    }
-
-    /** {x de la columna 0 en pantalla, ancho de un caracter}, medidos en una linea visible. */
-    private Optional<double[]> textMetrics() {
-        int first = Math.max(0, area.firstVisibleParToAllParIndex());
-        int last = Math.min(area.getParagraphs().size() - 1, area.lastVisibleParToAllParIndex());
-        for (int p = first; p <= last; p++) {
-            if (area.getParagraphLength(p) == 0) continue;
-            int start = area.getAbsolutePosition(p, 0);
-            Optional<Bounds> bounds = area.getCharacterBoundsOnScreen(start, start + 1);
-            if (bounds.isPresent() && bounds.get().getWidth() > 0) {
-                return Optional.of(new double[] {bounds.get().getMinX(), bounds.get().getWidth()});
-            }
-        }
-        return Optional.empty();
     }
 
     // ---------------------------------------------------------------- edicion

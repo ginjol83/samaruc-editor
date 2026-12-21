@@ -298,40 +298,21 @@ public final class EditorGuides {
         }
     }
 
-    /** Posicion en pantalla de la columna 0 y ancho de un caracter (fuente monoespaciada). */
-    private record Metrics(double column0X, double charWidth, double textStartX) {
+    /** Medidas del texto y borde izquierdo del area de texto (a su izquierda, el margen de numeros). */
+    private record Metrics(EditorTextMetrics text, double textStartX) {
         double columnX(int column) {
-            return column0X + column * charWidth;
+            return text.columnX(column);
+        }
+
+        double charWidth() {
+            return text.charWidth();
         }
     }
 
     private Metrics metrics() {
-        int visible = area.getVisibleParagraphs().size();
-        for (int v = 0; v < visible; v++) {
-            int paragraph = area.visibleParToAllParIndex(v);
-            String text = area.getParagraph(paragraph).getText();
-            int tab = text.indexOf('\t');
-            int usable = tab < 0 ? text.length() : tab;
-            if (usable == 0) continue;
-            int lineStart = area.getAbsolutePosition(paragraph, 0);
-            Optional<Bounds> first = area.getCharacterBoundsOnScreen(lineStart, lineStart + 1);
-            if (first.isEmpty() || first.get().getWidth() <= 0) continue;
-            // La caja de cada caracter trae un margen a cada lado: el ancho real es la
-            // distancia entre cajas consecutivas, y el borde del texto, el centro del margen.
-            double advance = first.get().getWidth();
-            if (usable > 1) {
-                Optional<Bounds> lastChar = area.getCharacterBoundsOnScreen(lineStart + usable - 1, lineStart + usable);
-                if (lastChar.isPresent()
-                        // Con ajuste de linea el ultimo caracter puede estar en otra fila.
-                        && Math.abs(lastChar.get().getMinY() - first.get().getMinY()) < 1) {
-                    advance = (lastChar.get().getMinX() - first.get().getMinX()) / (usable - 1);
-                }
-            }
-            if (advance <= 0) continue;
-            double column0 = first.get().getMinX() + (first.get().getWidth() - advance) / 2;
-            return new Metrics(column0, advance, textStartX(column0));
-        }
-        return null;
+        return EditorTextMetrics.measure(area)
+            .map(text -> new Metrics(text, textStartX(text.column0X())))
+            .orElse(null);
     }
 
     /** Borde izquierdo del texto en pantalla: lo que quede a la izquierda es el margen de numeros. */
