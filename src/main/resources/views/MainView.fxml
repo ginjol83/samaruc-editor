@@ -56,6 +56,7 @@
                         <SeparatorMenuItem />
                         <MenuItem fx:id="menuItemGoToLine" text="Ir a la linea..." onAction="#onGoToLine" />
                         <MenuItem fx:id="menuItemGoToDefinition" text="Ir a definición" onAction="#onGoToDefinition" />
+                        <MenuItem fx:id="menuItemGoToSymbol" text="Ir a símbolo del archivo..." onAction="#onGoToSymbol" />
                         <MenuItem fx:id="menuItemGoToBracket" text="Ir al corchete pareja" onAction="#onGoToBracket" />
                         <MenuItem fx:id="menuItemNavigateBack" text="Ir atrás" onAction="#onNavigateBack" />
                         <MenuItem fx:id="menuItemNavigateForward" text="Ir adelante" onAction="#onNavigateForward" />

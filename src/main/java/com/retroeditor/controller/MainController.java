@@ -79,6 +79,7 @@ import com.retroeditor.service.BracketMatchService;
 import com.retroeditor.service.FileFormat;
 import com.retroeditor.service.LineEndings;
 import com.retroeditor.service.NavigationHistory;
+import com.retroeditor.service.StructureViewService;
 import com.retroeditor.service.IndentationService;
 import com.retroeditor.service.LocalHistoryService;
 import com.retroeditor.service.AutoSaveService;
@@ -333,6 +334,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     @FXML private MenuItem menuItemExtractFunction;
     @FXML private MenuItem menuItemTileEditor;
     @FXML private MenuItem menuItemGoToDefinition;
+    @FXML private MenuItem menuItemGoToSymbol;
     @FXML private MenuItem menuItemGoToBracket;
     @FXML private MenuItem menuItemNavigateBack;
     @FXML private MenuItem menuItemNavigateForward;
@@ -571,6 +573,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private static final KeyCombination ACCEL_ZOOM_OUT      = new KeyCodeCombination(KeyCode.MINUS, KeyCombination.CONTROL_DOWN);
     private static final KeyCombination ACCEL_ZOOM_RESET    = new KeyCodeCombination(KeyCode.DIGIT0, KeyCombination.CONTROL_DOWN);
     private static final KeyCombination ACCEL_RENAME_SYMBOL = new KeyCodeCombination(KeyCode.F2);
+    private static final KeyCombination ACCEL_GOTO_SYMBOL   = new KeyCodeCombination(KeyCode.F12, KeyCombination.CONTROL_DOWN);
     private static final KeyCombination ACCEL_GOTO_BRACKET  = new KeyCodeCombination(KeyCode.M, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
     private static final KeyCombination ACCEL_NAV_BACK      = new KeyCodeCombination(KeyCode.LEFT, KeyCombination.ALT_DOWN);
     private static final KeyCombination ACCEL_NAV_FORWARD   = new KeyCodeCombination(KeyCode.RIGHT, KeyCombination.ALT_DOWN);
@@ -2972,6 +2975,30 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             ? tabPane.getScene().getFocusOwner() : null;
         if (focused instanceof CodeArea area) return area;
         return fxUtils.getCurrentCodeArea(tabPane);
+    }
+
+    /** Lista las funciones, etiquetas, macros... del archivo para saltar a una (Ctrl+F12). */
+    @FXML
+    private void onGoToSymbol(ActionEvent event) {
+        CodeArea area = focusedCodeArea();
+        Stage stage = getStage();
+        if (area == null || stage == null) return;
+        List<StructureViewService.StructureSymbol> symbols = new StructureViewService().getStructure(area.getText());
+        Tab tab = focusedEditorTab();
+        List<CommandPalette.Entry> entries = new ArrayList<>();
+        for (StructureViewService.StructureSymbol symbol : symbols) {
+            if (symbol.getLine() <= 0) continue;
+            String hint = symbol.getType() + " \u00b7 L" + symbol.getLine();
+            entries.add(new CommandPalette.Entry(symbol.getSignature(), hint, () -> {
+                recordNavigation(locationOf(tab));
+                int paragraph = Math.min(symbol.getLine() - 1, area.getParagraphs().size() - 1);
+                area.moveTo(paragraph, 0);
+                area.showParagraphAtCenter(paragraph);
+                area.requestFocus();
+            }));
+        }
+        CommandPalette.show(stage, activePaletteStylesheets(),
+            msg("palette.symbol.prompt", "Ir a símbolo..."), entries);
     }
 
     @FXML
@@ -5684,6 +5711,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private void applyMenuAndPanelTexts() {
         if (menuItemCompilarYEjecutar != null) menuItemCompilarYEjecutar.setText(msg("button.compileAndRun", "Compilar y ejecutar"));
         if (menuItemGoToDefinition != null) menuItemGoToDefinition.setText(msg("menu.goto.definition", "Ir a definición"));
+        if (menuItemGoToSymbol != null) menuItemGoToSymbol.setText(msg("menu.edit.goToSymbol", "Ir a símbolo del archivo..."));
         if (menuItemGoToBracket != null) menuItemGoToBracket.setText(msg("menu.edit.goToBracket", "Ir al corchete pareja"));
         if (menuItemNavigateBack != null) menuItemNavigateBack.setText(msg("menu.edit.navigateBack", "Ir atrás"));
         if (menuItemNavigateForward != null) menuItemNavigateForward.setText(msg("menu.edit.navigateForward", "Ir adelante"));
@@ -6761,6 +6789,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         commands.add(new CommandPalette.Entry(msg("menu.find.file", "Buscar en archivo"), h, () -> onFindInFile(null)));
         commands.add(new CommandPalette.Entry(msg("menu.find.project", "Buscar en proyecto"), h, () -> onFindInProject(null)));
         commands.add(new CommandPalette.Entry(msg("menu.goto.definition", "Ir a definición"), h, () -> onGoToDefinition(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.goToSymbol", "Ir a símbolo del archivo..."), h, () -> onGoToSymbol(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.goToBracket", "Ir al corchete pareja"), h, () -> onGoToBracket(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.navigateBack", "Ir atrás"), h, () -> onNavigateBack(null)));
         commands.add(new CommandPalette.Entry(msg("menu.edit.navigateForward", "Ir adelante"), h, () -> onNavigateForward(null)));
@@ -6944,6 +6973,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemCopiar      != null) menuItemCopiar.setAccelerator(ACCEL_COPY);
         if (menuItemPegar       != null) menuItemPegar.setAccelerator(ACCEL_PASTE);
         if (menuItemGoToLine    != null) menuItemGoToLine.setAccelerator(ACCEL_GOTO_LINE);
+        if (menuItemGoToSymbol != null) menuItemGoToSymbol.setAccelerator(ACCEL_GOTO_SYMBOL);
         if (menuItemGoToBracket != null) menuItemGoToBracket.setAccelerator(ACCEL_GOTO_BRACKET);
         if (menuItemNavigateBack != null) menuItemNavigateBack.setAccelerator(ACCEL_NAV_BACK);
         if (menuItemNavigateForward != null) menuItemNavigateForward.setAccelerator(ACCEL_NAV_FORWARD);
