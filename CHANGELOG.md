@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar
+## 1.3.12 - 2026-12-21
 
 ### Añadido
 - **Varias selecciones a la vez en el editor**:
