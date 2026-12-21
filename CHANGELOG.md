@@ -1,6 +1,6 @@
 # Changelog
 
-## Sin publicar
+## 1.3.11 - 2026-12-21
 
 ### Añadido
 - **Depurador de Game Boy con Emulicious**: breakpoints con `F9` o clic en el margen del editor, `F7` compila con información de depuración y abre Emulicious, y al parar se resalta la línea y la pestaña *Depurar* muestra la pila de llamadas, las variables (locales y registros del hardware) y expresiones vigiladas. Continuar (`F8`), paso por encima (`F10`), entrar/salir (`F11`/`Shift+F11`) y detener (`Shift+F7`, cierra el emulador). Usa el servidor de depuración (DAP) que trae Emulicious; de momento solo GBDK.
