@@ -20,6 +20,11 @@
     -fx-fill: #e5e7eb;
 }
 
+/* Un tabulador ocupa lo mismo que 4 espacios (JavaFX usa 8 por defecto). */
+.code-area .text {
+    -fx-tab-size: 4;
+}
+
 .code-area .lineno,
 .code-area .paragraph-box .lineno,
 .code-area .paragraph-text .lineno {

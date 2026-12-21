@@ -31,6 +31,11 @@ class ThemeCssGeneratorTest {
     }
 
     @Test
+    void tabsAreAsWideAsFourSpaces() {
+        assertTrue(ThemeCssGenerator.generateCss(null).contains("-fx-tab-size: 4;"));
+    }
+
+    @Test
     void customThemeColorsAreInterpolated() {
         EditorTheme theme = BuiltInThemes.modernDark().copy();
         theme.setColor(EditorTheme.KEY_SYNTAX_KEYWORD, "#ff0000");

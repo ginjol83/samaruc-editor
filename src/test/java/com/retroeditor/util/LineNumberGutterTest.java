@@ -106,6 +106,31 @@ class LineNumberGutterTest {
         });
     }
 
+    @Test
+    void reservesTheSameDigitsForEveryLineWithAMinimumOfFour() {
+        assertEquals(4, LineNumberGutter.gutterDigits(0));
+        assertEquals(4, LineNumberGutter.gutterDigits(9));
+        assertEquals(4, LineNumberGutter.gutterDigits(10));
+        assertEquals(4, LineNumberGutter.gutterDigits(9999));
+        assertEquals(5, LineNumberGutter.gutterDigits(10000));
+    }
+
+    @Test
+    void lineNumbersAreNotPaddedAndShareTheSameMinimumWidth() throws Exception {
+        runOnFx(area -> {
+            area.replaceText("a\n".repeat(11));
+            LineNumberGutter.apply(area, true);
+
+            var factory = area.getParagraphGraphicFactory();
+            Label one = assertInstanceOf(Label.class, factory.apply(0));
+            Label ten = assertInstanceOf(Label.class, factory.apply(9));
+            assertEquals("1", one.getText());
+            assertEquals("10", ten.getText());
+            assertTrue(one.getMinWidth() > 0);
+            assertEquals(one.getMinWidth(), ten.getMinWidth());
+        });
+    }
+
     private static void runOnFx(Consumer<CodeArea> action) throws Exception {
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<Throwable> error = new AtomicReference<>();

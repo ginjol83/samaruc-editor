@@ -132,6 +132,11 @@ public final class ThemeCssGenerator {
         sb.append("    -fx-fill: ").append(c(active, base, EditorTheme.KEY_EDITOR_TEXT, "#e5e7eb")).append(";\n");
         sb.append("}\n\n");
 
+        // Un tabulador ocupa lo mismo que 4 espacios (JavaFX usa 8 por defecto).
+        sb.append(".code-area .text {\n");
+        sb.append("    -fx-tab-size: 4;\n");
+        sb.append("}\n\n");
+
         sb.append(".code-area .lineno,\n");
         sb.append(".code-area .paragraph-box .lineno,\n");
         sb.append(".code-area .paragraph-text .lineno {\n");

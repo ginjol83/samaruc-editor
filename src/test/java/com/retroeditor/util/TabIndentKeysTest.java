@@ -1,0 +1,92 @@
+package com.retroeditor.util;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+
+import org.fxmisc.richtext.CodeArea;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import javafx.application.Platform;
+import javafx.event.Event;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+
+class TabIndentKeysTest {
+
+    @BeforeAll
+    static void initJfx() {
+        try {
+            Platform.startup(() -> {
+            });
+        } catch (IllegalStateException ignored) {
+        }
+    }
+
+    @Test
+    void tabKeyInsertsSpacesInsteadOfATabCharacter() throws Exception {
+        runOnFx(area -> {
+            area.replaceText("ab");
+            area.moveTo(2);
+            pressTab(area, false);
+            assertEquals("ab  ", area.getText());
+            assertEquals(4, area.getCaretPosition());
+        });
+    }
+
+    @Test
+    void tabWithSeveralLinesSelectedIndentsThemAndShiftTabUndoesIt() throws Exception {
+        runOnFx(area -> {
+            area.replaceText("a\nb\nc");
+            area.selectRange(0, 3); // "a\nb"
+            pressTab(area, false);
+            assertEquals("    a\n    b\nc", area.getText());
+
+            pressTab(area, true);
+            assertEquals("a\nb\nc", area.getText());
+        });
+    }
+
+    @Test
+    void shiftTabOutdentsTheCaretLine() throws Exception {
+        runOnFx(area -> {
+            area.replaceText("      x");
+            area.moveTo(7);
+            pressTab(area, true);
+            assertEquals("  x", area.getText());
+            assertEquals(3, area.getCaretPosition());
+        });
+    }
+
+    private static void pressTab(CodeArea area, boolean shift) {
+        Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.TAB, shift, false, false, false));
+        Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_TYPED, "\t", "", KeyCode.UNDEFINED, shift, false, false, false));
+        Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.TAB, shift, false, false, false));
+    }
+
+    private static void runOnFx(Consumer<CodeArea> action) throws Exception {
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<Throwable> error = new AtomicReference<>();
+        Platform.runLater(() -> {
+            try {
+                CodeArea area = new CodeArea();
+                TabIndentKeys.install(area);
+                action.accept(area);
+            } catch (Throwable t) {
+                error.set(t);
+            } finally {
+                latch.countDown();
+            }
+        });
+        assertTrue(latch.await(10, TimeUnit.SECONDS), "FX task timed out");
+        if (error.get() != null) {
+            fail("Unexpected exception on FX thread", error.get());
+        }
+    }
+}

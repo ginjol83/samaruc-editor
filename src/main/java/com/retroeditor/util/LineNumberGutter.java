@@ -8,21 +8,29 @@ import java.util.function.IntFunction;
 import java.util.function.IntPredicate;
 import java.util.function.IntSupplier;
 
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
+import javafx.scene.text.Font;
+import javafx.scene.text.Text;
 import org.fxmisc.richtext.CodeArea;
-import org.fxmisc.richtext.LineNumberFactory;
+import org.reactfx.collection.LiveList;
+import org.reactfx.value.Val;
 
 /**
  * Instala el gutter de numeros de linea de los editores.
  *
  * <p>El ancho del gutter se reserva para un minimo fijo de digitos, de modo que
  * el texto no cambia de posicion horizontal cuando el programa crece y pasa de
- * dos a tres cifras (o de tres a cuatro). Las marcas de diagnostico de
- * compilacion se mantienen aunque los numeros esten ocultos.</p>
+ * dos a tres cifras (o de tres a cuatro). Ese ancho se mide con la fuente real
+ * del numero y el numero se alinea a la derecha sin rellenarlo con espacios:
+ * en una fuente proporcional un espacio es mas estrecho que una cifra, y cada
+ * linea acababa con un margen de ancho distinto que desplazaba el codigo.
+ * Las marcas de diagnostico de compilacion se mantienen aunque los numeros
+ * esten ocultos.</p>
  */
 public final class LineNumberGutter {
 
@@ -101,7 +109,7 @@ public final class LineNumberGutter {
         }
 
         IntFunction<Node> lineNumbers = showLineNumbers
-                ? LineNumberFactory.get(area, digits -> "%1$" + Math.max(digits, MIN_DIGITS) + "s")
+                ? lineNumberFactory(area)
                 : null;
 
         if (!hasMarkers) {
@@ -155,5 +163,40 @@ public final class LineNumberGutter {
             }
             return gutter;
         });
+    }
+
+    /**
+     * Cifras que ocupa el gutter para un documento de {@code paragraphs} lineas:
+     * las del ultimo numero, con un minimo de {@link #MIN_DIGITS}.
+     */
+    static int gutterDigits(int paragraphs) {
+        int digits = Integer.toString(Math.max(1, paragraphs)).length();
+        return Math.max(digits, MIN_DIGITS);
+    }
+
+    private static IntFunction<Node> lineNumberFactory(CodeArea area) {
+        Val<Integer> paragraphCount = LiveList.sizeOf(area.getParagraphs());
+        return paragraphIndex -> {
+            Label lineNo = new Label(Integer.toString(paragraphIndex + 1));
+            lineNo.getStyleClass().add("lineno");
+            lineNo.setAlignment(Pos.TOP_RIGHT);
+            // Todas las lineas reservan el mismo ancho (el de N cifras en la fuente
+            // aplicada por CSS), asi el texto de todas empieza en la misma columna.
+            Val<Double> width = Val.combine(
+                    paragraphCount, lineNo.fontProperty(), lineNo.paddingProperty(),
+                    (count, font, padding) -> digitsWidth(gutterDigits(count), font) + horizontal(padding));
+            lineNo.minWidthProperty().bind(width.conditionOnShowing(lineNo));
+            return lineNo;
+        };
+    }
+
+    private static double digitsWidth(int digits, Font font) {
+        Text probe = new Text("0".repeat(digits));
+        if (font != null) probe.setFont(font);
+        return Math.ceil(probe.getLayoutBounds().getWidth());
+    }
+
+    private static double horizontal(Insets padding) {
+        return padding == null ? 0 : padding.getLeft() + padding.getRight();
     }
 }

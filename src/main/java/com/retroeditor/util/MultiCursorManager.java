@@ -11,6 +11,8 @@ import org.fxmisc.richtext.CaretNode;
 import org.fxmisc.richtext.CodeArea;
 import org.fxmisc.richtext.model.TwoDimensional;
 
+import com.retroeditor.service.IndentationService;
+
 import javafx.scene.control.IndexRange;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -223,8 +225,11 @@ public class MultiCursorManager {
                 codeArea.insertText(pos, "\n");
                 if (pos <= primary) primary++;
             } else if (code == KeyCode.TAB) {
-                codeArea.insertText(pos, "\t");
-                if (pos <= primary) primary++;
+                int paragraph = codeArea.offsetToPosition(pos, TwoDimensional.Bias.Forward).getMajor();
+                String before = codeArea.getText(codeArea.getAbsolutePosition(paragraph, 0), pos);
+                String spaces = IndentationService.spacesForTab(before);
+                codeArea.insertText(pos, spaces);
+                if (pos <= primary) primary += spaces.length();
             } else if (text != null && !text.isEmpty()) {
                 codeArea.insertText(pos, text);
                 if (pos <= primary) primary += text.length();
