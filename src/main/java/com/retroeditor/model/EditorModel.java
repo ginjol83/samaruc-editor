@@ -7,6 +7,7 @@ import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CharsetEncoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -30,6 +31,8 @@ public class EditorModel {
     );
 
     private final Map<File, String> fileContents = new HashMap<>();
+    /** Codificacion con la que se leyo cada archivo; se reutiliza al guardarlo. */
+    private final Map<File, Charset> fileCharsets = new HashMap<>();
 
     /**
      * Abre un archivo y carga su contenido en el modelo.
@@ -43,9 +46,10 @@ public class EditorModel {
             throw new IOException("El archivo parece binario y no puede abrirse como texto directamente.");
         }
 
-        String content = decodeWithFallback(bytes);
-        
-        fileContents.put(file, content);
+        Decoded decoded = decodeWithFallback(bytes);
+
+        fileContents.put(file, decoded.content());
+        fileCharsets.put(file, decoded.charset());
         UserActionMonitor.fileOpened(file.getName(), file.length());
     }
 
@@ -57,6 +61,7 @@ public class EditorModel {
         byte[] bytes = Files.readAllBytes(file.toPath());
         String content = new String(bytes, StandardCharsets.ISO_8859_1);
         fileContents.put(file, content);
+        fileCharsets.put(file, StandardCharsets.ISO_8859_1);
         UserActionMonitor.fileOpened(file.getName(), file.length());
     }
 
@@ -66,20 +71,52 @@ public class EditorModel {
      */
     public void newFile(File file) {
         fileContents.put(file, "");
+        fileCharsets.put(file, StandardCharsets.UTF_8);
         UserActionMonitor.fileCreated(file.getAbsolutePath());
     }
 
     /**
-     * Guarda el contenido en el archivo especificado.
+     * Guarda el contenido en el archivo especificado, con la misma codificacion
+     * con la que se abrio (UTF-8 si es nuevo o desconocido).
      * @param file Archivo donde guardar.
      * @param content Contenido a guardar.
      * @throws IOException Si ocurre un error al escribir el archivo.
      */
     public void saveFile(File file, String content) throws IOException {
-        Files.writeString(file.toPath(), content);
-        
-        fileContents.put(file, content);
-        UserActionMonitor.fileSaved(file.getName(), content.length());
+        saveFileAs(file, file, content);
+    }
+
+    /**
+     * Guarda {@code content} en {@code target} con la codificacion de
+     * {@code source} (el archivo de la pestana antes de «Guardar como»).
+     * Si el texto tiene caracteres que esa codificacion no puede representar
+     * se guarda en UTF-8 para no perderlos, y el archivo pasa a ser UTF-8.
+     */
+    public void saveFileAs(File source, File target, String content) throws IOException {
+        Charset charset = encodingFor(source, content);
+        Files.writeString(target.toPath(), content, charset);
+
+        fileContents.put(target, content);
+        fileCharsets.put(target, charset);
+        UserActionMonitor.fileSaved(target.getName(), content.length());
+    }
+
+    /**
+     * Codificacion con la que se leyo {@code file}, o UTF-8 si no se conoce.
+     */
+    public Charset getCharset(File file) {
+        Charset charset = file != null ? fileCharsets.get(file) : null;
+        return charset != null ? charset : StandardCharsets.UTF_8;
+    }
+
+    private Charset encodingFor(File source, String content) {
+        Charset charset = getCharset(source);
+        if (charset.equals(StandardCharsets.UTF_8)) return charset;
+        CharsetEncoder encoder = charset.newEncoder();
+        if (encoder.canEncode(content)) return charset;
+        UserActionMonitor.errorOccurred("FILE_ENCODING",
+            charset.name() + " no representa todo el texto; se guarda en UTF-8");
+        return StandardCharsets.UTF_8;
     }
 
     /**
@@ -105,6 +142,7 @@ public class EditorModel {
      */
     public void closeFile(File file) {
         fileContents.remove(file);
+        fileCharsets.remove(file);
         UserActionMonitor.fileClosed(file.getName());
     }
 
@@ -119,12 +157,19 @@ public class EditorModel {
         if (content != null) {
             fileContents.put(renamedFile, content);
         }
+        Charset charset = fileCharsets.remove(previousFile);
+        if (charset != null) {
+            fileCharsets.put(renamedFile, charset);
+        }
     }
 
-    private String decodeWithFallback(byte[] bytes) throws IOException {
+    private record Decoded(String content, Charset charset) {
+    }
+
+    private Decoded decodeWithFallback(byte[] bytes) throws IOException {
         for (Charset charset : TEXT_FALLBACK_CHARSETS) {
             try {
-                return decodeStrict(bytes, charset);
+                return new Decoded(decodeStrict(bytes, charset), charset);
             } catch (CharacterCodingException ignored) {
                 // Probar siguiente charset del fallback
             }

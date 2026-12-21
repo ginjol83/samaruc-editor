@@ -1,10 +1,14 @@
 package com.retroeditor.util;
 
+import static javafx.scene.input.KeyCode.ENTER;
 import static javafx.scene.input.KeyCode.TAB;
 import static javafx.scene.input.KeyCombination.SHIFT_DOWN;
 import static org.fxmisc.wellbehaved.event.EventPattern.keyPressed;
 
+import java.util.function.Supplier;
+
 import javafx.scene.control.IndexRange;
+import javafx.scene.input.KeyEvent;
 import org.fxmisc.richtext.CodeArea;
 import org.fxmisc.richtext.model.TwoDimensional.Bias;
 import org.fxmisc.wellbehaved.event.InputMap;
@@ -13,8 +17,11 @@ import org.fxmisc.wellbehaved.event.Nodes;
 import com.retroeditor.service.IndentationService;
 
 /**
- * Tab y Shift+Tab del editor, como en un IDE:
+ * Tab, Shift+Tab y Enter del editor, como en un IDE:
  * <ul>
+ *   <li>Enter mantiene la sangria y la aumenta tras abrir un bloque (ver
+ *       {@link IndentationService#newline}); una llave de cierre escrita al
+ *       principio de la linea le quita un nivel.</li>
  *   <li>Tab sin seleccion (o dentro de una linea) inserta espacios hasta la
  *       siguiente columna multiplo de {@link IndentationService#TAB_SIZE}.</li>
  *   <li>Tab con varias lineas seleccionadas las sangra; Shift+Tab les quita
@@ -33,11 +40,53 @@ public final class TabIndentKeys {
     }
 
     public static void install(CodeArea area) {
+        install(area, () -> null);
+    }
+
+    /**
+     * @param fileName nombre del fichero de la pestana (puede cambiar al
+     *                 guardar como); decide las reglas de ensamblador
+     */
+    public static void install(CodeArea area, Supplier<String> fileName) {
         if (area == null || Boolean.TRUE.equals(area.getProperties().get(INSTALLED_KEY))) return;
         area.getProperties().put(INSTALLED_KEY, Boolean.TRUE);
         Nodes.addInputMap(area, InputMap.sequence(
                 InputMap.consume(keyPressed(TAB), e -> indent(area)),
-                InputMap.consume(keyPressed(TAB, SHIFT_DOWN), e -> outdent(area))));
+                InputMap.consume(keyPressed(TAB, SHIFT_DOWN), e -> outdent(area)),
+                InputMap.consume(keyPressed(ENTER), e -> newline(area, fileName.get()))));
+        // KEY_TYPED y no KEY_PRESSED: en teclados como el espanol la llave sale con AltGr.
+        area.addEventFilter(KeyEvent.KEY_TYPED, event -> {
+            if ("}".equals(event.getCharacter())) outdentBeforeClosingBrace(area);
+        });
+    }
+
+    static void newline(CodeArea area, String fileName) {
+        if (!area.isEditable()) return;
+        IndexRange selection = area.getSelection();
+        int startParagraph = area.offsetToPosition(selection.getStart(), Bias.Forward).getMajor();
+        int endParagraph = area.offsetToPosition(selection.getEnd(), Bias.Forward).getMajor();
+        int lineStart = area.getAbsolutePosition(startParagraph, 0);
+        int lineEnd = area.getAbsolutePosition(endParagraph, area.getParagraphLength(endParagraph));
+        IndentationService.NewlineEdit edit = IndentationService.newline(
+                area.getText(lineStart, selection.getStart()),
+                area.getText(selection.getEnd(), lineEnd),
+                IndentationService.isAssembly(fileName));
+        int from = selection.getStart() - edit.deleteBefore();
+        area.replaceText(from, selection.getEnd() + edit.deleteAfter(), edit.insert());
+        area.moveTo(from + edit.caret());
+        area.requestFollowCaret();
+    }
+
+    private static void outdentBeforeClosingBrace(CodeArea area) {
+        if (!area.isEditable() || area.getSelection().getLength() > 0) return;
+        int caret = area.getCaretPosition();
+        int lineStart = area.getAbsolutePosition(area.getCurrentParagraph(), 0);
+        String before = area.getText(lineStart, caret);
+        int remove = IndentationService.closingBraceOutdent(before);
+        if (remove > 0) {
+            // Quita la sangria del final (junto al cursor); la llave se escribe despues.
+            area.deleteText(caret - remove, caret);
+        }
     }
 
     static void indent(CodeArea area) {

@@ -64,6 +64,28 @@ class TabIndentKeysTest {
         });
     }
 
+    @Test
+    void enterInsideBracesIndentsAndClosingBraceOutdents() throws Exception {
+        runOnFx(area -> {
+            area.replaceText("void f() {}");
+            area.moveTo(10);
+            pressEnter(area);
+            assertEquals("void f() {\n    \n}", area.getText());
+            assertEquals(15, area.getCaretPosition());
+
+            area.replaceText("    if (a) {\n        ");
+            area.moveTo(area.getLength());
+            Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_TYPED, "}", "", KeyCode.UNDEFINED, false, false, false, false));
+            assertEquals("    if (a) {\n    }", area.getText());
+        });
+    }
+
+    private static void pressEnter(CodeArea area) {
+        Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+        Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_TYPED, "\r", "", KeyCode.UNDEFINED, false, false, false, false));
+        Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_RELEASED, "", "", KeyCode.ENTER, false, false, false, false));
+    }
+
     private static void pressTab(CodeArea area, boolean shift) {
         Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.TAB, shift, false, false, false));
         Event.fireEvent(area, new KeyEvent(KeyEvent.KEY_TYPED, "\t", "", KeyCode.UNDEFINED, shift, false, false, false));

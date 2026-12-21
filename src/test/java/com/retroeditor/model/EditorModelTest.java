@@ -76,5 +76,57 @@ class EditorModelTest {
 
         Assertions.assertFalse(model.getFileContent(file).isEmpty());
     }
+
+    /**
+     * Saving a windows-1252 file must not re-encode it as UTF-8.
+     */
+    @Test
+    void saveFileKeepsTheEncodingTheFileWasOpenedWith() throws IOException {
+        EditorModel model = new EditorModel();
+        Charset cp1252 = Charset.forName("windows-1252");
+        Path filePath = tempDir.resolve("legacy.c");
+        Files.write(filePath, "// cami\u00F3n\n".getBytes(cp1252));
+
+        model.openFile(filePath.toFile());
+        model.saveFile(filePath.toFile(), "// cami\u00F3n \u00F1and\u00FA\n");
+
+        Assertions.assertEquals(cp1252, model.getCharset(filePath.toFile()));
+        Assertions.assertArrayEquals("// cami\u00F3n \u00F1and\u00FA\n".getBytes(cp1252),
+            Files.readAllBytes(filePath));
+    }
+
+    /**
+     * Text the original encoding cannot hold is saved as UTF-8 instead of being lost.
+     */
+    @Test
+    void saveFileSwitchesToUtf8WhenTheOriginalEncodingCannotHoldTheText() throws IOException {
+        EditorModel model = new EditorModel();
+        Path filePath = tempDir.resolve("legacy.c");
+        Files.write(filePath, "cami\u00F3n".getBytes(Charset.forName("windows-1252")));
+
+        model.openFile(filePath.toFile());
+        model.saveFile(filePath.toFile(), "cami\u00F3n \u2603");
+
+        Assertions.assertEquals(StandardCharsets.UTF_8, model.getCharset(filePath.toFile()));
+        Assertions.assertEquals("cami\u00F3n \u2603", Files.readString(filePath, StandardCharsets.UTF_8));
+    }
+
+    /**
+     * "Save as" writes the copy with the encoding of the file the tab had.
+     */
+    @Test
+    void saveFileAsUsesTheEncodingOfTheSourceFile() throws IOException {
+        EditorModel model = new EditorModel();
+        Charset cp1252 = Charset.forName("windows-1252");
+        Path source = tempDir.resolve("legacy.c");
+        Path copy = tempDir.resolve("copy.c");
+        Files.write(source, "cami\u00F3n".getBytes(cp1252));
+
+        model.openFile(source.toFile());
+        model.saveFileAs(source.toFile(), copy.toFile(), "cami\u00F3n");
+
+        Assertions.assertArrayEquals("cami\u00F3n".getBytes(cp1252), Files.readAllBytes(copy));
+        Assertions.assertEquals(cp1252, model.getCharset(copy.toFile()));
+    }
 }
 

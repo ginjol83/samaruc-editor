@@ -35,4 +35,63 @@ class IndentationServiceTest {
         assertEquals("    a\n\n    b", IndentationService.indentLines("a\n\nb"));
         assertEquals("a\n\n  b\nc", IndentationService.outdentLines("    a\n\n      b\n\tc"));
     }
+
+    @Test
+    void enterKeepsTheIndentationOfTheCurrentLine() {
+        var edit = IndentationService.newline("    x = 1;", "", false);
+        assertEquals("\n    ", edit.insert());
+        assertEquals(5, edit.caret());
+    }
+
+    @Test
+    void enterAfterAnOpeningBraceAddsALevel() {
+        assertEquals("\n        ", IndentationService.newline("    if (a) {", "", false).insert());
+        assertEquals("\n    ", IndentationService.newline("foo(", "", false).insert());
+    }
+
+    @Test
+    void enterBetweenBracesMovesTheClosingBraceToItsOwnLine() {
+        var edit = IndentationService.newline("    void f() {", "}", false);
+        assertEquals("\n        \n    ", edit.insert());
+        assertEquals(9, edit.caret());
+    }
+
+    @Test
+    void enterDropsTrailingSpacesAndTheSpacesThatWouldStartTheNewLine() {
+        var edit = IndentationService.newline("    a = 1;  ", "   b = 2;", false);
+        assertEquals(2, edit.deleteBefore());
+        assertEquals(3, edit.deleteAfter());
+        assertEquals("\n    ", edit.insert());
+    }
+
+    @Test
+    void enterOnABlankIndentedLineClearsItButKeepsTheIndentation() {
+        var edit = IndentationService.newline("    ", "", false);
+        assertEquals(4, edit.deleteBefore());
+        assertEquals("\n    ", edit.insert());
+    }
+
+    @Test
+    void assemblyIndentsAfterALabelButNotAfterBraces() {
+        assertEquals("\n    ", IndentationService.newline("main:", "", true).insert());
+        assertEquals("\n    ", IndentationService.newline(".loop:", "", true).insert());
+        assertEquals("\n    ", IndentationService.newline("    ld a, 1", "", true).insert());
+        assertEquals("\n", IndentationService.newline("db {", "", true).insert());
+        assertEquals("\n", IndentationService.newline("main: ld a, 1", "", true).insert());
+    }
+
+    @Test
+    void recognisesAssemblyFiles() {
+        assertEquals(true, IndentationService.isAssembly("MAIN.ASM"));
+        assertEquals(true, IndentationService.isAssembly("crt0.s"));
+        assertEquals(false, IndentationService.isAssembly("main.c"));
+        assertEquals(false, IndentationService.isAssembly(null));
+    }
+
+    @Test
+    void closingBraceOnABlankLineLosesOneLevel() {
+        assertEquals(4, IndentationService.closingBraceOutdent("        "));
+        assertEquals(0, IndentationService.closingBraceOutdent("    x"));
+        assertEquals(0, IndentationService.closingBraceOutdent(""));
+    }
 }

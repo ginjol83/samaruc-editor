@@ -2259,12 +2259,11 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             if (area == null) continue;
             String text = area.getText();
             if (text == null) continue;
-            try {
-                String disk = Files.readString(file.toPath(), StandardCharsets.UTF_8);
-                if (!text.equals(disk)) {
-                    dirty.add(new java.util.AbstractMap.SimpleEntry<>(file, text));
-                }
-            } catch (IOException ignored) {
+            // Mismo fallback de codificaciones que al abrir: leerlo como UTF-8
+            // fallaba con los fuentes windows-1252 y nunca se hacia su copia.
+            String disk = ExternalFileChangeService.readCurrentContent(file);
+            if (!text.equals(disk)) {
+                dirty.add(new java.util.AbstractMap.SimpleEntry<>(file, text));
             }
         }
         if (dirty.isEmpty()) return;

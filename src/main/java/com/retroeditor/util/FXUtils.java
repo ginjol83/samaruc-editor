@@ -873,7 +873,7 @@ public class FXUtils {
         applyEditorThemeToNewCodeArea(codeArea);
         attachCodeAreaDoubleClickHandler(codeArea);
         MultiCursorManager.attach(codeArea);
-        TabIndentKeys.install(codeArea);
+        TabIndentKeys.install(codeArea, () -> baseTitleOf(tab));
         attachProfessionalEditingKeys(codeArea);
 
         refreshBreadcrumbIndex.run();
@@ -930,7 +930,7 @@ public class FXUtils {
         attachCodeAreaDoubleClickHandler(codeArea);
         attachViewportPreservation(codeArea);
         MultiCursorManager.attach(codeArea);
-        TabIndentKeys.install(codeArea);
+        TabIndentKeys.install(codeArea, () -> baseTitleOf(tab));
         codeArea.setStyleSpans(0, highlightingFor(syntaxHighlighter, tab, initialText, title));
         codeArea.multiPlainChanges()
             .successionEnds(Duration.ofMillis(250))
