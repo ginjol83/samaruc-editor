@@ -122,9 +122,15 @@ class MultiCursorManagerTest {
         });
     }
 
+    /** Como el sistema: KEY_PRESSED y, si la tecla escribe algo, KEY_TYPED con el caracter. */
     private static void fireKey(CodeArea codeArea, KeyCode code, String text) {
-        codeArea.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, text, text, code,
-                false, false, false, false));
+        KeyEvent pressed = new KeyEvent(KeyEvent.KEY_PRESSED, KeyEvent.CHAR_UNDEFINED, text, code,
+                false, false, false, false);
+        codeArea.fireEvent(pressed);
+        if (!text.isEmpty() && !Character.isISOControl(text.charAt(0))) {
+            codeArea.fireEvent(new KeyEvent(KeyEvent.KEY_TYPED, text, "", KeyCode.UNDEFINED,
+                    false, false, false, false));
+        }
     }
 
     private static void runOnFxAndWait(Runnable action) {
