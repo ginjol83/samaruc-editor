@@ -44,6 +44,10 @@ class EmuliciousDebugSessionIntegrationTest {
     @BeforeEach
     void build() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless(), "Emulicious necesita escritorio");
+        // En los runners de GitHub Actions Emulicious conecta, pero no responde a "launch"
+        // (no llega a abrir la ventana del emulador): el test solo corre en un escritorio real.
+        assumeFalse("true".equalsIgnoreCase(System.getenv("CI")),
+            "Emulicious no arranca la ROM en GitHub Actions");
         Path root = RealBuild.toolchainsRoot();
         emulicious = root.resolve("libs/emulators/emulicious/Emulicious.jar").toFile();
         assertTrue(emulicious.isFile(), "falta " + emulicious);
