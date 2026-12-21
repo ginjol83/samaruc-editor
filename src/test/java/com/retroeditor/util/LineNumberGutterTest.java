@@ -173,6 +173,26 @@ class LineNumberGutterTest {
         });
     }
 
+    @Test
+    void restoredBookmarksSkipMissingLinesAndChangesAreReported() throws Exception {
+        runOnFx(area -> {
+            area.replaceText("a\nb\nc");
+            LineNumberGutter.apply(area, true);
+            int[] changes = {0};
+            EditorBookmarks.restore(area, java.util.List.of(1, 7));
+            EditorBookmarks.setOnChange(area, () -> changes[0]++);
+            assertEquals(java.util.Set.of(1), EditorBookmarks.of(area).orElseThrow().lines());
+            assertEquals(0, changes[0], "restaurar no cuenta como cambio");
+
+            area.insertText(0, "x\n");
+            assertEquals(1, changes[0]);
+            area.moveTo(0);
+            EditorBookmarks.toggleAtCaret(area);
+            assertEquals(2, changes[0]);
+            assertEquals(java.util.Set.of(0, 2), EditorBookmarks.of(area).orElseThrow().lines());
+        });
+    }
+
     private static void runOnFx(Consumer<CodeArea> action) throws Exception {
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<Throwable> error = new AtomicReference<>();

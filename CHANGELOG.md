@@ -7,9 +7,9 @@
   - **Ocurrencias**: `Alt+J` añade la siguiente aparición del texto seleccionado (la primera vez selecciona la palabra del cursor) y `Ctrl+Shift+L` las selecciona todas.
   - **En columna**: `Alt`+arrastrar con el ratón o `Ctrl+Alt+Shift`+flechas seleccionan un rectángulo, una selección por línea.
   - Lo primero que se escribe, borra o pega cambia todas las selecciones a la vez, y se deshace con un solo `Ctrl+Z`; después quedan como cursores del multicursor. Copiar junta los textos con saltos de línea, y si el portapapeles tiene una línea por selección, pegar pone cada una en la suya.
-- **Ir atrás y adelante** (`Alt+←` / `Alt+→`) por los sitios del código visitados: se guarda la posición antes de cada salto de más de 10 líneas (ir a la definición, a una línea, a un error…) y al cambiar de pestaña.
+- **Ir atrás y adelante** (`Alt+←` / `Alt+→`) por los sitios del código visitados: se guarda la posición antes de cada salto de más de 10 líneas (ir a la definición, a una línea, a un error…) y al cambiar de pestaña, también en la vista dividida; al volver se reutiliza la pestaña donde ya está abierto el archivo.
 - **Ir al corchete pareja** con `Ctrl+Shift+M`; si el cursor no toca ningún corchete, va a la apertura del bloque que lo contiene.
-- **Marcadores de línea**: `Ctrl+F2` pone o quita uno, y `Alt+F2` / `Alt+Shift+F2` van al siguiente y al anterior. Se ven en el margen y siguen a su línea al editar; de momento no se guardan al cerrar.
+- **Marcadores de línea**: `Ctrl+F2` pone o quita uno, y `Alt+F2` / `Alt+Shift+F2` van al siguiente y al anterior. Se ven en el margen, siguen a su línea al editar y se recuerdan al cerrar y volver a abrir el archivo o Samaruc.
 - **Cambiar el fin de línea o la codificación** desde la barra de estado: al hacer clic en el formato se elige LF o CRLF y UTF-8, windows-1252 o ISO-8859-1. Se aplica al guardar, y la pestaña queda marcada como modificada hasta entonces.
 - Todo está en el menú *Editar*, en la paleta de comandos y en la tabla de atajos del manual.
 - **Transformar texto** (menú *Editar → Transformar*): pasar a mayúsculas (`Ctrl+Shift+U`) o minúsculas (`Ctrl+U`) la selección o la palabra del cursor, ordenar líneas (ascendente o descendente), unir líneas (`Ctrl+J`) y quitar los espacios del final de las líneas. Cada una se deshace con un solo `Ctrl+Z`.

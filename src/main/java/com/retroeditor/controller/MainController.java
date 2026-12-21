@@ -74,6 +74,7 @@ import com.retroeditor.service.SnippetService;
 import com.retroeditor.service.SnippetRepository;
 import com.retroeditor.service.ExternalFileChangeMonitor;
 import com.retroeditor.service.ExternalFileChangeService;
+import com.retroeditor.service.BookmarkStore;
 import com.retroeditor.service.BracketMatchService;
 import com.retroeditor.service.FileFormat;
 import com.retroeditor.service.LineEndings;
@@ -741,6 +742,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                         // El fichero se asocia a la pestaña justo después de añadirla.
                         Platform.runLater(() -> added.forEach(this::attachDebugger));
                         Platform.runLater(() -> added.forEach(this::attachNavigationTracking));
+                        Platform.runLater(() -> added.forEach(this::attachBookmarkPersistence));
                     }
                 }
             });
@@ -1160,6 +1162,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             secondaryTabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.ALL_TABS);
             TabPaneDragSupport.install(secondaryTabPane);
             installTabContextMenus();
+            trackEditorTabs(secondaryTabPane);
             fxUtils.applyMinimapVisibility(secondaryTabPane);
             fxUtils.refreshMinimapThemes(secondaryTabPane);
 
@@ -2819,20 +2822,113 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         });
     }
 
+    // ------------------------------------------------------------ marcadores entre sesiones
+
+    private BookmarkStore bookmarkStore;
+    private javafx.animation.PauseTransition bookmarkSaveDelay;
+
+    private BookmarkStore bookmarkStore() {
+        if (bookmarkStore == null) bookmarkStore = BookmarkStore.load(BookmarkStore.DEFAULT_FILE);
+        return bookmarkStore;
+    }
+
+    /** Pone los marcadores guardados del fichero de la pestana y guarda los cambios. */
+    private void attachBookmarkPersistence(Tab tab) {
+        CodeArea area = getCodeAreaFromTab(tab);
+        File file = tabFileMap.get(tab);
+        if (area == null || Boolean.TRUE.equals(area.getProperties().get("samaruc.bookmarkPersistence"))) return;
+        area.getProperties().put("samaruc.bookmarkPersistence", Boolean.TRUE);
+        if (file != null) EditorBookmarks.restore(area, bookmarkStore().linesFor(file));
+        EditorBookmarks.setOnChange(area, () -> {
+            // El fichero se mira al cambiar: la pestana pudo guardarse con otro nombre.
+            File current = tabFileMap.get(tab);
+            if (current == null) return;
+            bookmarkStore().put(current, EditorBookmarks.of(area).map(b -> b.lines()).orElse(java.util.Set.of()));
+            scheduleBookmarkSave();
+        });
+    }
+
+    /** Escribe los marcadores un poco despues del ultimo cambio, fuera del hilo de JavaFX. */
+    private void scheduleBookmarkSave() {
+        if (bookmarkSaveDelay == null) {
+            bookmarkSaveDelay = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(1));
+            bookmarkSaveDelay.setOnFinished(e -> {
+                BookmarkStore store = bookmarkStore();
+                java.util.concurrent.CompletableFuture.runAsync(store::save);
+            });
+        }
+        bookmarkSaveDelay.playFromStart();
+    }
+
+    private void saveBookmarksNow() {
+        if (bookmarkStore == null) return;
+        if (bookmarkSaveDelay != null) bookmarkSaveDelay.stop();
+        bookmarkStore.save();
+    }
+
+    /**
+     * Historial de navegacion y marcadores guardados en las pestanas de un panel
+     * de editor que no es el principal (la vista dividida).
+     */
+    private void trackEditorTabs(TabPane pane) {
+        pane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+            if (!navigating) recordNavigation(locationOf(oldTab));
+        });
+        pane.getTabs().addListener((javafx.collections.ListChangeListener<Tab>) change -> {
+            while (change.next()) {
+                if (!change.wasAdded()) continue;
+                List<Tab> added = new ArrayList<>(change.getAddedSubList());
+                Platform.runLater(() -> added.forEach(tab -> {
+                    attachNavigationTracking(tab);
+                    attachBookmarkPersistence(tab);
+                }));
+            }
+        });
+    }
+
+    /** Pestana del editor con el foco (en cualquiera de los dos paneles) o la activa del principal. */
+    private Tab focusedEditorTab() {
+        CodeArea focused = focusedCodeArea();
+        for (TabPane pane : new TabPane[] {tabPane, secondaryTabPane}) {
+            if (pane == null) continue;
+            Tab selected = pane.getSelectionModel().getSelectedItem();
+            if (selected != null && focused != null && getCodeAreaFromTab(selected) == focused) return selected;
+        }
+        return fxUtils.getSelectedTab(tabPane);
+    }
+
     @FXML
     private void onNavigateBack(ActionEvent event) {
-        EditorLocation current = locationOf(fxUtils.getSelectedTab(tabPane));
+        EditorLocation current = locationOf(focusedEditorTab());
         navigationHistory.back(current).ifPresent(this::goToLocation);
     }
 
     @FXML
     private void onNavigateForward(ActionEvent event) {
-        EditorLocation current = locationOf(fxUtils.getSelectedTab(tabPane));
+        EditorLocation current = locationOf(focusedEditorTab());
         navigationHistory.forward(current).ifPresent(this::goToLocation);
     }
 
     private void goToLocation(EditorLocation location) {
         if (location.file() == null || !location.file().isFile()) return;
+        // Si el fichero ya esta abierto (en el panel con el foco o en el otro), se vuelve a esa pestana.
+        Tab existing = openTabFor(location.file());
+        if (existing != null) {
+            navigating = true;
+            try {
+                TabPane pane = paneForTab(existing);
+                if (pane != null) pane.getSelectionModel().select(existing);
+                CodeArea area = getCodeAreaFromTab(existing);
+                if (area != null) {
+                    area.moveTo(Math.min(location.offset(), area.getLength()));
+                    area.requestFollowCaret();
+                    area.requestFocus();
+                }
+            } finally {
+                navigating = false;
+            }
+            return;
+        }
         navigating = true;
         openFileFromExplorer(location.file());
         Platform.runLater(() -> {
@@ -2847,6 +2943,20 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 navigating = false;
             }
         });
+    }
+
+    private Tab openTabFor(File file) {
+        Tab focusedTab = focusedEditorTab();
+        TabPane preferred = paneForTab(focusedTab);
+        Tab fallback = null;
+        for (Map.Entry<Tab, File> entry : tabFileMap.entrySet()) {
+            if (entry.getValue() == null || !sameFile(entry.getValue(), file)) continue;
+            TabPane pane = paneForTab(entry.getKey());
+            if (pane == null) continue;
+            if (pane == preferred) return entry.getKey();
+            if (fallback == null) fallback = entry.getKey();
+        }
+        return fallback;
     }
 
     /** Editor con el foco (tambien en la vista dividida) o, si no, el de la pestana activa. */
@@ -3295,6 +3405,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
 
     public void shutdown() {
         persistSessionState();
+        saveBookmarksNow();
         try {
             if (externalFileWatcherTimer != null) {
                 externalFileWatcherTimer.stop();
