@@ -25,7 +25,6 @@
 - Las guías, la regla, los espacios, el resaltado de apariciones y la limpieza se configuran en *Configuración → Apariencia*; las guías, los espacios y el resaltado también se activan desde el menú *Ver*.
 
 ### Corregido
-- **La selección en columna con el ratón se desviaba** hacia la derecha cuanto más lejos del principio de la línea (unos 4 caracteres hacia la columna 20), y con ajuste de línea no acertaba. Ahora, dentro del texto, toma la columna exacta del ratón.
 - **Autocierre de llaves y corchetes en teclados españoles**: `{` y `[` se escriben con AltGr y no se cerraban solos (el autocierre solo veía teclas sin Ctrl ni Alt). Ahora el autocierre usa el carácter escrito, así que funciona igual con cualquier distribución de teclado.
 - **Con varios cursores, los caracteres que se escriben con AltGr** (`{ } [ ] # @ \ |` en el teclado español) solo llegaban al cursor principal. Ahora se escriben en todos.
 - **Comentar/descomentar líneas no tenía atajo usable en teclados españoles**: `Ctrl+/` no se puede pulsar porque la `/` es `Shift+7`. Ahora también funcionan `Ctrl+Shift+7` y `Ctrl+/` del teclado numérico, y la acción tiene entrada en el menú *Editar* y en la paleta de comandos.
