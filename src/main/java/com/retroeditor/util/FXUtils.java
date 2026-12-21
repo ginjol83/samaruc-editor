@@ -2785,7 +2785,7 @@ public class FXUtils {
     }
 
     /** Aplica los atajos estándar de edición de línea y el auto-cierre de pares. */
-    private void attachProfessionalEditingKeys(CodeArea codeArea) {
+    void attachProfessionalEditingKeys(CodeArea codeArea) {
         codeArea.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             // Ya lo gestionaron el multicursor o las selecciones multiples.
             if (event.isConsumed()) return;
@@ -2812,24 +2812,25 @@ public class FXUtils {
                 event.consume();
                 return;
             }
-            if (!ctrlLike && !event.isAltDown() && isPlainTypingChar(event)) {
-                handleAutoCloseAndSkip(codeArea, event);
+        });
+        // Autocierre de parejas por KEY_TYPED: trae el caracter real con cualquier
+        // teclado (en el espanol "(" es Shift+8 y "{" o "[" salen con AltGr).
+        codeArea.addEventFilter(KeyEvent.KEY_TYPED, event -> {
+            if (event.isConsumed() || !codeArea.isEditable()) return;
+            String typed = MultiCursorManager.typedText(event);
+            if (typed != null && typed.length() == 1) {
+                handleAutoCloseAndSkip(codeArea, event, typed.charAt(0));
             }
         });
     }
 
-    private static boolean isPlainTypingChar(KeyEvent event) {
-        String t = event.getText();
-        return t != null && t.length() == 1
-            && event.getCode() != KeyCode.UNDEFINED
-            && !Character.isISOControl(t.charAt(0));
-    }
-
-    private void handleAutoCloseAndSkip(CodeArea area, KeyEvent event) {
-        char c = event.getText().charAt(0);
+    private void handleAutoCloseAndSkip(CodeArea area, KeyEvent event, char c) {
         int cp = area.getCaretPosition();
+        if (area.getSelection().getLength() > 0) {
+            surroundSelection(area, event, c);
+            return;
+        }
         String text = area.getText();
-        if (area.getSelection().getLength() > 0) return;
         if (isOpenBracket(c)) {
             area.insertText(cp, String.valueOf(c) + closingOf(c));
             area.moveTo(cp + 1);
@@ -2855,6 +2856,27 @@ public class FXUtils {
                 event.consume();
             }
         }
+    }
+
+    /**
+     * Con texto seleccionado, escribir un parentesis, corchete, llave o comilla
+     * rodea la seleccion en vez de sustituirla, y la deja seleccionada.
+     */
+    private static void surroundSelection(CodeArea area, KeyEvent event, char c) {
+        char close;
+        if (isOpenBracket(c)) {
+            close = closingOf(c);
+        } else if (c == '"' || c == '\'' || c == '`') {
+            close = c;
+        } else {
+            return;
+        }
+        javafx.scene.control.IndexRange selection = area.getSelection();
+        String selected = area.getSelectedText();
+        area.replaceText(selection.getStart(), selection.getEnd(), c + selected + close);
+        area.selectRange(selection.getStart() + 1, selection.getStart() + 1 + selected.length());
+        area.requestFollowCaret();
+        event.consume();
     }
 
     private static int[] lineBlockBounds(CodeArea area) {

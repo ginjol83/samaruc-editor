@@ -51,7 +51,6 @@ public final class MultiSelection {
     private int[] columnAnchor;
     private int[] columnCursor;
     private boolean updating;
-    private boolean swallowTyped;
     private int sequence;
 
     private MultiSelection(CodeArea area) {
@@ -370,7 +369,6 @@ public final class MultiSelection {
 
         area.addEventFilter(KeyEvent.KEY_PRESSED, this::onKeyPressed);
         area.addEventFilter(KeyEvent.KEY_TYPED, this::onKeyTyped);
-        area.addEventFilter(KeyEvent.KEY_RELEASED, event -> swallowTyped = false);
 
         area.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             if (event.getButton() != MouseButton.PRIMARY || !event.isAltDown()
@@ -432,33 +430,22 @@ public final class MultiSelection {
                 || code == KeyCode.UP || code == KeyCode.DOWN || code == KeyCode.HOME || code == KeyCode.END)) {
             collapse(code == KeyCode.LEFT || code == KeyCode.HOME);
             event.consume();
-        } else if (isTypedText(event)) {
-            replaceAll(event.getText());
-            swallowTyped = true;
-            event.consume();
         } else if (code == KeyCode.TAB || (ctrl && !event.isAltDown() && code == KeyCode.A)) {
             clear();
         }
     }
 
+    /**
+     * Lo escrito se toma del KEY_TYPED, que trae el caracter real con cualquier
+     * distribucion de teclado (Shift+8 es "(" en la espanola, y las llaves y los
+     * corchetes salen con AltGr, que llega como Ctrl+Alt).
+     */
     private void onKeyTyped(KeyEvent event) {
-        if (swallowTyped) {
-            event.consume();
-            return;
-        }
         if (!isActive() || event.isConsumed()) return;
-        String character = event.getCharacter();
-        if (character == null || character.isEmpty() || Character.isISOControl(character.charAt(0))) return;
-        // Caracteres con AltGr (llaves, corchetes en teclado espanol): no traen texto en KEY_PRESSED.
+        String character = MultiCursorManager.typedText(event);
+        if (character == null) return;
         replaceAll(character);
         event.consume();
-    }
-
-    private static boolean isTypedText(KeyEvent event) {
-        String text = event.getText();
-        if (text == null || text.isEmpty() || Character.isISOControl(text.charAt(0))) return false;
-        boolean ctrl = event.isControlDown() || event.isMetaDown();
-        return !ctrl && !event.isAltDown();
     }
 
     /** Flechas sobre varias selecciones: cada una se convierte en un cursor en su inicio o su final. */

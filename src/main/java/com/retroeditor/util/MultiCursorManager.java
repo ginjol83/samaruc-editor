@@ -52,9 +52,19 @@ public class MultiCursorManager {
                 moveAllCarets(codeArea, extras, event);
                 event.consume();
             } else if (!extras.isEmpty() && isEditingKey(event)) {
-                handleMultiEdit(codeArea, extras, event);
+                handleMultiEdit(codeArea, extras, event.getCode(), null);
                 event.consume();
             }
+        });
+
+        // Lo escrito llega por KEY_TYPED: trae el caracter real con cualquier teclado.
+        codeArea.addEventFilter(KeyEvent.KEY_TYPED, event -> {
+            if (event.isConsumed()) return;
+            List<CaretNode> extras = activeCarets(codeArea);
+            String text = typedText(event);
+            if (extras.isEmpty() || text == null) return;
+            handleMultiEdit(codeArea, extras, KeyCode.UNDEFINED, text);
+            event.consume();
         });
 
         codeArea.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
@@ -71,18 +81,27 @@ public class MultiCursorManager {
         });
     }
 
+    /** Teclas de edicion que no escriben un caracter (lo escrito va por KEY_TYPED). */
     private static boolean isEditingKey(KeyEvent event) {
         if (event.isControlDown() || event.isMetaDown() || event.isAltDown()) {
             return false;
         }
         KeyCode code = event.getCode();
-        if (code == KeyCode.BACK_SPACE || code == KeyCode.DELETE
-                || code == KeyCode.ENTER || code == KeyCode.TAB) {
-            return true;
-        }
-        String text = event.getText();
-        return text != null && !text.isEmpty()
-                && !text.chars().allMatch(Character::isISOControl);
+        return code == KeyCode.BACK_SPACE || code == KeyCode.DELETE
+                || code == KeyCode.ENTER || code == KeyCode.TAB;
+    }
+
+    /**
+     * Texto que escribe un KEY_TYPED, o {@code null} si no escribe nada: caracteres
+     * de control, o un atajo con Ctrl (o Cmd) sin Alt. Con Ctrl+Alt si cuenta: es
+     * AltGr, con el que se escriben las llaves y los corchetes en el teclado espanol.
+     */
+    static String typedText(KeyEvent event) {
+        String character = event.getCharacter();
+        if (character == null || character.isEmpty()) return null;
+        if (Character.isISOControl(character.charAt(0))) return null;
+        if (event.isMetaDown() || (event.isControlDown() && !event.isAltDown())) return null;
+        return character;
     }
 
     private static boolean isNavigationKey(KeyEvent event) {
@@ -193,7 +212,7 @@ public class MultiCursorManager {
         return carets;
     }
 
-    private static void handleMultiEdit(CodeArea codeArea, List<CaretNode> carets, KeyEvent event) {
+    private static void handleMultiEdit(CodeArea codeArea, List<CaretNode> carets, KeyCode code, String text) {
         int primary = codeArea.getCaretPosition();
         IndexRange selection = codeArea.getSelection();
         boolean primaryHadSelection = selection.getLength() > 0;
@@ -204,8 +223,6 @@ public class MultiCursorManager {
         }
 
         List<Integer> positions = collectPositions(codeArea, primary, carets);
-        KeyCode code = event.getCode();
-        String text = event.getText();
 
         for (int pos : positions) {
             if (pos == primary && primaryHadSelection

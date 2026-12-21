@@ -16,12 +16,15 @@
 - **Ampliar y reducir la selección** por bloques con `Alt+Shift+→` / `Alt+Shift+←`: palabra, contenido de una cadena, la cadena con sus comillas, lo que hay entre paréntesis, corchetes o llaves, el bloque con ellos, la línea…
 - **Guías de sangría**: líneas verticales finas en cada nivel de sangría (activadas por defecto).
 - **Regla de columna** opcional: una línea vertical en la columna que se elija, por ejemplo 80, o 32 para el ancho de pantalla del Spectrum.
+- **Envolver la selección**: con texto seleccionado, escribir `(`, `[`, `{` o unas comillas lo rodea en vez de sustituirlo, y la selección se mantiene.
 - **Mostrar espacios en blanco** (opcional): un punto por espacio y una flecha por tabulador.
 - **Resaltar las apariciones** de la palabra del cursor (solo palabras completas) o del texto seleccionado en la parte visible del editor. Activado por defecto; se quita en *Configuración → Apariencia* o en el menú *Ver*.
 - **Limpieza opcional al guardar**: quitar los espacios del final de las líneas y terminar el archivo con un salto de línea. Están desactivadas por defecto; se hace en el propio editor, sin mover el cursor y en un solo paso de deshacer.
 - Las guías, la regla, los espacios, el resaltado de apariciones y la limpieza se configuran en *Configuración → Apariencia*; las guías, los espacios y el resaltado también se activan desde el menú *Ver*.
 
 ### Corregido
+- **Autocierre de llaves y corchetes en teclados españoles**: `{` y `[` se escriben con AltGr y no se cerraban solos (el autocierre solo veía teclas sin Ctrl ni Alt). Ahora el autocierre usa el carácter escrito, así que funciona igual con cualquier distribución de teclado.
+- **Con varios cursores, los caracteres que se escriben con AltGr** (`{ } [ ] # @ \ |` en el teclado español) solo llegaban al cursor principal. Ahora se escriben en todos.
 - **Comentar/descomentar líneas no tenía atajo usable en teclados españoles**: `Ctrl+/` no se puede pulsar porque la `/` es `Shift+7`. Ahora también funcionan `Ctrl+Shift+7` y `Ctrl+/` del teclado numérico, y la acción tiene entrada en el menú *Editar* y en la paleta de comandos.
 - **Con varios cursores, escribir un paréntesis, corchete o comilla** podía añadir un par de más en el cursor principal (el autocierre actuaba además del multicursor).
 
