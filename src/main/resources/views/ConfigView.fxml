@@ -68,7 +68,7 @@
                         <Spinner fx:id="spFontSize" prefWidth="120" />
                     </HBox>
                     <HBox spacing="8" alignment="CENTER_LEFT">
-                        <CheckBox fx:id="chkLineNumberAuto" selected="true" text="Automatico (tamaño - 1)" />
+                        <CheckBox fx:id="chkLineNumberAuto" selected="true" text="Automático (tamaño - 1)" />
                         <Spinner fx:id="spLineNumberSize" prefWidth="120" />
                     </HBox>
                     <VBox fx:id="vboxThemeColors" spacing="8" />
@@ -146,14 +146,14 @@
                         <content>
                         <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
                             <Label fx:id="lblZ88dkSpectrumBundled" wrapText="true" text="Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)" />
-                            <Label fx:id="lblZ88dkSpectrumBin" text="RUTA DE BIN DE Z88DK (SPECTRUM):" />
+                            <Label fx:id="lblZ88dkSpectrumBin" text="Ruta del bin de Z88DK (Spectrum):" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
                                 <TextField fx:id="txtSpectrumBin" prefWidth="220" promptText="/ruta/a/Z88DK/bin" />
                                 <Button fx:id="btnSeleccionarSpectrumBin" text="..." onAction="#onSeleccionarSpectrumBin" />
                             </HBox>
-                            <Label fx:id="lblZ88dkSpectrumOpts" text="Opciones de compilacion Z88DK (Spectrum):" />
+                            <Label fx:id="lblZ88dkSpectrumOpts" text="Opciones de compilación Z88DK (Spectrum):" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkSpectrumClib" text="Opcion -clib:" />
+                                <Label fx:id="lblZ88dkSpectrumClib" text="Opción -clib:" />
                                 <ComboBox fx:id="comboZ88dkSpectrumClib" prefWidth="120" />
                             </HBox>
                             <CheckBox fx:id="chkZ88dkSpectrumCrtOrgCode" text="Usar -pragma-define:CRT_ORG_CODE=32768" />
@@ -177,14 +177,14 @@
                         <content>
                         <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
                             <Label fx:id="lblZ88dkCpcBundled" wrapText="true" text="Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)" />
-                            <Label fx:id="lblZ88dkCpcBin" text="RUTA DE BIN DE Z88DK (CPC):" />
+                            <Label fx:id="lblZ88dkCpcBin" text="Ruta del bin de Z88DK (CPC):" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
                                 <TextField fx:id="txtCpcBin" prefWidth="220" promptText="/ruta/a/Z88DK/bin" />
                                 <Button fx:id="btnSeleccionarCpcBin" text="..." onAction="#onSeleccionarCpcBin" />
                             </HBox>
-                            <Label fx:id="lblZ88dkCpcOpts" text="Opciones de compilacion Z88DK (CPC):" />
+                            <Label fx:id="lblZ88dkCpcOpts" text="Opciones de compilación Z88DK (CPC):" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkCpcClib" text="Opcion -clib:" />
+                                <Label fx:id="lblZ88dkCpcClib" text="Opción -clib:" />
                                 <ComboBox fx:id="comboZ88dkCpcClib" prefWidth="120" />
                             </HBox>
                             <CheckBox fx:id="chkZ88dkCpcCrtOrgCode" text="Usar -pragma-define:CRT_ORG_CODE=32768" />
@@ -208,14 +208,14 @@
                         <content>
                         <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
                             <Label fx:id="lblZ88dkSmsBundled" wrapText="true" text="Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)" />
-                            <Label fx:id="lblZ88dkSmsBin" text="RUTA DE BIN DE Z88DK (SMS):" />
+                            <Label fx:id="lblZ88dkSmsBin" text="Ruta del bin de Z88DK (Master System):" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
                                 <TextField fx:id="txtSmsBin" prefWidth="220" promptText="/ruta/a/Z88DK/bin" />
                                 <Button fx:id="btnSeleccionarSmsBin" text="..." onAction="#onSeleccionarSmsBin" />
                             </HBox>
-                            <Label fx:id="lblZ88dkSmsOpts" text="Opciones de compilacion Z88DK (Master System):" />
+                            <Label fx:id="lblZ88dkSmsOpts" text="Opciones de compilación Z88DK (Master System):" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkSmsClib" text="Opcion -clib:" />
+                                <Label fx:id="lblZ88dkSmsClib" text="Opción -clib:" />
                                 <ComboBox fx:id="comboZ88dkSmsClib" prefWidth="120" />
                             </HBox>
                             <HBox spacing="6" alignment="CENTER_LEFT">
@@ -238,14 +238,14 @@
                         <content>
                         <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
                             <Label fx:id="lblZ88dkGameGearBundled" wrapText="true" text="Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)" />
-                            <Label fx:id="lblZ88dkGameGearBin" text="RUTA DE BIN DE Z88DK (GAME GEAR):" />
+                            <Label fx:id="lblZ88dkGameGearBin" text="Ruta del bin de Z88DK (Game Gear):" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
                                 <TextField fx:id="txtGgBin" prefWidth="220" promptText="/ruta/a/Z88DK/bin" />
                                 <Button fx:id="btnSeleccionarGgBin" text="..." onAction="#onSeleccionarGgBin" />
                             </HBox>
-                            <Label fx:id="lblZ88dkGameGearOpts" text="Opciones de compilacion Z88DK (Game Gear):" />
+                            <Label fx:id="lblZ88dkGameGearOpts" text="Opciones de compilación Z88DK (Game Gear):" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkGameGearClib" text="Opcion -clib:" />
+                                <Label fx:id="lblZ88dkGameGearClib" text="Opción -clib:" />
                                 <ComboBox fx:id="comboZ88dkGgClib" prefWidth="120" />
                             </HBox>
                             <HBox spacing="6" alignment="CENTER_LEFT">
@@ -268,14 +268,14 @@
                         <content>
                         <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
                             <Label fx:id="lblZ88dkMsxBundled" wrapText="true" text="Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)" />
-                            <Label fx:id="lblZ88dkMsxBin" text="RUTA DE BIN DE Z88DK (MSX):" />
+                            <Label fx:id="lblZ88dkMsxBin" text="Ruta del bin de Z88DK (MSX):" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
                                 <TextField fx:id="txtMsxBin" prefWidth="220" promptText="/ruta/a/Z88DK/bin" />
                                 <Button fx:id="btnSeleccionarMsxBin" text="..." onAction="#onSeleccionarMsxBin" />
                             </HBox>
-                            <Label fx:id="lblZ88dkMsxOpts" text="Opciones de compilacion Z88DK (MSX):" />
+                            <Label fx:id="lblZ88dkMsxOpts" text="Opciones de compilación Z88DK (MSX):" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkMsxClib" text="Opcion -clib:" />
+                                <Label fx:id="lblZ88dkMsxClib" text="Opción -clib:" />
                                 <ComboBox fx:id="comboZ88dkMsxClib" prefWidth="120" />
                             </HBox>
                             <HBox spacing="6" alignment="CENTER_LEFT">
@@ -297,14 +297,14 @@
                         <ScrollPane fitToWidth="true" fitToHeight="false" prefHeight="340" hbarPolicy="NEVER" vbarPolicy="ALWAYS">
                         <content>
                         <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
-                            <Label fx:id="lblGccBin" text="RUTA DEL BIN DE GCC (OPCIONAL):" />
+                            <Label fx:id="lblGccBin" text="Ruta del bin de GCC (opcional):" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
-                                <TextField fx:id="txtGccBin" prefWidth="220" promptText="/ruta/a/gcc/bin (vacio = usar el PATH)" />
+                                <TextField fx:id="txtGccBin" prefWidth="220" promptText="/ruta/a/gcc/bin (vacío = usar el PATH)" />
                                 <Button fx:id="btnSeleccionarGccBin" text="..." onAction="#onSeleccionarGccBin" />
                             </HBox>
-                            <Label fx:id="lblGccOpts" text="Opciones de compilacion GCC:" />
+                            <Label fx:id="lblGccOpts" text="Opciones de compilación GCC:" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblGccOptLevel" text="Nivel de optimizacion:" />
+                                <Label fx:id="lblGccOptLevel" text="Nivel de optimización:" />
                                 <ComboBox fx:id="comboGccOptLevel" prefWidth="100" />
                             </HBox>
                             <Label fx:id="lblGccDefines" text="Defines (-D), separados por coma o espacio:" />
@@ -322,24 +322,24 @@
                         <ScrollPane fitToWidth="true" fitToHeight="false" prefHeight="340" hbarPolicy="NEVER" vbarPolicy="ALWAYS">
                         <content>
                         <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
-                            <Label fx:id="lblCc65Bin" text="RUTA DEL BIN DE CC65:" />
+                            <Label fx:id="lblCc65Bin" text="Ruta del bin de CC65:" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
                                 <TextField fx:id="txtCc65Bin" prefWidth="220" promptText="/ruta/a/cc65/bin" />
                                 <Button fx:id="btnSeleccionarCc65Bin" text="..." onAction="#onSeleccionarCc65Bin" />
                             </HBox>
-                            <Label fx:id="lblAltirraBin" text="RUTA DEL EJECUTABLE DE ALTIRRA:" />
+                            <Label fx:id="lblAltirraBin" text="Ruta del ejecutable de Altirra:" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
                                 <TextField fx:id="txtAltirraBin" prefWidth="220" promptText="/ruta/a/altirra64.exe" />
                                 <Button fx:id="btnSeleccionarAltirraBin" text="..." onAction="#onSeleccionarAltirraBin" />
                             </HBox>
-                            <Label fx:id="lblViceBin" text="RUTA DEL EJECUTABLE DE VICE (C64):" />
+                            <Label fx:id="lblViceBin" text="Ruta del ejecutable de VICE (C64):" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
                                 <TextField fx:id="txtViceBin" prefWidth="220" promptText="/ruta/a/x64sc.exe" />
                                 <Button fx:id="btnSeleccionarViceBin" text="..." onAction="#onSeleccionarViceBin" />
                             </HBox>
-                            <Label fx:id="lblCc65Opts" text="Opciones de compilacion CC65:" />
+                            <Label fx:id="lblCc65Opts" text="Opciones de compilación CC65:" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblCc65OptLevel" text="Nivel de optimizacion:" />
+                                <Label fx:id="lblCc65OptLevel" text="Nivel de optimización:" />
                                 <ComboBox fx:id="comboCc65OptLevel" prefWidth="100" />
                             </HBox>
                             <Label fx:id="lblCc65Defines" text="Defines (-D), separados por coma o espacio:" />
@@ -376,7 +376,7 @@
                         <CheckBox fx:id="chkProjectDetectAutoApply" text="Autoaplicar perfil detectado al abrir proyecto" onAction="#onProjectDetectionAutoApplyChanged" />
                         <HBox spacing="6" alignment="CENTER_LEFT">
                             <Label fx:id="lblProjectDetectThreshold" text="Umbral de confianza (%):" />
-                            <TextField fx:id="txtProjectDetectThreshold" prefWidth="90" promptText="75" />
+                            <Spinner fx:id="spProjectDetectThreshold" prefWidth="90" editable="true" />
                         </HBox>
                         <Button fx:id="btnGuardarCompilador" text="Guardar y aplicar cambios" onAction="#onSaveCompilador" prefWidth="220" />
                         <Button fx:id="btnGuardarWorkspace" text="Guardar en Workspace (Proyecto)" onAction="#onSaveWorkspace" prefWidth="220" visible="false" managed="false" />
@@ -427,7 +427,7 @@
 
                 <Label fx:id="lblMarketplace" text="Marketplace de plugins (repositorio remoto):" />
                 <HBox spacing="6" alignment="CENTER_LEFT">
-                    <Label fx:id="lblMarketplaceUrl" text="URL catalogo:" />
+                    <Label fx:id="lblMarketplaceUrl" text="URL del catálogo:" />
                     <TextField fx:id="txtMarketplaceUrl" prefWidth="360" promptText="https://raw.githubusercontent.com/.../plugins.json" />
                     <Button fx:id="btnSaveMarketplaceUrl" text="Guardar URL" onAction="#onSaveMarketplaceUrl" />
                 </HBox>

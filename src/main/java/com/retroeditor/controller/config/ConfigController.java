@@ -40,6 +40,7 @@ import com.retroeditor.service.ai.AiSettings;
 import com.retroeditor.service.ai.AiSettingsRepository;
 import com.retroeditor.service.syntax.SyntaxHighlighter;
 import com.retroeditor.service.update.UpdatePreferences;
+import com.retroeditor.util.FormChangeTracker;
 import com.retroeditor.util.LineNumberGutter;
 
 import javafx.application.Platform;
@@ -49,6 +50,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ColorPicker;
@@ -161,7 +163,7 @@ public class ConfigController {
     @FXML private Spinner<Integer> spColumnRuler;
     @FXML private CheckBox         chkTrimTrailingWhitespace;
     @FXML private CheckBox         chkInsertFinalNewline;
-    @FXML private TextField        txtProjectDetectThreshold;
+    @FXML private Spinner<Integer> spProjectDetectThreshold;
     @FXML private TextField        txtMakeExecutable;
     @FXML private TextField        txtMakeBuildTarget;
     @FXML private TextField        txtMakeRunTarget;
@@ -257,6 +259,9 @@ public class ConfigController {
     @FXML private Label            lblGbdkOpts;
     @FXML private Label            lblGbdkOptLevel;
     @FXML private Label            lblZ88dkSpectrumBin;
+    @FXML private Label            lblZ88dkSmsBin;
+    @FXML private Label            lblZ88dkGameGearBin;
+    @FXML private Label            lblZ88dkMsxBin;
     @FXML private Label            lblZ88dkSpectrumOpts;
     @FXML private Label            lblZ88dkSpectrumClib;
     @FXML private Label            lblGbdkDefines;
@@ -361,6 +366,13 @@ public class ConfigController {
     private Runnable onAppearanceApplied;
     private Runnable onAiSettingsChanged;
     private boolean syncingCompilerUi = false;
+
+    /** Valores guardados de los campos, para avisar de cambios sin guardar al cerrar. */
+    private final FormChangeTracker formChanges = new FormChangeTracker();
+
+    /** Pestaña de primer nivel y el botón que guarda lo que contiene. */
+    private record FormSection(Tab tab, Button save) {
+    }
     private final Map<String, String> terminalShellCodeByLabel = new HashMap<>();
 
     private ThemeService themeService = new ThemeService();
@@ -637,6 +649,9 @@ public class ConfigController {
             btnGuardarIdioma,
             btnGuardarCompilador
         );
+        markAllSaved();
+        // Algunos controles terminan de rellenarse en el siguiente pulso.
+        Platform.runLater(this::markAllSaved);
     }
 
     /**
@@ -741,6 +756,8 @@ public class ConfigController {
             btnGuardarIdioma,
             btnGuardarCompilador
         );
+        setupDialogKeys();
+        markAllSaved();
     }
 
     /**
@@ -1069,6 +1086,7 @@ public class ConfigController {
         if (lblMarketplaceInfo != null) {
             lblMarketplaceInfo.setText(tr("config.plugins.marketplace.url.saved", "URL del marketplace guardada."));
         }
+        markSaved(tabPlugins);
     }
 
     private void refreshMarketplaceList() {
@@ -1526,6 +1544,7 @@ public class ConfigController {
         UserActionMonitor.compilerChanged(selectedCompiler);
 
         showError(""); // Limpiar error
+        markSaved(tabCompilador);
     }
 
     private void configureCompilerCombo() {
@@ -2077,7 +2096,7 @@ public class ConfigController {
 
     @FXML
     public void onSaveGccOpts(ActionEvent event) {
-        persistGccOpts(true);
+        if (persistGccOpts(true)) markSaved(tabCompilerGcc);
         showError("");
     }
 
@@ -2145,7 +2164,7 @@ public class ConfigController {
 
     @FXML
     public void onSaveCc65Opts(ActionEvent event) {
-        persistCc65Opts(true);
+        if (persistCc65Opts(true)) markSaved(tabCompilerCc65);
         showError("");
     }
 
@@ -2361,36 +2380,22 @@ public class ConfigController {
         if (chkProjectDetectAutoApply != null) {
             chkProjectDetectAutoApply.setSelected(Boolean.parseBoolean(configModel.getConfigProperty("project_detect_auto_apply", "true")));
         }
-        if (txtProjectDetectThreshold != null) {
-            String threshold = configModel.getConfigProperty("project_detect_auto_apply_threshold", "75");
-            txtProjectDetectThreshold.setText(threshold);
+        if (spProjectDetectThreshold != null && spProjectDetectThreshold.getValueFactory() != null) {
+            spProjectDetectThreshold.getValueFactory().setValue(parseDetectionThreshold(
+                configModel.getConfigProperty("project_detect_auto_apply_threshold", "75")));
         }
         updateProjectDetectionControlsState();
     }
 
     private boolean persistProjectDetectionPrefs(boolean persist) {
         boolean autoApply = chkProjectDetectAutoApply != null && chkProjectDetectAutoApply.isSelected();
-        String thresholdRaw = txtProjectDetectThreshold != null ? txtProjectDetectThreshold.getText().trim() : "75";
-
-        int threshold;
-        try {
-            threshold = Integer.parseInt(thresholdRaw);
-        } catch (Exception ex) {
-            showError(tr("config.projectDetection.threshold.invalid", "El umbral debe ser un numero entre 0 y 100."));
-            return false;
-        }
-
-        if (threshold < 0 || threshold > 100) {
-            showError(tr("config.projectDetection.threshold.invalid", "El umbral debe ser un numero entre 0 y 100."));
-            return false;
-        }
+        commitSpinnerText(spProjectDetectThreshold);
+        int threshold = spProjectDetectThreshold != null && spProjectDetectThreshold.getValue() != null
+            ? spProjectDetectThreshold.getValue()
+            : 75;
 
         configModel.setConfigProperty("project_detect_auto_apply", Boolean.toString(autoApply));
         configModel.setConfigProperty("project_detect_auto_apply_threshold", Integer.toString(threshold));
-
-        if (txtProjectDetectThreshold != null) {
-            txtProjectDetectThreshold.setText(Integer.toString(threshold));
-        }
 
         updateProjectDetectionControlsState();
 
@@ -2403,8 +2408,8 @@ public class ConfigController {
 
     private void updateProjectDetectionControlsState() {
         boolean enabled = chkProjectDetectAutoApply == null || chkProjectDetectAutoApply.isSelected();
-        if (txtProjectDetectThreshold != null) {
-            txtProjectDetectThreshold.setDisable(!enabled);
+        if (spProjectDetectThreshold != null) {
+            spProjectDetectThreshold.setDisable(!enabled);
         }
         if (lblProjectDetectThreshold != null) {
             lblProjectDetectThreshold.setDisable(!enabled);
@@ -2565,10 +2570,136 @@ public class ConfigController {
      */
     @FXML
     private void onCloseConfig(ActionEvent event) {
+        if (!confirmClose()) return;
         Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
         stage.close();
 
         if (onCloseCallback != null) onCloseCallback.run();
+    }
+
+    /**
+     * Pregunta qué hacer si hay cambios sin guardar: guardarlos, descartarlos o
+     * seguir en el diálogo.
+     *
+     * @return si el diálogo puede cerrarse
+     */
+    public boolean confirmClose() {
+        List<FormSection> dirty = dirtySections();
+        if (dirty.isEmpty()) return true;
+
+        ButtonType save = new ButtonType(tr("config.unsaved.save", "Guardar"), ButtonBar.ButtonData.YES);
+        ButtonType discard = new ButtonType(tr("config.unsaved.discard", "Descartar"), ButtonBar.ButtonData.NO);
+        ButtonType cancel = new ButtonType(tr("config.unsaved.cancel", "Cancelar"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "", save, discard, cancel);
+        alert.setTitle(tr("config.unsaved.title", "Cambios sin guardar"));
+        alert.setHeaderText(tr("config.unsaved.header", "Hay cambios sin guardar en la configuración"));
+        String tabs = dirty.stream().map(section -> section.tab().getText()).collect(Collectors.joining(", "));
+        alert.setContentText(trFmt("config.unsaved.content",
+            "Pestañas con cambios: {0}.\n¿Quieres guardarlos antes de cerrar?", tabs));
+        if (tabPaneConfig != null && tabPaneConfig.getScene() != null) {
+            alert.initOwner(tabPaneConfig.getScene().getWindow());
+        }
+        Optional<ButtonType> answer = alert.showAndWait();
+        if (answer.isEmpty() || answer.get() == cancel) return false;
+        if (answer.get() == discard) {
+            if (dirty.stream().anyMatch(section -> section.tab() == tabCompilador)) {
+                restoreSavedCompilerSelection();
+            }
+            return true;
+        }
+        for (FormSection section : dirty) {
+            section.save().fire();
+            if (formChanges.isDirty(section.tab().getContent())) {
+                // No se pudo guardar (p. ej. un valor no valido): se queda abierto
+                // en esa pestaña para que se vea el error.
+                if (tabPaneConfig != null) tabPaneConfig.getSelectionModel().select(section.tab());
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Pestañas con cambios sin guardar, en orden. */
+    List<Tab> tabsWithUnsavedChanges() {
+        return dirtySections().stream().map(FormSection::tab).toList();
+    }
+
+    private List<FormSection> dirtySections() {
+        return formSections().stream()
+            .filter(section -> formChanges.isDirty(section.tab().getContent()))
+            .toList();
+    }
+
+    private List<FormSection> formSections() {
+        return java.util.stream.Stream.of(
+                new FormSection(tabIdioma, btnGuardarIdioma),
+                new FormSection(tabAppearance, btnGuardarAppearance),
+                new FormSection(tabCompilador, btnGuardarCompilador),
+                new FormSection(tabGitHub, btnSaveGithub),
+                new FormSection(tabPlugins, btnSaveMarketplaceUrl),
+                new FormSection(tabAi, btnSaveAi))
+            .filter(section -> section.tab() != null && section.tab().getContent() != null && section.save() != null)
+            .toList();
+    }
+
+    private void markSaved(Tab tab) {
+        if (tab != null && tab.getContent() != null) formChanges.snapshot(tab.getContent());
+    }
+
+    private void markAllSaved() {
+        if (tabPaneConfig != null) formChanges.snapshot(tabPaneConfig);
+    }
+
+    /**
+     * Elegir compilador (o pestaña de compilador) cambia el modelo en memoria
+     * antes de guardar; al descartar se vuelve a lo que hay en disco.
+     */
+    private void restoreSavedCompilerSelection() {
+        java.util.Properties onDisk = configRepository.load(configFile);
+        for (String key : List.of("compilador_seleccionado", "z88dk_profile", "cc65_target", "emulador_seleccionado")) {
+            String value = onDisk.getProperty(key);
+            if (value != null) configModel.setConfigProperty(key, value);
+        }
+    }
+
+    /**
+     * Escape cierra (preguntando si hay cambios) e Intro guarda la pestaña
+     * visible. En Plugins Intro no hace nada: casi todo son listas.
+     */
+    private void setupDialogKeys() {
+        if (btnCerrarConfig != null) btnCerrarConfig.setCancelButton(true);
+        FormChangeTracker.ignore(txtCompilador);
+        if (tabPaneConfig == null) return;
+        tabPaneConfig.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> updateDefaultButton(newTab));
+        updateDefaultButton(tabPaneConfig.getSelectionModel().getSelectedItem());
+    }
+
+    private void updateDefaultButton(Tab selected) {
+        for (FormSection section : formSections()) {
+            section.save().setDefaultButton(section.tab() == selected && section.tab() != tabPlugins);
+        }
+    }
+
+    private static int parseDetectionThreshold(String raw) {
+        try {
+            return Math.max(0, Math.min(100, Integer.parseInt(raw == null ? "" : raw.trim())));
+        } catch (NumberFormatException ex) {
+            return 75;
+        }
+    }
+
+    /** Aplica lo escrito en un spinner editable aunque no se haya pulsado Intro. */
+    private static void commitSpinnerText(Spinner<Integer> spinner) {
+        if (spinner == null || !spinner.isEditable() || spinner.getValueFactory() == null) return;
+        String text = spinner.getEditor().getText();
+        Integer typed = null;
+        try {
+            typed = spinner.getValueFactory().getConverter().fromString(text);
+        } catch (RuntimeException ignored) {
+            // Texto no numerico: se queda el valor anterior.
+        }
+        if (typed != null) spinner.getValueFactory().setValue(typed);
+        spinner.getEditor().setText(spinner.getValueFactory().getConverter().toString(spinner.getValue()));
     }
 
     /**
@@ -2603,6 +2734,7 @@ public class ConfigController {
         );
 
         // Notificar mediante el listener de propiedad en MainController (también mantener el callback opcional)
+        markSaved(tabIdioma);
         if (onLanguageChanged != null) onLanguageChanged.run();
     }
 
@@ -2672,6 +2804,7 @@ public class ConfigController {
             onAppearanceApplied.run();
         }
         showError("");
+        markSaved(tabAppearance);
     }
 
     /**
@@ -2703,6 +2836,7 @@ public class ConfigController {
         if (lblGithubStatus != null) {
             lblGithubStatus.setText(tr("config.github.saved", "Token guardado."));
         }
+        markSaved(tabGitHub);
     }
 
     /**
@@ -2718,6 +2852,7 @@ public class ConfigController {
         if (lblGithubStatus != null) {
             lblGithubStatus.setText(tr("config.github.cleared", "Token eliminado."));
         }
+        markSaved(tabGitHub);
         if (lblError != null) {
             lblError.setText("");
         }
@@ -2782,6 +2917,7 @@ public class ConfigController {
             lblAiStatus.setText(tr("config.ai.saved", "Ajustes guardados. Se aplican en tu siguiente consulta."));
         }
         if (lblError != null) lblError.setText("");
+        markSaved(tabAi);
         if (onAiSettingsChanged != null) onAiSettingsChanged.run();
     }
 
@@ -2923,6 +3059,12 @@ public class ConfigController {
         if (btnResetTheme    != null) btnResetTheme   .setText(bundle.containsKey("config.theme.reset.button") ? bundle.getString("config.theme.reset.button") : "Restablecer");
         if (chkLineNumberAuto != null) chkLineNumberAuto.setText(bundle.containsKey("config.theme.lineno.auto") ? bundle.getString("config.theme.lineno.auto") : "Automatico (tamaño - 1)");
         if (lblReadmeLanguage    != null) lblReadmeLanguage    .setText(bundle.getString("config.readmeLanguage"));
+        if (lblMarketplaceIdiomasInfo != null && (lstMarketplaceIdiomas == null || lstMarketplaceIdiomas.getSelectionModel().isEmpty())) {
+            lblMarketplaceIdiomasInfo.setText(tr("marketplace.idiomas.select.info", "Selecciona un idioma para ver detalles."));
+        }
+        if (lblMarketplaceInfo != null && (lstMarketplacePlugins == null || lstMarketplacePlugins.getSelectionModel().isEmpty())) {
+            lblMarketplaceInfo.setText(tr("config.plugins.marketplace.select", "Selecciona un plugin del marketplace para ver detalles."));
+        }
         if (tabCompilador        != null) tabCompilador        .setText(bundle.getString("label.compilerTab"));
         if (tabCompilerGbdk      != null) tabCompilerGbdk      .setText(bundle.getString("label.compiler.gbdkTab"));
         if (tabCompilerZ88dkSpectrum != null) tabCompilerZ88dkSpectrum.setText(bundle.getString("label.compiler.z88dkSpectrumTab"));
@@ -2975,6 +3117,7 @@ public class ConfigController {
         if (lblZ88dkCpcIncludes      != null) lblZ88dkCpcIncludes      .setText(bundle.getString("label.compiler.z88dk.includes"));
         if (lblZ88dkCpcExtraArgs     != null) lblZ88dkCpcExtraArgs     .setText(bundle.getString("label.compiler.z88dk.extra"));
         if (lblZ88dkSmsBundled != null) lblZ88dkSmsBundled.setText(tr("label.compiler.z88dk.bundled", "Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)"));
+        if (lblZ88dkSmsBin != null) lblZ88dkSmsBin.setText(tr("label.compiler.z88dk.sms.bin", "Ruta del bin de Z88DK (Master System):"));
         if (lblZ88dkSmsOpts != null) lblZ88dkSmsOpts.setText(tr("label.compiler.z88dk.sms.opts", "Opciones de compilación Z88DK (Master System):"));
         if (lblZ88dkSmsClib != null) lblZ88dkSmsClib.setText(tr("label.compiler.z88dk.clib", "Opción -clib:"));
         if (lblZ88dkSmsTarget != null) lblZ88dkSmsTarget.setText(tr("label.compiler.z88dk.target", "Target Z88DK:"));
@@ -2982,6 +3125,7 @@ public class ConfigController {
         if (lblZ88dkSmsIncludes != null) lblZ88dkSmsIncludes.setText(tr("label.compiler.z88dk.includes", "Includes (-I), separados por ; o coma:"));
         if (lblZ88dkSmsExtraArgs != null) lblZ88dkSmsExtraArgs.setText(tr("label.compiler.z88dk.extra", "Argumentos extra Z88DK:"));
         if (lblZ88dkGameGearBundled != null) lblZ88dkGameGearBundled.setText(tr("label.compiler.z88dk.bundled", "Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)"));
+        if (lblZ88dkGameGearBin != null) lblZ88dkGameGearBin.setText(tr("label.compiler.z88dk.gg.bin", "Ruta del bin de Z88DK (Game Gear):"));
         if (lblZ88dkGameGearOpts != null) lblZ88dkGameGearOpts.setText(tr("label.compiler.z88dk.gg.opts", "Opciones de compilación Z88DK (Game Gear):"));
         if (lblZ88dkGameGearClib != null) lblZ88dkGameGearClib.setText(tr("label.compiler.z88dk.clib", "Opción -clib:"));
         if (lblZ88dkGameGearTarget != null) lblZ88dkGameGearTarget.setText(tr("label.compiler.z88dk.target", "Target Z88DK:"));
@@ -2989,6 +3133,7 @@ public class ConfigController {
         if (lblZ88dkGameGearIncludes != null) lblZ88dkGameGearIncludes.setText(tr("label.compiler.z88dk.includes", "Includes (-I), separados por ; o coma:"));
         if (lblZ88dkGameGearExtraArgs != null) lblZ88dkGameGearExtraArgs.setText(tr("label.compiler.z88dk.extra", "Argumentos extra Z88DK:"));
         if (lblZ88dkMsxBundled != null) lblZ88dkMsxBundled.setText(tr("label.compiler.z88dk.bundled", "Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)"));
+        if (lblZ88dkMsxBin != null) lblZ88dkMsxBin.setText(tr("label.compiler.z88dk.msx.bin", "Ruta del bin de Z88DK (MSX):"));
         if (lblZ88dkMsxOpts != null) lblZ88dkMsxOpts.setText(tr("label.compiler.z88dk.msx.opts", "Opciones de compilación Z88DK (MSX):"));
         if (lblZ88dkMsxClib != null) lblZ88dkMsxClib.setText(tr("label.compiler.z88dk.clib", "Opción -clib:"));
         if (lblZ88dkMsxTarget != null) lblZ88dkMsxTarget.setText(tr("label.compiler.z88dk.target", "Target Z88DK:"));
@@ -3258,6 +3403,9 @@ public class ConfigController {
         }
         if (spLineNumberSize != null && spLineNumberSize.getValueFactory() == null) {
             spLineNumberSize.setValueFactory(new SpinnerValueFactory.DoubleSpinnerValueFactory(6, 40, 12, 0.5));
+        }
+        if (spProjectDetectThreshold != null && spProjectDetectThreshold.getValueFactory() == null) {
+            spProjectDetectThreshold.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 100, 75, 5));
         }
         if (spColumnRuler != null && spColumnRuler.getValueFactory() == null) {
             spColumnRuler.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(

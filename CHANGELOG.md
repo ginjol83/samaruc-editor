@@ -1,5 +1,17 @@
 # Changelog
 
+## Sin publicar
+
+### Cambiado
+- **Configuración**: al cerrar con cambios sin guardar (botón *Cerrar*, la X o `Escape`) pregunta si guardarlos, descartarlos o seguir editando, y dice en qué pestañas están. Antes se perdían sin avisar.
+- **Configuración**: `Escape` cierra el diálogo e `Intro` guarda la pestaña visible.
+- **Configuración**: el umbral de confianza de la detección de perfil es un selector de 0 a 100 en lugar de un campo de texto libre.
+
+### Corregido
+- **Configuración**: las rutas de Z88DK de Master System, Game Gear y MSX, y los textos iniciales de los marketplaces de plugins e idiomas, salían en español con la interfaz en otro idioma. En italiano, «Usar -create-app» también.
+- **Configuración**: las etiquetas de rutas ya no van en MAYÚSCULAS, y se han corregido traducciones alemanas y francesas de esas rutas.
+- **Textos en español**: añadidas las tildes que faltaban (compilación, optimización, configuración, línea, número…) y el «¿» de la pregunta al detectar la plataforma de un proyecto.
+
 ## 1.3.12 - 2026-12-21
 
 ### Añadido

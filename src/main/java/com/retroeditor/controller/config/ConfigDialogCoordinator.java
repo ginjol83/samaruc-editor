@@ -79,6 +79,9 @@ public class ConfigDialogCoordinator {
             if (owner != null) {
                 configStage.initOwner(owner);
             }
+            configStage.setOnCloseRequest(e -> {
+                if (!configController.confirmClose()) e.consume();
+            });
             configStage.setOnHidden(e -> {
                 closeInternals();
                 if (onClosed != null) onClosed.run();
