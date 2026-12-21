@@ -1,5 +1,21 @@
 # Changelog
 
+## Sin publicar
+
+### Añadido
+- **Varias selecciones a la vez en el editor**:
+  - **Ocurrencias**: `Alt+J` añade la siguiente aparición del texto seleccionado (la primera vez selecciona la palabra del cursor) y `Ctrl+Shift+L` las selecciona todas.
+  - **En columna**: `Alt`+arrastrar con el ratón o `Ctrl+Alt+Shift`+flechas seleccionan un rectángulo, una selección por línea.
+  - Lo primero que se escribe, borra o pega cambia todas las selecciones a la vez, y se deshace con un solo `Ctrl+Z`; después quedan como cursores del multicursor. Copiar junta los textos con saltos de línea, y si el portapapeles tiene una línea por selección, pegar pone cada una en la suya.
+- **Ir atrás y adelante** (`Alt+←` / `Alt+→`) por los sitios del código visitados: se guarda la posición antes de cada salto de más de 10 líneas (ir a la definición, a una línea, a un error…) y al cambiar de pestaña.
+- **Ir al corchete pareja** con `Ctrl+Shift+M`; si el cursor no toca ningún corchete, va a la apertura del bloque que lo contiene.
+- **Marcadores de línea**: `Ctrl+F2` pone o quita uno, y `Alt+F2` / `Alt+Shift+F2` van al siguiente y al anterior. Se ven en el margen y siguen a su línea al editar; de momento no se guardan al cerrar.
+- **Cambiar el fin de línea o la codificación** desde la barra de estado: al hacer clic en el formato se elige LF o CRLF y UTF-8, windows-1252 o ISO-8859-1. Se aplica al guardar, y la pestaña queda marcada como modificada hasta entonces.
+- Todo está en el menú *Editar*, en la paleta de comandos y en la tabla de atajos del manual.
+
+### Corregido
+- **Con varios cursores, escribir un paréntesis, corchete o comilla** podía añadir un par de más en el cursor principal (el autocierre actuaba además del multicursor).
+
 ## 1.3.11 - 2026-12-21
 
 ### Añadido
