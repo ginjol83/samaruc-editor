@@ -190,5 +190,26 @@ class EditorModelTest {
         Assertions.assertEquals(com.retroeditor.service.FileFormat.DEFAULT,
             model.getFormat(tempDir.resolve("unknown.c").toFile()));
     }
+
+    /**
+     * Changing the format from the status bar applies on the next save.
+     */
+    @Test
+    void setFormatChangesTheEncodingAndLineEndingsOfTheNextSave() throws IOException {
+        EditorModel model = new EditorModel();
+        java.util.List<java.io.File> notified = new java.util.ArrayList<>();
+        model.addFormatListener(notified::add);
+        Path filePath = tempDir.resolve("unix.c");
+        Files.writeString(filePath, "cami\u00F3n\n", StandardCharsets.UTF_8);
+        model.openFile(filePath.toFile());
+
+        Charset cp1252 = Charset.forName("windows-1252");
+        model.setFormat(filePath.toFile(),
+            new com.retroeditor.service.FileFormat(cp1252, com.retroeditor.service.LineEndings.CRLF));
+        model.saveFile(filePath.toFile(), "cami\u00F3n\n");
+
+        Assertions.assertArrayEquals("cami\u00F3n\r\n".getBytes(cp1252), Files.readAllBytes(filePath));
+        Assertions.assertEquals(3, notified.size());
+    }
 }
 

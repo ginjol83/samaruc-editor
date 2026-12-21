@@ -149,6 +149,30 @@ class LineNumberGutterTest {
         });
     }
 
+    @Test
+    void bookmarksAreDrawnInTheGutterAndFollowTheirLine() throws Exception {
+        runOnFx(area -> {
+            area.replaceText("a\nb\nc");
+            LineNumberGutter.apply(area, true);
+            area.moveTo(1, 0);
+            EditorBookmarks.toggleAtCaret(area);
+
+            HBox marked = assertInstanceOf(HBox.class, area.getParagraphGraphicFactory().apply(1));
+            assertTrue(marked.getChildren().get(0).getStyleClass().contains("bookmark-gutter-set"));
+            HBox plain = assertInstanceOf(HBox.class, area.getParagraphGraphicFactory().apply(0));
+            assertTrue(!plain.getChildren().get(0).getStyleClass().contains("bookmark-gutter-set"));
+
+            area.insertText(0, "nueva\n");
+            HBox moved = assertInstanceOf(HBox.class, area.getParagraphGraphicFactory().apply(2));
+            assertTrue(moved.getChildren().get(0).getStyleClass().contains("bookmark-gutter-set"));
+            assertEquals(java.util.Set.of(2), EditorBookmarks.of(area).orElseThrow().lines());
+
+            area.moveTo(0);
+            EditorBookmarks.goToNext(area, false);
+            assertEquals(2, area.getCurrentParagraph());
+        });
+    }
+
     private static void runOnFx(Consumer<CodeArea> action) throws Exception {
         CountDownLatch latch = new CountDownLatch(1);
         AtomicReference<Throwable> error = new AtomicReference<>();

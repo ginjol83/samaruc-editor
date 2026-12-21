@@ -74,7 +74,10 @@ import com.retroeditor.service.SnippetService;
 import com.retroeditor.service.SnippetRepository;
 import com.retroeditor.service.ExternalFileChangeMonitor;
 import com.retroeditor.service.ExternalFileChangeService;
+import com.retroeditor.service.BracketMatchService;
 import com.retroeditor.service.FileFormat;
+import com.retroeditor.service.LineEndings;
+import com.retroeditor.service.NavigationHistory;
 import com.retroeditor.service.IndentationService;
 import com.retroeditor.service.LocalHistoryService;
 import com.retroeditor.service.AutoSaveService;
@@ -126,6 +129,8 @@ import com.retroeditor.service.github.GitHubIssueService;
 import com.retroeditor.service.github.GitHubShareService;
 
 import com.retroeditor.util.CompilationDiagnosticsUiHelper;
+import com.retroeditor.util.EditorBookmarks;
+import com.retroeditor.util.MultiSelection;
 import com.retroeditor.util.FXUtils;
 import com.retroeditor.emulator.EmulatorLauncher;
 import com.retroeditor.util.FoldingCodeArea;
@@ -167,6 +172,9 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ComboBox;
@@ -323,6 +331,17 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     @FXML private MenuItem menuItemExtractFunction;
     @FXML private MenuItem menuItemTileEditor;
     @FXML private MenuItem menuItemGoToDefinition;
+    @FXML private MenuItem menuItemGoToBracket;
+    @FXML private MenuItem menuItemNavigateBack;
+    @FXML private MenuItem menuItemNavigateForward;
+    @FXML private Menu menuMultiSelection;
+    @FXML private MenuItem menuItemSelectNextOccurrence;
+    @FXML private MenuItem menuItemSelectAllOccurrences;
+    @FXML private MenuItem menuItemColumnSelectionHint;
+    @FXML private Menu menuBookmarks;
+    @FXML private MenuItem menuItemToggleBookmark;
+    @FXML private MenuItem menuItemNextBookmark;
+    @FXML private MenuItem menuItemPreviousBookmark;
     @FXML private MenuItem menuItemSplitEditor;
     @FXML private Menu     menuFolding;
     @FXML private MenuItem menuItemFoldBlock;
@@ -534,6 +553,14 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private static final KeyCombination ACCEL_ZOOM_OUT      = new KeyCodeCombination(KeyCode.MINUS, KeyCombination.CONTROL_DOWN);
     private static final KeyCombination ACCEL_ZOOM_RESET    = new KeyCodeCombination(KeyCode.DIGIT0, KeyCombination.CONTROL_DOWN);
     private static final KeyCombination ACCEL_RENAME_SYMBOL = new KeyCodeCombination(KeyCode.F2);
+    private static final KeyCombination ACCEL_GOTO_BRACKET  = new KeyCodeCombination(KeyCode.M, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
+    private static final KeyCombination ACCEL_NAV_BACK      = new KeyCodeCombination(KeyCode.LEFT, KeyCombination.ALT_DOWN);
+    private static final KeyCombination ACCEL_NAV_FORWARD   = new KeyCodeCombination(KeyCode.RIGHT, KeyCombination.ALT_DOWN);
+    private static final KeyCombination ACCEL_NEXT_OCCURRENCE = new KeyCodeCombination(KeyCode.J, KeyCombination.ALT_DOWN);
+    private static final KeyCombination ACCEL_ALL_OCCURRENCES = new KeyCodeCombination(KeyCode.L, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
+    private static final KeyCombination ACCEL_TOGGLE_BOOKMARK = new KeyCodeCombination(KeyCode.F2, KeyCombination.CONTROL_DOWN);
+    private static final KeyCombination ACCEL_NEXT_BOOKMARK   = new KeyCodeCombination(KeyCode.F2, KeyCombination.ALT_DOWN);
+    private static final KeyCombination ACCEL_PREV_BOOKMARK   = new KeyCodeCombination(KeyCode.F2, KeyCombination.ALT_DOWN, KeyCombination.SHIFT_DOWN);
     private static final KeyCombination ACCEL_FOLD          = new KeyCodeCombination(KeyCode.OPEN_BRACKET, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
     private static final KeyCombination ACCEL_UNFOLD        = new KeyCodeCombination(KeyCode.CLOSE_BRACKET, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN);
     private static final KeyCombination ACCEL_BUILD        = new KeyCodeCombination(KeyCode.F5);
@@ -664,6 +691,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
             TabPaneDragSupport.install(tabPane);
             installTabContextMenus();
             tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+                if (!navigating) recordNavigation(locationOf(oldTab));
                 applyDiagnosticsForTab(newTab);
                 persistSessionState();
                 if (structureViewController != null) {
@@ -688,6 +716,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                         List<Tab> added = new ArrayList<>(c.getAddedSubList());
                         // El fichero se asocia a la pestaña justo después de añadirla.
                         Platform.runLater(() -> added.forEach(this::attachDebugger));
+                        Platform.runLater(() -> added.forEach(this::attachNavigationTracking));
                     }
                 }
             });
@@ -2678,9 +2707,165 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         FileFormat format = file != null ? editorModel.getFormat(file) : FileFormat.DEFAULT;
         lblFileFormat.setText(msgFmt("status.fileFormat", "Espacios: {0}  \u00b7  {1}  \u00b7  {2}",
             IndentationService.TAB_SIZE, format.charsetLabel(), format.lineEndings().label()));
-        if (lblFileFormat.getTooltip() == null) lblFileFormat.setTooltip(new Tooltip());
+        if (lblFileFormat.getTooltip() == null) {
+            lblFileFormat.setTooltip(new Tooltip());
+            lblFileFormat.setCursor(javafx.scene.Cursor.HAND);
+            lblFileFormat.setOnMouseClicked(event -> showFileFormatMenu());
+        }
         lblFileFormat.getTooltip().setText(msg("status.fileFormat.tooltip",
             "Sangr\u00eda, codificaci\u00f3n y fin de l\u00ednea con los que se guardar\u00e1 el fichero"));
+    }
+
+    // ------------------------------------------------------------ formato del fichero
+
+    /** Menu de la barra de estado para cambiar el fin de linea o la codificacion al guardar. */
+    private void showFileFormatMenu() {
+        Tab tab = tabPane != null ? tabPane.getSelectionModel().getSelectedItem() : null;
+        File file = tab != null ? tabFileMap.get(tab) : null;
+        if (file == null || lblFileFormat == null) return;
+        FileFormat current = editorModel.getFormat(file);
+
+        ContextMenu menu = new ContextMenu();
+        MenuItem lineEndingsTitle = new MenuItem(msg("status.fileFormat.lineEndings", "Fin de l\u00ednea"));
+        lineEndingsTitle.setDisable(true);
+        menu.getItems().add(lineEndingsTitle);
+        ToggleGroup lineEndingsGroup = new ToggleGroup();
+        for (LineEndings lineEndings : List.of(LineEndings.LF, LineEndings.CRLF)) {
+            RadioMenuItem item = new RadioMenuItem(lineEndings.label());
+            item.setToggleGroup(lineEndingsGroup);
+            item.setSelected(current.lineEndings() == lineEndings);
+            item.setOnAction(e -> changeFileFormat(tab, file, new FileFormat(current.charset(), lineEndings)));
+            menu.getItems().add(item);
+        }
+        menu.getItems().add(new SeparatorMenuItem());
+        MenuItem encodingTitle = new MenuItem(msg("status.fileFormat.encoding", "Codificaci\u00f3n al guardar"));
+        encodingTitle.setDisable(true);
+        menu.getItems().add(encodingTitle);
+        ToggleGroup encodingGroup = new ToggleGroup();
+        for (java.nio.charset.Charset charset : List.of(StandardCharsets.UTF_8,
+                java.nio.charset.Charset.forName("windows-1252"), StandardCharsets.ISO_8859_1)) {
+            RadioMenuItem item = new RadioMenuItem(charset.name());
+            item.setToggleGroup(encodingGroup);
+            item.setSelected(current.charset().equals(charset));
+            item.setOnAction(e -> changeFileFormat(tab, file, new FileFormat(charset, current.lineEndings())));
+            menu.getItems().add(item);
+        }
+        menu.show(lblFileFormat, javafx.geometry.Side.TOP, 0, 0);
+    }
+
+    private void changeFileFormat(Tab tab, File file, FileFormat format) {
+        if (format.equals(editorModel.getFormat(file))) return;
+        editorModel.setFormat(file, format);
+        fxUtils.markFormatChanged(tab);
+    }
+
+    // ------------------------------------------------------------ navegacion y edicion
+
+    /** Posicion del cursor en un fichero, para ir atras y adelante. */
+    private record EditorLocation(File file, int offset) {
+    }
+
+    /** Salto minimo, en lineas, que se guarda en el historial de navegacion. */
+    private static final int NAVIGATION_JUMP_LINES = 10;
+    private final NavigationHistory<EditorLocation> navigationHistory = new NavigationHistory<>();
+    private boolean navigating;
+
+    private EditorLocation locationOf(Tab tab) {
+        File file = tab != null ? tabFileMap.get(tab) : null;
+        CodeArea area = tab != null ? getCodeAreaFromTab(tab) : null;
+        if (file == null || area == null) return null;
+        return new EditorLocation(file.getAbsoluteFile(), area.getCaretPosition());
+    }
+
+    private void recordNavigation(EditorLocation location) {
+        if (location != null) navigationHistory.record(location);
+    }
+
+    /** Guarda en el historial la posicion de antes de cada salto largo del cursor. */
+    private void attachNavigationTracking(Tab tab) {
+        CodeArea area = getCodeAreaFromTab(tab);
+        if (area == null || Boolean.TRUE.equals(area.getProperties().get("samaruc.navigationTracking"))) return;
+        area.getProperties().put("samaruc.navigationTracking", Boolean.TRUE);
+        area.currentParagraphProperty().addListener((obs, oldLine, newLine) -> {
+            if (navigating || oldLine == null || newLine == null) return;
+            if (Math.abs(newLine - oldLine) < NAVIGATION_JUMP_LINES) return;
+            File file = tabFileMap.get(tab);
+            if (file == null || oldLine >= area.getParagraphs().size()) return;
+            recordNavigation(new EditorLocation(file.getAbsoluteFile(), area.getAbsolutePosition(oldLine, 0)));
+        });
+    }
+
+    @FXML
+    private void onNavigateBack(ActionEvent event) {
+        EditorLocation current = locationOf(fxUtils.getSelectedTab(tabPane));
+        navigationHistory.back(current).ifPresent(this::goToLocation);
+    }
+
+    @FXML
+    private void onNavigateForward(ActionEvent event) {
+        EditorLocation current = locationOf(fxUtils.getSelectedTab(tabPane));
+        navigationHistory.forward(current).ifPresent(this::goToLocation);
+    }
+
+    private void goToLocation(EditorLocation location) {
+        if (location.file() == null || !location.file().isFile()) return;
+        navigating = true;
+        openFileFromExplorer(location.file());
+        Platform.runLater(() -> {
+            try {
+                CodeArea area = fxUtils.getCurrentCodeArea(tabPane);
+                if (area != null) {
+                    area.moveTo(Math.min(location.offset(), area.getLength()));
+                    area.requestFollowCaret();
+                    area.requestFocus();
+                }
+            } finally {
+                navigating = false;
+            }
+        });
+    }
+
+    /** Editor con el foco (tambien en la vista dividida) o, si no, el de la pestana activa. */
+    private CodeArea focusedCodeArea() {
+        javafx.scene.Node focused = tabPane != null && tabPane.getScene() != null
+            ? tabPane.getScene().getFocusOwner() : null;
+        if (focused instanceof CodeArea area) return area;
+        return fxUtils.getCurrentCodeArea(tabPane);
+    }
+
+    @FXML
+    private void onGoToBracket(ActionEvent event) {
+        CodeArea area = focusedCodeArea();
+        if (area == null) return;
+        BracketMatchService.jumpTarget(area.getText(), area.getCaretPosition()).ifPresent(target -> {
+            area.moveTo(target);
+            area.requestFollowCaret();
+        });
+    }
+
+    @FXML
+    private void onSelectNextOccurrence(ActionEvent event) {
+        MultiSelection.of(focusedCodeArea()).ifPresent(MultiSelection::selectNextOccurrence);
+    }
+
+    @FXML
+    private void onSelectAllOccurrences(ActionEvent event) {
+        MultiSelection.of(focusedCodeArea()).ifPresent(MultiSelection::selectAllOccurrences);
+    }
+
+    @FXML
+    private void onToggleBookmark(ActionEvent event) {
+        EditorBookmarks.toggleAtCaret(focusedCodeArea());
+    }
+
+    @FXML
+    private void onNextBookmark(ActionEvent event) {
+        EditorBookmarks.goToNext(focusedCodeArea(), false);
+    }
+
+    @FXML
+    private void onPreviousBookmark(ActionEvent event) {
+        EditorBookmarks.goToNext(focusedCodeArea(), true);
     }
 
     private CodeArea getCodeAreaFromTab(Tab tab) {
@@ -5311,6 +5496,17 @@ public class MainController implements ProjectContextPort, FileOpenPort {
     private void applyMenuAndPanelTexts() {
         if (menuItemCompilarYEjecutar != null) menuItemCompilarYEjecutar.setText(msg("button.compileAndRun", "Compilar y ejecutar"));
         if (menuItemGoToDefinition != null) menuItemGoToDefinition.setText(msg("menu.goto.definition", "Ir a definición"));
+        if (menuItemGoToBracket != null) menuItemGoToBracket.setText(msg("menu.edit.goToBracket", "Ir al corchete pareja"));
+        if (menuItemNavigateBack != null) menuItemNavigateBack.setText(msg("menu.edit.navigateBack", "Ir atrás"));
+        if (menuItemNavigateForward != null) menuItemNavigateForward.setText(msg("menu.edit.navigateForward", "Ir adelante"));
+        if (menuMultiSelection != null) menuMultiSelection.setText(msg("menu.edit.multiSelection", "Selección múltiple"));
+        if (menuItemSelectNextOccurrence != null) menuItemSelectNextOccurrence.setText(msg("menu.edit.selectNextOccurrence", "Añadir siguiente ocurrencia"));
+        if (menuItemSelectAllOccurrences != null) menuItemSelectAllOccurrences.setText(msg("menu.edit.selectAllOccurrences", "Seleccionar todas las ocurrencias"));
+        if (menuItemColumnSelectionHint != null) menuItemColumnSelectionHint.setText(msg("menu.edit.columnSelectionHint", "Selección en columna: Alt+arrastrar o Ctrl+Alt+Shift+flechas"));
+        if (menuBookmarks != null) menuBookmarks.setText(msg("menu.edit.bookmarks", "Marcadores"));
+        if (menuItemToggleBookmark != null) menuItemToggleBookmark.setText(msg("menu.edit.bookmarks.toggle", "Poner/quitar marcador"));
+        if (menuItemNextBookmark != null) menuItemNextBookmark.setText(msg("menu.edit.bookmarks.next", "Siguiente marcador"));
+        if (menuItemPreviousBookmark != null) menuItemPreviousBookmark.setText(msg("menu.edit.bookmarks.previous", "Marcador anterior"));
         if (menuItemSplitEditor != null) menuItemSplitEditor.setText(msg("menu.edit.splitEditor", "Dividir vista de editor"));
         if (menuFolding         != null) menuFolding.setText(msg("menu.edit.folding", "Plegado de código"));
         if (menuItemFoldBlock   != null) menuItemFoldBlock.setText(msg("menu.edit.foldBlock", "Plegar bloque"));
@@ -6338,6 +6534,14 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         commands.add(new CommandPalette.Entry(msg("menu.find.file", "Buscar en archivo"), h, () -> onFindInFile(null)));
         commands.add(new CommandPalette.Entry(msg("menu.find.project", "Buscar en proyecto"), h, () -> onFindInProject(null)));
         commands.add(new CommandPalette.Entry(msg("menu.goto.definition", "Ir a definición"), h, () -> onGoToDefinition(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.goToBracket", "Ir al corchete pareja"), h, () -> onGoToBracket(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.navigateBack", "Ir atrás"), h, () -> onNavigateBack(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.navigateForward", "Ir adelante"), h, () -> onNavigateForward(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.selectNextOccurrence", "Añadir siguiente ocurrencia"), h, () -> onSelectNextOccurrence(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.selectAllOccurrences", "Seleccionar todas las ocurrencias"), h, () -> onSelectAllOccurrences(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.bookmarks.toggle", "Poner/quitar marcador"), h, () -> onToggleBookmark(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.bookmarks.next", "Siguiente marcador"), h, () -> onNextBookmark(null)));
+        commands.add(new CommandPalette.Entry(msg("menu.edit.bookmarks.previous", "Marcador anterior"), h, () -> onPreviousBookmark(null)));
         commands.add(new CommandPalette.Entry(msg("button.compile", "Compilar"), h, () -> onCompilar(null)));
         commands.add(new CommandPalette.Entry(msg("button.compileAndRun", "Compilar y ejecutar"), h, () -> onCompilarYEjecutar(null)));
         commands.add(new CommandPalette.Entry(msg("button.run", "Ejecutar"), h, () -> onEjecutar(null)));
@@ -6502,6 +6706,14 @@ public class MainController implements ProjectContextPort, FileOpenPort {
         if (menuItemCopiar      != null) menuItemCopiar.setAccelerator(ACCEL_COPY);
         if (menuItemPegar       != null) menuItemPegar.setAccelerator(ACCEL_PASTE);
         if (menuItemGoToLine    != null) menuItemGoToLine.setAccelerator(ACCEL_GOTO_LINE);
+        if (menuItemGoToBracket != null) menuItemGoToBracket.setAccelerator(ACCEL_GOTO_BRACKET);
+        if (menuItemNavigateBack != null) menuItemNavigateBack.setAccelerator(ACCEL_NAV_BACK);
+        if (menuItemNavigateForward != null) menuItemNavigateForward.setAccelerator(ACCEL_NAV_FORWARD);
+        if (menuItemSelectNextOccurrence != null) menuItemSelectNextOccurrence.setAccelerator(ACCEL_NEXT_OCCURRENCE);
+        if (menuItemSelectAllOccurrences != null) menuItemSelectAllOccurrences.setAccelerator(ACCEL_ALL_OCCURRENCES);
+        if (menuItemToggleBookmark != null) menuItemToggleBookmark.setAccelerator(ACCEL_TOGGLE_BOOKMARK);
+        if (menuItemNextBookmark != null) menuItemNextBookmark.setAccelerator(ACCEL_NEXT_BOOKMARK);
+        if (menuItemPreviousBookmark != null) menuItemPreviousBookmark.setAccelerator(ACCEL_PREV_BOOKMARK);
         if (menuItemFind        != null) menuItemFind.setAccelerator(ACCEL_FIND_FILE);
         if (menuItemFindProject != null) menuItemFindProject.setAccelerator(ACCEL_FIND_PROJECT);
         if (viewWordWrapItem    != null) viewWordWrapItem.setAccelerator(ACCEL_WORD_WRAP);

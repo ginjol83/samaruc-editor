@@ -34,7 +34,8 @@ public class MultiCursorManager {
 
         codeArea.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             List<CaretNode> extras = activeCarets(codeArea);
-            if (event.isControlDown() && event.isAltDown()) {
+            // Ctrl+Alt+Shift+flechas es la seleccion en columna (MultiSelection).
+            if (event.isControlDown() && event.isAltDown() && !event.isShiftDown()) {
                 if (event.getCode() == KeyCode.UP) {
                     addCursorAbove(codeArea);
                     event.consume();

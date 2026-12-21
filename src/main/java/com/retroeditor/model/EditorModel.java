@@ -55,6 +55,17 @@ public class EditorModel {
         return new FileFormat(getCharset(file), getLineEndings(file));
     }
 
+    /**
+     * Cambia la codificacion y el final de linea con los que se guardara
+     * {@code file} (desde la barra de estado). El contenido no cambia.
+     */
+    public void setFormat(File file, FileFormat format) {
+        if (file == null || format == null) return;
+        fileCharsets.put(file, format.charset());
+        fileLineEndings.put(file, format.lineEndings());
+        fireFormatChanged(file);
+    }
+
     private void fireFormatChanged(File file) {
         for (Consumer<File> listener : formatListeners) {
             listener.accept(file);

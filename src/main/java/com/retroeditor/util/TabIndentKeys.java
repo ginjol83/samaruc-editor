@@ -66,7 +66,7 @@ public final class TabIndentKeys {
                 InputMap.consume(keyPressed(HOME, SHIFT_DOWN), e -> smartHome(area, true))));
         // KEY_TYPED y no KEY_PRESSED: en teclados como el espanol la llave sale con AltGr.
         area.addEventFilter(KeyEvent.KEY_TYPED, event -> {
-            if ("}".equals(event.getCharacter())) outdentBeforeClosingBrace(area);
+            if (!event.isConsumed() && "}".equals(event.getCharacter())) outdentBeforeClosingBrace(area);
         });
     }
 

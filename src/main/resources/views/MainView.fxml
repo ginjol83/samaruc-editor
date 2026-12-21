@@ -56,6 +56,20 @@
                         <SeparatorMenuItem />
                         <MenuItem fx:id="menuItemGoToLine" text="Ir a la linea..." onAction="#onGoToLine" />
                         <MenuItem fx:id="menuItemGoToDefinition" text="Ir a definición" onAction="#onGoToDefinition" />
+                        <MenuItem fx:id="menuItemGoToBracket" text="Ir al corchete pareja" onAction="#onGoToBracket" />
+                        <MenuItem fx:id="menuItemNavigateBack" text="Ir atrás" onAction="#onNavigateBack" />
+                        <MenuItem fx:id="menuItemNavigateForward" text="Ir adelante" onAction="#onNavigateForward" />
+                        <Menu fx:id="menuMultiSelection" text="Selección múltiple">
+                            <MenuItem fx:id="menuItemSelectNextOccurrence" text="Añadir siguiente ocurrencia" onAction="#onSelectNextOccurrence" />
+                            <MenuItem fx:id="menuItemSelectAllOccurrences" text="Seleccionar todas las ocurrencias" onAction="#onSelectAllOccurrences" />
+                            <SeparatorMenuItem />
+                            <MenuItem fx:id="menuItemColumnSelectionHint" text="Selección en columna: Alt+arrastrar o Ctrl+Alt+Shift+flechas" disable="true" />
+                        </Menu>
+                        <Menu fx:id="menuBookmarks" text="Marcadores">
+                            <MenuItem fx:id="menuItemToggleBookmark" text="Poner/quitar marcador" onAction="#onToggleBookmark" />
+                            <MenuItem fx:id="menuItemNextBookmark" text="Siguiente marcador" onAction="#onNextBookmark" />
+                            <MenuItem fx:id="menuItemPreviousBookmark" text="Marcador anterior" onAction="#onPreviousBookmark" />
+                        </Menu>
                         <MenuItem fx:id="menuItemSplitEditor" text="Dividir vista de editor" onAction="#onSplitEditor" />
                         <SeparatorMenuItem />
                         <Menu fx:id="menuFolding" text="Plegado de código">

@@ -340,3 +340,18 @@
 .code-area .paragraph-text.debug-execution-line {
     -fx-background-color: rgba(250, 204, 21, 0.18);
 }
+
+/* Marcador de linea (Ctrl+F2) en el margen */
+.code-area .bookmark-gutter-marker {
+    -fx-min-width: 8px;
+    -fx-pref-width: 8px;
+    -fx-max-width: 8px;
+    -fx-min-height: 10px;
+    -fx-pref-height: 10px;
+    -fx-max-height: 10px;
+}
+
+.code-area .bookmark-gutter-set {
+    -fx-background-color: #60a5fa;
+    -fx-shape: "M0 0 H8 V10 L4 7 L0 10 Z";
+}

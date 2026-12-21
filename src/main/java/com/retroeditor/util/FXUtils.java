@@ -36,6 +36,7 @@ import org.fxmisc.richtext.model.TwoDimensional;
 
 import com.retroeditor.model.ConfigModel;
 import com.retroeditor.model.EditorTheme;
+import com.retroeditor.service.BracketMatchService;
 import com.retroeditor.service.ExternalFileChangeService;
 import com.retroeditor.service.SymbolBreadcrumbService;
 import com.retroeditor.service.UserActionMonitor;
@@ -80,6 +81,8 @@ public class FXUtils {
     private static final String TAB_PROP_MARKDOWN_VIEW = "editor.markdownView";
     private static final String TAB_PROP_MARKDOWN_PREVIEW = "editor.markdownPreviewVisible";
     private static final String TAB_PROP_DISK_FINGERPRINT = "editor.diskFingerprint";
+    /** El formato (codificacion o fin de linea) cambio y falta guardarlo. */
+    private static final String TAB_PROP_FORMAT_CHANGED = "editor.formatChanged";
     private static final String TAB_PROP_MINIMAP = "editor.minimap";
     private static final String TAB_PROP_PREVIEW = "editor.preview";
     private static final String TAB_PROP_CONTEXT_MENU = "editor.tabContextMenu";
@@ -780,7 +783,7 @@ public class FXUtils {
                 if (area.getText().length() != baseLength.get()) return;
                 int cp = area.getCaretPosition();
                 String text = area.getText();
-                int[] pair = findMatchingBracket(text, cp);
+                int[] pair = BracketMatchService.findMatchingBracket(text, cp);
                 String word = extractWordAtCaretStatic(text, cp);
                 boolean sameWord = word == null ? lastHighlightWord[0] == null : word.equals(lastHighlightWord[0]);
                 boolean samePair = pair == null
@@ -873,6 +876,7 @@ public class FXUtils {
         applyEditorThemeToNewCodeArea(codeArea);
         attachCodeAreaDoubleClickHandler(codeArea);
         MultiCursorManager.attach(codeArea);
+        MultiSelection.install(codeArea);
         TabIndentKeys.install(codeArea, () -> baseTitleOf(tab));
         attachProfessionalEditingKeys(codeArea);
 
@@ -930,6 +934,7 @@ public class FXUtils {
         attachCodeAreaDoubleClickHandler(codeArea);
         attachViewportPreservation(codeArea);
         MultiCursorManager.attach(codeArea);
+        MultiSelection.install(codeArea);
         TabIndentKeys.install(codeArea, () -> baseTitleOf(tab));
         codeArea.setStyleSpans(0, highlightingFor(syntaxHighlighter, tab, initialText, title));
         codeArea.multiPlainChanges()
@@ -1087,6 +1092,7 @@ public class FXUtils {
 
         tab.getProperties().put(TAB_PROP_BASE_TITLE, normalizedTitle);
         tab.getProperties().put(TAB_PROP_BASE_TEXT, normalizedText);
+        tab.getProperties().remove(TAB_PROP_FORMAT_CHANGED);
         recordDiskFingerprint(tab, normalizedText);
         tab.setText(normalizedTitle);
         Object preview = tab.getProperties().get(TAB_PROP_MARKDOWN_VIEW);
@@ -1129,8 +1135,19 @@ public class FXUtils {
         String baseText = baseTextObj instanceof String ? (String) baseTextObj : "";
         String currentText = codeArea.getText() != null ? codeArea.getText() : "";
 
-        boolean dirty = !currentText.equals(baseText);
+        boolean dirty = !currentText.equals(baseText)
+            || Boolean.TRUE.equals(tab.getProperties().get(TAB_PROP_FORMAT_CHANGED));
         tab.setText(dirty ? baseTitle + "*" : baseTitle);
+    }
+
+    /**
+     * Marca la pestana como modificada porque cambio su codificacion o su fin
+     * de linea: el fichero tiene que guardarse aunque el texto sea el mismo.
+     */
+    public void markFormatChanged(Tab tab) {
+        if (tab == null) return;
+        tab.getProperties().put(TAB_PROP_FORMAT_CHANGED, Boolean.TRUE);
+        updateTabDirtyIndicator(tab, getCodeArea(tab));
     }
 
     /**
@@ -2742,6 +2759,8 @@ public class FXUtils {
     /** Aplica los atajos estándar de edición de línea y el auto-cierre de pares. */
     private void attachProfessionalEditingKeys(CodeArea codeArea) {
         codeArea.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            // Ya lo gestionaron el multicursor o las selecciones multiples.
+            if (event.isConsumed()) return;
             boolean ctrlLike = event.isControlDown() || event.isMetaDown();
             KeyCode code = event.getCode();
 
@@ -2924,39 +2943,6 @@ public class FXUtils {
         return builder.create();
     }
 
-    private static int[] findMatchingBracket(String text, int caret) {
-        if (text == null || text.isEmpty()) return null;
-        int n = text.length();
-        int idx = -1;
-        char at = caret >= 0 && caret < n ? text.charAt(caret) : '\0';
-        char prev = caret > 0 && caret - 1 < n ? text.charAt(caret - 1) : '\0';
-        if (isOpenBracket(prev) || isCloseBracket(prev)) {
-            idx = caret - 1;
-        } else if (isOpenBracket(at) || isCloseBracket(at)) {
-            idx = caret;
-        }
-        if (idx < 0) return null;
-        char ch = text.charAt(idx);
-        if (isOpenBracket(ch)) {
-            char close = closingOf(ch);
-            int depth = 1;
-            for (int i = idx + 1; i < n; i++) {
-                char c = text.charAt(i);
-                if (c == ch) depth++;
-                else if (c == close && --depth == 0) return new int[] { idx, i };
-            }
-            return null;
-        }
-        char open = openingOf(ch);
-        int depth = 1;
-        for (int i = idx - 1; i >= 0; i--) {
-            char c = text.charAt(i);
-            if (c == ch) depth++;
-            else if (c == open && --depth == 0) return new int[] { i, idx };
-        }
-        return null;
-    }
-
     private static boolean isOpenBracket(char c) {
         return c == '(' || c == '[' || c == '{';
     }
@@ -2970,15 +2956,6 @@ public class FXUtils {
             case '(': return ')';
             case '[': return ']';
             case '{': return '}';
-            default: return c;
-        }
-    }
-
-    private static char openingOf(char c) {
-        switch (c) {
-            case ')': return '(';
-            case ']': return '[';
-            case '}': return '{';
             default: return c;
         }
     }

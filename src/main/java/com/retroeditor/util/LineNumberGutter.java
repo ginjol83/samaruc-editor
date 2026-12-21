@@ -101,7 +101,9 @@ public final class LineNumberGutter {
         area.getProperties().put(ARGS_KEY, new Args(showLineNumbers, Set.copyOf(errors), Set.copyOf(warnings)));
         Object storedDebug = area.getProperties().get(DEBUG_KEY);
         DebugMarkers debug = storedDebug instanceof DebugMarkers d ? d : null;
-        boolean hasMarkers = !errors.isEmpty() || !warnings.isEmpty() || debug != null;
+        com.retroeditor.service.LineBookmarks bookmarks = EditorBookmarks.of(area)
+                .filter(b -> !b.isEmpty()).orElse(null);
+        boolean hasMarkers = !errors.isEmpty() || !warnings.isEmpty() || debug != null || bookmarks != null;
 
         if (!showLineNumbers && !hasMarkers) {
             area.setParagraphGraphicFactory(null);
@@ -137,7 +139,7 @@ public final class LineNumberGutter {
             DiagnosticMessages.messageFor(area, line)
                     .ifPresent(message -> marker.setTooltip(DiagnosticMessages.tooltip(message)));
 
-            if (debug == null && lineNumberNode == null) {
+            if (debug == null && lineNumberNode == null && bookmarks == null) {
                 return marker;
             }
 
@@ -158,6 +160,15 @@ public final class LineNumberGutter {
                     event.consume();
                 });
                 gutter.setCursor(javafx.scene.Cursor.HAND);
+            }
+            if (bookmarks != null) {
+                // Hueco en todas las lineas para que el texto no se mueva.
+                Region bookmark = new Region();
+                bookmark.getStyleClass().add("bookmark-gutter-marker");
+                if (bookmarks.contains(paragraphIndex)) {
+                    bookmark.getStyleClass().add("bookmark-gutter-set");
+                }
+                gutter.getChildren().add(bookmark);
             }
             gutter.getChildren().add(marker);
             if (lineNumberNode != null) {
