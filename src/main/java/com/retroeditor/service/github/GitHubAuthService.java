@@ -106,7 +106,7 @@ public class GitHubAuthService {
      */
     public AuthResult validate(String token) throws IOException, InterruptedException {
         if (token == null || token.isBlank()) {
-            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > Integraciones.");
         }
 
         HttpRequest request = HttpRequest.newBuilder(URI.create(apiBase + "/user"))
@@ -120,7 +120,7 @@ public class GitHubAuthService {
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() == 401) {
-            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > Integraciones.");
         }
         if (response.statusCode() == 403) {
             throw new RateLimitException("github.error.rateLimit", "Límite de peticiones a GitHub alcanzado. Vuelve a intentarlo más tarde.");

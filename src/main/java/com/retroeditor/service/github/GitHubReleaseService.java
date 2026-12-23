@@ -74,7 +74,7 @@ public class GitHubReleaseService {
             throws IOException, InterruptedException {
 
         if (token == null || token.isBlank()) {
-            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > Integraciones.");
         }
         if (owner == null || owner.isBlank() || repo == null || repo.isBlank()) {
             throw new LocalizedIOException("github.error.noRemote", "No se pudo determinar el repositorio remoto (propietario/repositorio).");
@@ -104,7 +104,7 @@ public class GitHubReleaseService {
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() == 401) {
-            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > Integraciones.");
         }
         if (response.statusCode() == 404) {
             throw new LocalizedIOException("github.error.repoNotFound.release", "No se encontró el repositorio {0}/{1} (HTTP 404). Comprueba que lo hayas publicado con ''Compartir proyecto''.", owner, repo);
@@ -157,7 +157,7 @@ public class GitHubReleaseService {
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() == 401) {
-            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > Integraciones.");
         }
         if (response.statusCode() == 422) {
             throw new LocalizedIOException("github.error.assetRejected", "GitHub rechazó el artefacto {0}: ya existe uno con ese nombre en la release (HTTP 422).", asset.getFileName());

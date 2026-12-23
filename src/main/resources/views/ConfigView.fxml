@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.layout.VBox?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
@@ -16,473 +15,337 @@
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.Spinner?>
-<BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.retroeditor.controller.config.ConfigController" prefWidth="760" prefHeight="640" style="-fx-padding: 14;">
+<BorderPane xmlns:fx="http://javafx.com/fxml" fx:controller="com.retroeditor.controller.config.ConfigController" prefWidth="780" prefHeight="680" style="-fx-padding: 14;">
+    <top>
+        <Label fx:id="lblTituloConfig" text="Configuración" BorderPane.alignment="CENTER" style="-fx-padding: 0 0 10 0;" />
+    </top>
     <center>
-        <ScrollPane fitToWidth="true" fitToHeight="false" pannable="true" hbarPolicy="NEVER" vbarPolicy="ALWAYS">
-            <content>
-                <VBox spacing="12" alignment="TOP_CENTER" style="-fx-padding: 12;">
-                    <Label fx:id="lblTituloConfig" text="Configuración" />
-                    <TabPane fx:id="tabPaneConfig" minWidth="400" minHeight="320" prefWidth="700" prefHeight="520" VBox.vgrow="ALWAYS">
-        <Tab fx:id="tabIdioma" text="Idioma">
-            <AnchorPane>
-                <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;" AnchorPane.topAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0">
-                    <Label fx:id="lblIdioma" text="Selecciona el idioma de la interfaz:" />
-                    <ComboBox fx:id="comboIdioma" prefWidth="220" />
-                    <Label fx:id="lblReadmeLanguage" text="Idioma del README de proyectos nuevos:" />
-                    <ComboBox fx:id="comboReadmeLanguage" prefWidth="220" />
-                    <HBox spacing="8" alignment="CENTER_LEFT">
-                        <Button fx:id="btnGuardarIdioma" text="Guardar" onAction="#onSaveLanguage" prefWidth="170" />
-                    </HBox>
-                    
-                    <Label fx:id="lblMarketplaceIdiomas" text="Marketplace de Idiomas:" style="-fx-font-weight: bold; -fx-padding: 10 0 0 0;" />
-                    <HBox spacing="12" alignment="TOP_LEFT">
-                        <ListView fx:id="lstMarketplaceIdiomas" prefWidth="360" prefHeight="180" />
-                        <VBox spacing="6">
-                            <Button fx:id="btnRefreshIdiomas" text="Actualizar Lista" onAction="#onRefreshMarketplaceIdiomas" prefWidth="140" />
-                            <Button fx:id="btnInstallIdioma" text="Instalar Idioma" onAction="#onInstallMarketplaceIdioma" prefWidth="140" />
-                            <ProgressIndicator fx:id="progressIdiomas" prefWidth="20" prefHeight="20" visible="false" managed="false" />
-                        </VBox>
-                    </HBox>
-                    <Label fx:id="lblMarketplaceIdiomasInfo" text="Selecciona un idioma para ver detalles." wrapText="true" />
-                </VBox>
-            </AnchorPane>
-        </Tab>
-        <Tab fx:id="tabAppearance" text="Apariencia">
-            <AnchorPane>
-                <ScrollPane fx:id="scrollAppearance" fitToWidth="true" vbarPolicy="AS_NEEDED" hbarPolicy="NEVER"
-                    AnchorPane.topAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.bottomAnchor="0.0">
-                    <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;" AnchorPane.topAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0">
-                        <Label fx:id="lblThemeMode" text="Modo:" />
-                    <HBox spacing="8" alignment="CENTER_LEFT">
-                        <ComboBox fx:id="comboThemeMode" prefWidth="290" />
-                        <Button fx:id="btnDuplicateTheme" text="Duplicar" onAction="#onDuplicateTheme" />
-                        <Button fx:id="btnDeleteTheme" text="Eliminar" onAction="#onDeleteTheme" />
-                        <Button fx:id="btnResetTheme" text="Restablecer" onAction="#onResetTheme" />
-                    </HBox>
-                    <Label fx:id="lblThemeName" text="Nombre del modo:" />
-                    <TextField fx:id="txtThemeName" prefWidth="290" editable="false" />
-                    <Label fx:id="lblThemeFont" text="Fuente del editor:" />
-                    <HBox spacing="8" alignment="CENTER_LEFT">
-                        <ComboBox fx:id="comboFontFamily" prefWidth="340" editable="true" />
-                        <Label fx:id="lblThemeFontSize" text="Tamaño:" />
-                        <Spinner fx:id="spFontSize" prefWidth="120" />
-                    </HBox>
-                    <HBox spacing="8" alignment="CENTER_LEFT">
-                        <CheckBox fx:id="chkLineNumberAuto" selected="true" text="Automático (tamaño - 1)" />
-                        <Spinner fx:id="spLineNumberSize" prefWidth="120" />
-                    </HBox>
-                    <VBox fx:id="vboxThemeColors" spacing="8" />
-                    <Label fx:id="lblThemePreview" text="Vista previa:" />
-                    <VBox fx:id="vboxThemePreview" spacing="8" />
-                    <Separator />
-                    <Label fx:id="lblTerminalShell" text="Shell del terminal:" />
-                    <ComboBox fx:id="comboTerminalShell" prefWidth="260" />
-                    <CheckBox fx:id="chkEnableLogs" text="Habilitar guardado de logs en archivo (samaruc.log)" />
-                    <CheckBox fx:id="chkShowHomeOnStartup" text="Mostrar página de inicio al arrancar" />
-                    <CheckBox fx:id="chkCheckUpdatesOnStartup" selected="true" text="Buscar actualizaciones al iniciar" />
-                    <CheckBox fx:id="chkSyntaxCheckOnSave" selected="true" text="Comprobar errores de sintaxis al guardar (GCC)" />
-                    <CheckBox fx:id="chkShowLineNumbers" selected="true" text="Mostrar números de línea" />
-                    <CheckBox fx:id="chkShowMinimap" selected="true" text="Mostrar minimapa" />
-                    <CheckBox fx:id="chkWrapLines" text="Ajustar líneas al ancho del editor" />
-                    <CheckBox fx:id="chkIndentGuides" selected="true" text="Mostrar guías de sangría" />
-                    <CheckBox fx:id="chkShowWhitespace" text="Mostrar espacios en blanco" />
-                    <CheckBox fx:id="chkHighlightOccurrences" selected="true" text="Resaltar las apariciones de la palabra del cursor" />
-                    <HBox spacing="8" alignment="CENTER_LEFT">
-                        <Label fx:id="lblColumnRuler" text="Regla en la columna (0 = sin regla):" />
-                        <Spinner fx:id="spColumnRuler" prefWidth="120" editable="true" />
-                    </HBox>
-                    <CheckBox fx:id="chkTrimTrailingWhitespace" text="Al guardar, quitar los espacios del final de las líneas" />
-                    <CheckBox fx:id="chkInsertFinalNewline" text="Al guardar, terminar el archivo con un salto de línea" />
-                    <HBox spacing="8" alignment="CENTER_LEFT">
-                        <Label fx:id="lblEditorZoom" text="Zoom del editor:" />
-                        <Spinner fx:id="spEditorZoom" prefWidth="120" editable="true" />
-                    </HBox>
-                    <HBox spacing="8" alignment="CENTER_LEFT">
-                        <Button fx:id="btnGuardarAppearance" text="Guardar cambios" onAction="#onSaveEditorAppearance" prefWidth="170" />
-                    </HBox>
+        <TabPane fx:id="tabPaneConfig" tabClosingPolicy="UNAVAILABLE">
+            <Tab fx:id="tabGeneral" text="General">
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED">
+                    <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;">
+                        <Label fx:id="lblIdioma" text="Selecciona el idioma de la interfaz:" />
+                        <ComboBox fx:id="comboIdioma" prefWidth="220" />
+                        <Label fx:id="lblReadmeLanguage" text="Idioma del README de proyectos nuevos:" />
+                        <ComboBox fx:id="comboReadmeLanguage" prefWidth="220" />
+                        <Separator />
+                        <Label fx:id="lblTerminalShell" text="Shell del terminal:" />
+                        <ComboBox fx:id="comboTerminalShell" prefWidth="260" />
+                        <Separator />
+                        <CheckBox fx:id="chkShowHomeOnStartup" text="Mostrar página de inicio al arrancar" />
+                        <CheckBox fx:id="chkCheckUpdatesOnStartup" selected="true" text="Buscar actualizaciones al iniciar" />
+                        <CheckBox fx:id="chkEnableLogs" text="Habilitar guardado de logs en archivo (samaruc.log)" />
                     </VBox>
                 </ScrollPane>
-            </AnchorPane>
-        </Tab>
-        <Tab fx:id="tabCompilador" text="Compilador">
-            <AnchorPane>
-            <BorderPane style="-fx-padding: 14;" AnchorPane.topAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.bottomAnchor="0.0">
-                <top>
-                    <VBox spacing="12" alignment="TOP_LEFT">
+            </Tab>
+            <Tab fx:id="tabAppearance" text="Apariencia">
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED">
+                    <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;">
+                        <Label fx:id="lblThemeMode" text="Modo:" />
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <ComboBox fx:id="comboThemeMode" prefWidth="290" />
+                            <Button fx:id="btnDuplicateTheme" text="Duplicar" onAction="#onDuplicateTheme" />
+                            <Button fx:id="btnDeleteTheme" text="Eliminar" onAction="#onDeleteTheme" />
+                            <Button fx:id="btnResetTheme" text="Restablecer" onAction="#onResetTheme" />
+                        </HBox>
+                        <Label fx:id="lblThemeName" text="Nombre del modo:" />
+                        <TextField fx:id="txtThemeName" prefWidth="290" editable="false" />
+                        <Label fx:id="lblThemeFont" text="Fuente del editor:" />
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <ComboBox fx:id="comboFontFamily" prefWidth="340" editable="true" />
+                            <Label fx:id="lblThemeFontSize" text="Tamaño:" />
+                            <Spinner fx:id="spFontSize" prefWidth="120" />
+                        </HBox>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <CheckBox fx:id="chkLineNumberAuto" selected="true" text="Automático (tamaño - 1)" />
+                            <Spinner fx:id="spLineNumberSize" prefWidth="120" />
+                        </HBox>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label fx:id="lblEditorZoom" text="Zoom del editor:" />
+                            <Spinner fx:id="spEditorZoom" prefWidth="120" editable="true" />
+                        </HBox>
+                        <VBox fx:id="vboxThemeColors" spacing="8" />
+                        <Label fx:id="lblThemePreview" text="Vista previa:" />
+                        <VBox fx:id="vboxThemePreview" spacing="8" />
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            <Tab fx:id="tabEditor" text="Editor">
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED">
+                    <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;">
+                        <CheckBox fx:id="chkShowLineNumbers" selected="true" text="Mostrar números de línea" />
+                        <CheckBox fx:id="chkShowMinimap" selected="true" text="Mostrar minimapa" />
+                        <CheckBox fx:id="chkWrapLines" text="Ajustar líneas al ancho del editor" />
+                        <CheckBox fx:id="chkIndentGuides" selected="true" text="Mostrar guías de sangría" />
+                        <CheckBox fx:id="chkShowWhitespace" text="Mostrar espacios en blanco" />
+                        <CheckBox fx:id="chkHighlightOccurrences" selected="true" text="Resaltar las apariciones de la palabra del cursor" />
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label fx:id="lblColumnRuler" text="Regla en la columna (0 = sin regla):" />
+                            <Spinner fx:id="spColumnRuler" prefWidth="120" editable="true" />
+                        </HBox>
+                        <Separator />
+                        <CheckBox fx:id="chkSyntaxCheckOnSave" selected="true" text="Comprobar errores de sintaxis al guardar (GCC)" />
+                        <CheckBox fx:id="chkTrimTrailingWhitespace" text="Al guardar, quitar los espacios del final de las líneas" />
+                        <CheckBox fx:id="chkInsertFinalNewline" text="Al guardar, terminar el archivo con un salto de línea" />
+                    </VBox>
+                </ScrollPane>
+            </Tab>
+            <Tab fx:id="tabCompilador" text="Compilador">
+                <BorderPane style="-fx-padding: 14;">
+                    <top>
                         <HBox spacing="10" alignment="CENTER_LEFT">
                             <Label fx:id="lblCompilador" text="Selecciona el compilador:" />
                             <ComboBox fx:id="comboCompilador" prefWidth="260" />
                         </HBox>
-                        <TextField fx:id="txtCompilador" visible="false" managed="false" />
-                    </VBox>
-                </top>
-                <center>
-                <TabPane fx:id="tabPaneCompilerOptions" prefWidth="620" minHeight="320" prefHeight="380" tabClosingPolicy="UNAVAILABLE">
-                    <Tab fx:id="tabCompilerGbdk" text="GBDK">
-                        <ScrollPane fitToWidth="true" fitToHeight="false" prefHeight="340" hbarPolicy="NEVER" vbarPolicy="ALWAYS">
-                        <content>
-                        <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
-                            <Label fx:id="lblGbdkBundled" wrapText="true" text="GBDK se incluye con Samaruc (libs/devkits/gbdk/bin)" />
-                            <Label fx:id="lblGbdkOpts" text="Opciones de optimización GBDK:" />
+                    </top>
+                    <center>
+                        <TabPane fx:id="tabPaneCompilerOptions" tabClosingPolicy="UNAVAILABLE" BorderPane.alignment="TOP_LEFT" style="-fx-padding: 10 0 0 0;">
+                            <Tab fx:id="tabCompilerGbdk" text="GBDK">
+                                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED">
+                                    <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;">
+                                        <Label fx:id="lblGbdkBundled" wrapText="true" text="GBDK se incluye con Samaruc (libs/devkits/gbdk/bin)" />
+                                        <Label fx:id="lblGbdkOpts" text="Opciones de optimización GBDK:" />
+                                        <HBox spacing="6" alignment="CENTER_LEFT">
+                                            <Label fx:id="lblGbdkOptLevel" text="Nivel de optimización:" />
+                                            <ComboBox fx:id="comboGbdkOptLevel" prefWidth="100" />
+                                        </HBox>
+                                        <CheckBox fx:id="chkGbdkOptSpeed" text="-Wf--opt-code-speed  (optimizar para velocidad)" />
+                                        <CheckBox fx:id="chkGbdkOptSize"  text="-Wf--opt-code-size   (optimizar para tamaño)" />
+                                        <CheckBox fx:id="chkGbdkUseLcc" text="Compilar con lcc de GBDK en lugar del driver de Samaruc" />
+                                        <Label fx:id="lblGbdkDefines" text="Defines (-D), separados por coma o espacio:" />
+                                        <TextField fx:id="txtGbdkDefines" prefWidth="420" promptText="DEBUG, USE_FAST_IRQ" />
+                                        <Label fx:id="lblGbdkIncludes" text="Includes (-I), separados por ; o coma:" />
+                                        <TextField fx:id="txtGbdkIncludes" prefWidth="420" promptText="include; libs/include" />
+                                        <Label fx:id="lblGbdkExtraArgs" text="Argumentos extra GBDK:" />
+                                        <TextField fx:id="txtGbdkExtraArgs" prefWidth="420" promptText="--max-allocs-per-node 30000" />
+                                    </VBox>
+                                </ScrollPane>
+                            </Tab>
+                            <Tab fx:id="tabCompilerZ88dk" text="Z88DK">
+                                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED">
+                                    <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;">
+                                        <Label fx:id="lblZ88dkBundled" wrapText="true" text="Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)" />
+                                        <Label fx:id="lblZ88dkBin" text="Ruta del bin de Z88DK:" />
+                                        <HBox spacing="6" alignment="CENTER_LEFT">
+                                            <TextField fx:id="txtZ88dkBin" prefWidth="360" promptText="/ruta/a/Z88DK/bin" />
+                                            <Button fx:id="btnSeleccionarZ88dkBin" text="..." onAction="#onSeleccionarZ88dkBin" />
+                                        </HBox>
+                                        <Label fx:id="lblZ88dkBinMixed" wrapText="true" visible="false" managed="false" text="Hay rutas distintas según la plataforma. Si cambias esta, se usará en todas." />
+                                        <Separator />
+                                        <HBox spacing="6" alignment="CENTER_LEFT">
+                                            <Label fx:id="lblZ88dkPlatform" text="Opciones de la plataforma:" />
+                                            <ComboBox fx:id="comboZ88dkPlatform" prefWidth="180" />
+                                        </HBox>
+                                        <VBox fx:id="boxZ88dkOptions" spacing="10">
+                                            <HBox spacing="6" alignment="CENTER_LEFT">
+                                                <Label fx:id="lblZ88dkClib" text="Opción -clib:" />
+                                                <ComboBox fx:id="comboZ88dkClib" prefWidth="120" />
+                                            </HBox>
+                                            <CheckBox fx:id="chkZ88dkCrtOrgCode" mnemonicParsing="false" text="Usar -pragma-define:CRT_ORG_CODE=32768" />
+                                            <HBox spacing="6" alignment="CENTER_LEFT">
+                                                <Label fx:id="lblZ88dkTarget" text="Target Z88DK:" />
+                                                <TextField fx:id="txtZ88dkTarget" prefWidth="120" />
+                                            </HBox>
+                                            <CheckBox fx:id="chkZ88dkCreateApp" text="Usar -create-app" />
+                                            <Label fx:id="lblZ88dkDefines" text="Defines (-D), separados por coma o espacio:" />
+                                            <TextField fx:id="txtZ88dkDefines" prefWidth="420" promptText="DEBUG" />
+                                            <Label fx:id="lblZ88dkIncludes" text="Includes (-I), separados por ; o coma:" />
+                                            <TextField fx:id="txtZ88dkIncludes" prefWidth="420" promptText="include; libs/include" />
+                                            <Label fx:id="lblZ88dkExtraArgs" text="Argumentos extra Z88DK:" />
+                                            <TextField fx:id="txtZ88dkExtraArgs" prefWidth="420" promptText="-SO3 --max-allocs-per-node 50000" />
+                                        </VBox>
+                                    </VBox>
+                                </ScrollPane>
+                            </Tab>
+                            <Tab fx:id="tabCompilerGcc" text="C normal (gcc)">
+                                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED">
+                                    <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;">
+                                        <Label fx:id="lblGccBin" text="Ruta del bin de GCC (opcional):" />
+                                        <HBox spacing="6" alignment="CENTER_LEFT">
+                                            <TextField fx:id="txtGccBin" prefWidth="220" promptText="/ruta/a/gcc/bin (vacío = usar el PATH)" />
+                                            <Button fx:id="btnSeleccionarGccBin" text="..." onAction="#onSeleccionarGccBin" />
+                                        </HBox>
+                                        <Label fx:id="lblGccOpts" text="Opciones de compilación GCC:" />
+                                        <HBox spacing="6" alignment="CENTER_LEFT">
+                                            <Label fx:id="lblGccOptLevel" text="Nivel de optimización:" />
+                                            <ComboBox fx:id="comboGccOptLevel" prefWidth="100" />
+                                        </HBox>
+                                        <Label fx:id="lblGccDefines" text="Defines (-D), separados por coma o espacio:" />
+                                        <TextField fx:id="txtGccDefines" prefWidth="420" promptText="DEBUG, MY_FLAG" />
+                                        <Label fx:id="lblGccIncludes" text="Includes (-I), separados por ; o coma:" />
+                                        <TextField fx:id="txtGccIncludes" prefWidth="420" promptText="include; libs/include" />
+                                        <Label fx:id="lblGccExtraArgs" text="Argumentos extra GCC:" />
+                                        <TextField fx:id="txtGccExtraArgs" prefWidth="420" promptText="-Wall -std=c11" />
+                                    </VBox>
+                                </ScrollPane>
+                            </Tab>
+                            <Tab fx:id="tabCompilerCc65" text="CC65 (Atari XE/XL / C64)">
+                                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED">
+                                    <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;">
+                                        <Label fx:id="lblCc65Bin" text="Ruta del bin de CC65:" />
+                                        <HBox spacing="6" alignment="CENTER_LEFT">
+                                            <TextField fx:id="txtCc65Bin" prefWidth="220" promptText="/ruta/a/cc65/bin" />
+                                            <Button fx:id="btnSeleccionarCc65Bin" text="..." onAction="#onSeleccionarCc65Bin" />
+                                        </HBox>
+                                        <Label fx:id="lblCc65Opts" text="Opciones de compilación CC65:" />
+                                        <HBox spacing="6" alignment="CENTER_LEFT">
+                                            <Label fx:id="lblCc65OptLevel" text="Nivel de optimización:" />
+                                            <ComboBox fx:id="comboCc65OptLevel" prefWidth="100" />
+                                        </HBox>
+                                        <Label fx:id="lblCc65Defines" text="Defines (-D), separados por coma o espacio:" />
+                                        <TextField fx:id="txtCc65Defines" prefWidth="420" promptText="DEBUG, ATARI" />
+                                        <Label fx:id="lblCc65Includes" text="Includes (-I), separados por ; o coma:" />
+                                        <TextField fx:id="txtCc65Includes" prefWidth="420" promptText="include; libs/include" />
+                                        <Label fx:id="lblCc65ExtraArgs" text="Argumentos extra CC65:" />
+                                        <TextField fx:id="txtCc65ExtraArgs" prefWidth="420" promptText="-O" />
+                                    </VBox>
+                                </ScrollPane>
+                            </Tab>
+                            <Tab fx:id="tabCompilerMakefile" text="Makefile">
+                                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED">
+                                    <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;">
+                                        <Label fx:id="lblMakeExecutable" text="Ejecutable make (opcional):" />
+                                        <TextField fx:id="txtMakeExecutable" prefWidth="420" promptText="mingw32-make" />
+                                        <Label fx:id="lblMakeBuildTarget" text="Target para compilar (vacío = target por defecto):" />
+                                        <TextField fx:id="txtMakeBuildTarget" prefWidth="420" promptText="all" />
+                                        <Label fx:id="lblMakeRunTarget" text="Target para ejecutar:" />
+                                        <TextField fx:id="txtMakeRunTarget" prefWidth="420" promptText="run" />
+                                        <Label fx:id="lblMakeExtraArgs" text="Argumentos extra para make:" />
+                                        <TextField fx:id="txtMakeExtraArgs" prefWidth="420" promptText="-j4" />
+                                    </VBox>
+                                </ScrollPane>
+                            </Tab>
+                        </TabPane>
+                    </center>
+                    <bottom>
+                        <VBox spacing="8" alignment="TOP_LEFT" style="-fx-padding: 10 0 0 0;">
+                            <CheckBox fx:id="chkProjectDetectAutoApply" text="Autoaplicar perfil detectado al abrir proyecto" onAction="#onProjectDetectionAutoApplyChanged" />
                             <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblGbdkOptLevel" text="Nivel de optimización:" />
-                                <ComboBox fx:id="comboGbdkOptLevel" prefWidth="100" />
+                                <Label fx:id="lblProjectDetectThreshold" text="Umbral de confianza (%):" />
+                                <Spinner fx:id="spProjectDetectThreshold" prefWidth="90" editable="true" />
                             </HBox>
-                            <CheckBox fx:id="chkGbdkOptSpeed" text="-Wf--opt-code-speed  (optimizar para velocidad)" />
-                            <CheckBox fx:id="chkGbdkOptSize"  text="-Wf--opt-code-size   (optimizar para tamaño)" />
-                            <CheckBox fx:id="chkGbdkUseLcc" text="Compilar con lcc de GBDK en lugar del driver de Samaruc" />
-                            <Label fx:id="lblGbdkDefines" text="Defines (-D), separados por coma o espacio:" />
-                            <TextField fx:id="txtGbdkDefines" prefWidth="420" promptText="DEBUG, USE_FAST_IRQ" />
-                            <Label fx:id="lblGbdkIncludes" text="Includes (-I), separados por ; o coma:" />
-                            <TextField fx:id="txtGbdkIncludes" prefWidth="420" promptText="include; libs/include" />
-                            <Label fx:id="lblGbdkExtraArgs" text="Argumentos extra GBDK:" />
-                            <TextField fx:id="txtGbdkExtraArgs" prefWidth="420" promptText="--max-allocs-per-node 30000" />
+                            <Button fx:id="btnGuardarWorkspace" text="Guardar en Workspace (Proyecto)" onAction="#onSaveWorkspace" prefWidth="220" visible="false" managed="false" />
                         </VBox>
-                        </content>
-                        </ScrollPane>
-                    </Tab>
-                    <Tab fx:id="tabCompilerZ88dkSpectrum" text="Z88DK - Spectrum">
-                        <ScrollPane fitToWidth="true" fitToHeight="false" prefHeight="340" hbarPolicy="NEVER" vbarPolicy="ALWAYS">
-                        <content>
-                        <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
-                            <Label fx:id="lblZ88dkSpectrumBundled" wrapText="true" text="Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)" />
-                            <Label fx:id="lblZ88dkSpectrumBin" text="Ruta del bin de Z88DK (Spectrum):" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <TextField fx:id="txtSpectrumBin" prefWidth="220" promptText="/ruta/a/Z88DK/bin" />
-                                <Button fx:id="btnSeleccionarSpectrumBin" text="..." onAction="#onSeleccionarSpectrumBin" />
-                            </HBox>
-                            <Label fx:id="lblZ88dkSpectrumOpts" text="Opciones de compilación Z88DK (Spectrum):" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkSpectrumClib" text="Opción -clib:" />
-                                <ComboBox fx:id="comboZ88dkSpectrumClib" prefWidth="120" />
-                            </HBox>
-                            <CheckBox fx:id="chkZ88dkSpectrumCrtOrgCode" text="Usar -pragma-define:CRT_ORG_CODE=32768" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkSpectrumTarget" text="Target Z88DK:" />
-                                <TextField fx:id="txtZ88dkSpectrumTarget" prefWidth="120" promptText="+zx" />
-                            </HBox>
-                            <CheckBox fx:id="chkZ88dkSpectrumCreateApp" text="Usar -create-app" />
-                            <Label fx:id="lblZ88dkSpectrumDefines" text="Defines (-D), separados por coma o espacio:" />
-                            <TextField fx:id="txtZ88dkSpectrumDefines" prefWidth="420" promptText="DEBUG, USE_ULA" />
-                            <Label fx:id="lblZ88dkSpectrumIncludes" text="Includes (-I), separados por ; o coma:" />
-                            <TextField fx:id="txtZ88dkSpectrumIncludes" prefWidth="420" promptText="include; libs/include" />
-                            <Label fx:id="lblZ88dkSpectrumExtraArgs" text="Argumentos extra Z88DK:" />
-                            <TextField fx:id="txtZ88dkSpectrumExtraArgs" prefWidth="420" promptText="-SO3 --max-allocs-per-node 50000" />
-                        </VBox>
-                        </content>
-                        </ScrollPane>
-                    </Tab>
-                    <Tab fx:id="tabCompilerZ88dkCpc" text="Z88DK - Amstrad CPC">
-                        <ScrollPane fitToWidth="true" fitToHeight="false" prefHeight="340" hbarPolicy="NEVER" vbarPolicy="ALWAYS">
-                        <content>
-                        <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
-                            <Label fx:id="lblZ88dkCpcBundled" wrapText="true" text="Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)" />
-                            <Label fx:id="lblZ88dkCpcBin" text="Ruta del bin de Z88DK (CPC):" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <TextField fx:id="txtCpcBin" prefWidth="220" promptText="/ruta/a/Z88DK/bin" />
-                                <Button fx:id="btnSeleccionarCpcBin" text="..." onAction="#onSeleccionarCpcBin" />
-                            </HBox>
-                            <Label fx:id="lblZ88dkCpcOpts" text="Opciones de compilación Z88DK (CPC):" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkCpcClib" text="Opción -clib:" />
-                                <ComboBox fx:id="comboZ88dkCpcClib" prefWidth="120" />
-                            </HBox>
-                            <CheckBox fx:id="chkZ88dkCpcCrtOrgCode" text="Usar -pragma-define:CRT_ORG_CODE=32768" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkCpcTarget" text="Target Z88DK:" />
-                                <TextField fx:id="txtZ88dkCpcTarget" prefWidth="120" promptText="+cpc" />
-                            </HBox>
-                            <CheckBox fx:id="chkZ88dkCpcCreateApp" text="Usar -create-app" />
-                            <Label fx:id="lblZ88dkCpcDefines" text="Defines (-D), separados por coma o espacio:" />
-                            <TextField fx:id="txtZ88dkCpcDefines" prefWidth="420" promptText="DEBUG, CPC_MODE" />
-                            <Label fx:id="lblZ88dkCpcIncludes" text="Includes (-I), separados por ; o coma:" />
-                            <TextField fx:id="txtZ88dkCpcIncludes" prefWidth="420" promptText="include; libs/include" />
-                            <Label fx:id="lblZ88dkCpcExtraArgs" text="Argumentos extra Z88DK:" />
-                            <TextField fx:id="txtZ88dkCpcExtraArgs" prefWidth="420" promptText="-SO3 --max-allocs-per-node 50000" />
-                        </VBox>
-                        </content>
-                        </ScrollPane>
-                    </Tab>
-                    <Tab fx:id="tabCompilerZ88dkSms" text="Z88DK - Master System">
-                        <ScrollPane fitToWidth="true" fitToHeight="false" prefHeight="340" hbarPolicy="NEVER" vbarPolicy="ALWAYS">
-                        <content>
-                        <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
-                            <Label fx:id="lblZ88dkSmsBundled" wrapText="true" text="Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)" />
-                            <Label fx:id="lblZ88dkSmsBin" text="Ruta del bin de Z88DK (Master System):" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <TextField fx:id="txtSmsBin" prefWidth="220" promptText="/ruta/a/Z88DK/bin" />
-                                <Button fx:id="btnSeleccionarSmsBin" text="..." onAction="#onSeleccionarSmsBin" />
-                            </HBox>
-                            <Label fx:id="lblZ88dkSmsOpts" text="Opciones de compilación Z88DK (Master System):" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkSmsClib" text="Opción -clib:" />
-                                <ComboBox fx:id="comboZ88dkSmsClib" prefWidth="120" />
-                            </HBox>
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkSmsTarget" text="Target Z88DK:" />
-                                <TextField fx:id="txtZ88dkSmsTarget" prefWidth="120" promptText="+sms" />
-                            </HBox>
-                            <CheckBox fx:id="chkZ88dkSmsCreateApp" text="Usar -create-app" />
-                            <Label fx:id="lblZ88dkSmsDefines" text="Defines (-D), separados por coma o espacio:" />
-                            <TextField fx:id="txtZ88dkSmsDefines" prefWidth="420" promptText="DEBUG" />
-                            <Label fx:id="lblZ88dkSmsIncludes" text="Includes (-I), separados por ; o coma:" />
-                            <TextField fx:id="txtZ88dkSmsIncludes" prefWidth="420" promptText="include; libs/include" />
-                            <Label fx:id="lblZ88dkSmsExtraArgs" text="Argumentos extra Z88DK:" />
-                            <TextField fx:id="txtZ88dkSmsExtraArgs" prefWidth="420" promptText="-SO3 --max-allocs-per-node 50000" />
-                        </VBox>
-                        </content>
-                        </ScrollPane>
-                    </Tab>
-                    <Tab fx:id="tabCompilerZ88dkGameGear" text="Z88DK - Game Gear">
-                        <ScrollPane fitToWidth="true" fitToHeight="false" prefHeight="340" hbarPolicy="NEVER" vbarPolicy="ALWAYS">
-                        <content>
-                        <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
-                            <Label fx:id="lblZ88dkGameGearBundled" wrapText="true" text="Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)" />
-                            <Label fx:id="lblZ88dkGameGearBin" text="Ruta del bin de Z88DK (Game Gear):" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <TextField fx:id="txtGgBin" prefWidth="220" promptText="/ruta/a/Z88DK/bin" />
-                                <Button fx:id="btnSeleccionarGgBin" text="..." onAction="#onSeleccionarGgBin" />
-                            </HBox>
-                            <Label fx:id="lblZ88dkGameGearOpts" text="Opciones de compilación Z88DK (Game Gear):" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkGameGearClib" text="Opción -clib:" />
-                                <ComboBox fx:id="comboZ88dkGgClib" prefWidth="120" />
-                            </HBox>
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkGameGearTarget" text="Target Z88DK:" />
-                                <TextField fx:id="txtZ88dkGgTarget" prefWidth="120" promptText="+sms" />
-                            </HBox>
-                            <CheckBox fx:id="chkZ88dkGgCreateApp" text="Usar -create-app" />
-                            <Label fx:id="lblZ88dkGameGearDefines" text="Defines (-D), separados por coma o espacio:" />
-                            <TextField fx:id="txtZ88dkGgDefines" prefWidth="420" promptText="DEBUG" />
-                            <Label fx:id="lblZ88dkGameGearIncludes" text="Includes (-I), separados por ; o coma:" />
-                            <TextField fx:id="txtZ88dkGgIncludes" prefWidth="420" promptText="include; libs/include" />
-                            <Label fx:id="lblZ88dkGameGearExtraArgs" text="Argumentos extra Z88DK:" />
-                            <TextField fx:id="txtZ88dkGgExtraArgs" prefWidth="420" promptText="-SO3 --max-allocs-per-node 50000" />
-                        </VBox>
-                        </content>
-                        </ScrollPane>
-                    </Tab>
-                    <Tab fx:id="tabCompilerZ88dkMsx" text="Z88DK - MSX">
-                        <ScrollPane fitToWidth="true" fitToHeight="false" prefHeight="340" hbarPolicy="NEVER" vbarPolicy="ALWAYS">
-                        <content>
-                        <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
-                            <Label fx:id="lblZ88dkMsxBundled" wrapText="true" text="Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)" />
-                            <Label fx:id="lblZ88dkMsxBin" text="Ruta del bin de Z88DK (MSX):" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <TextField fx:id="txtMsxBin" prefWidth="220" promptText="/ruta/a/Z88DK/bin" />
-                                <Button fx:id="btnSeleccionarMsxBin" text="..." onAction="#onSeleccionarMsxBin" />
-                            </HBox>
-                            <Label fx:id="lblZ88dkMsxOpts" text="Opciones de compilación Z88DK (MSX):" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkMsxClib" text="Opción -clib:" />
-                                <ComboBox fx:id="comboZ88dkMsxClib" prefWidth="120" />
-                            </HBox>
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblZ88dkMsxTarget" text="Target Z88DK:" />
-                                <TextField fx:id="txtZ88dkMsxTarget" prefWidth="120" promptText="+msx" />
-                            </HBox>
-                            <CheckBox fx:id="chkZ88dkMsxCreateApp" text="Usar -create-app" />
-                            <Label fx:id="lblZ88dkMsxDefines" text="Defines (-D), separados por coma o espacio:" />
-                            <TextField fx:id="txtZ88dkMsxDefines" prefWidth="420" promptText="DEBUG" />
-                            <Label fx:id="lblZ88dkMsxIncludes" text="Includes (-I), separados por ; o coma:" />
-                            <TextField fx:id="txtZ88dkMsxIncludes" prefWidth="420" promptText="include; libs/include" />
-                            <Label fx:id="lblZ88dkMsxExtraArgs" text="Argumentos extra Z88DK:" />
-                            <TextField fx:id="txtZ88dkMsxExtraArgs" prefWidth="420" promptText="-SO3 --max-allocs-per-node 50000" />
-                        </VBox>
-                        </content>
-                        </ScrollPane>
-                    </Tab>
-                    <Tab fx:id="tabCompilerGcc" text="C normal (gcc)">
-                        <ScrollPane fitToWidth="true" fitToHeight="false" prefHeight="340" hbarPolicy="NEVER" vbarPolicy="ALWAYS">
-                        <content>
-                        <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
-                            <Label fx:id="lblGccBin" text="Ruta del bin de GCC (opcional):" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <TextField fx:id="txtGccBin" prefWidth="220" promptText="/ruta/a/gcc/bin (vacío = usar el PATH)" />
-                                <Button fx:id="btnSeleccionarGccBin" text="..." onAction="#onSeleccionarGccBin" />
-                            </HBox>
-                            <Label fx:id="lblGccOpts" text="Opciones de compilación GCC:" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblGccOptLevel" text="Nivel de optimización:" />
-                                <ComboBox fx:id="comboGccOptLevel" prefWidth="100" />
-                            </HBox>
-                            <Label fx:id="lblGccDefines" text="Defines (-D), separados por coma o espacio:" />
-                            <TextField fx:id="txtGccDefines" prefWidth="420" promptText="DEBUG, MY_FLAG" />
-                            <Label fx:id="lblGccIncludes" text="Includes (-I), separados por ; o coma:" />
-                            <TextField fx:id="txtGccIncludes" prefWidth="420" promptText="include; libs/include" />
-                            <Label fx:id="lblGccExtraArgs" text="Argumentos extra GCC:" />
-                            <TextField fx:id="txtGccExtraArgs" prefWidth="420" promptText="-Wall -std=c11" />
-                            <Button fx:id="btnSaveGccOpts" text="Guardar GCC" onAction="#onSaveGccOpts" />
-                        </VBox>
-                        </content>
-                        </ScrollPane>
-                    </Tab>
-                    <Tab fx:id="tabCompilerCc65" text="CC65 (Atari XE/XL / C64)">
-                        <ScrollPane fitToWidth="true" fitToHeight="false" prefHeight="340" hbarPolicy="NEVER" vbarPolicy="ALWAYS">
-                        <content>
-                        <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
-                            <Label fx:id="lblCc65Bin" text="Ruta del bin de CC65:" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <TextField fx:id="txtCc65Bin" prefWidth="220" promptText="/ruta/a/cc65/bin" />
-                                <Button fx:id="btnSeleccionarCc65Bin" text="..." onAction="#onSeleccionarCc65Bin" />
-                            </HBox>
-                            <Label fx:id="lblAltirraBin" text="Ruta del ejecutable de Altirra:" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <TextField fx:id="txtAltirraBin" prefWidth="220" promptText="/ruta/a/altirra64.exe" />
-                                <Button fx:id="btnSeleccionarAltirraBin" text="..." onAction="#onSeleccionarAltirraBin" />
-                            </HBox>
-                            <Label fx:id="lblViceBin" text="Ruta del ejecutable de VICE (C64):" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <TextField fx:id="txtViceBin" prefWidth="220" promptText="/ruta/a/x64sc.exe" />
-                                <Button fx:id="btnSeleccionarViceBin" text="..." onAction="#onSeleccionarViceBin" />
-                            </HBox>
-                            <Label fx:id="lblCc65Opts" text="Opciones de compilación CC65:" />
-                            <HBox spacing="6" alignment="CENTER_LEFT">
-                                <Label fx:id="lblCc65OptLevel" text="Nivel de optimización:" />
-                                <ComboBox fx:id="comboCc65OptLevel" prefWidth="100" />
-                            </HBox>
-                            <Label fx:id="lblCc65Defines" text="Defines (-D), separados por coma o espacio:" />
-                            <TextField fx:id="txtCc65Defines" prefWidth="420" promptText="DEBUG, ATARI" />
-                            <Label fx:id="lblCc65Includes" text="Includes (-I), separados por ; o coma:" />
-                            <TextField fx:id="txtCc65Includes" prefWidth="420" promptText="include; libs/include" />
-                            <Label fx:id="lblCc65ExtraArgs" text="Argumentos extra CC65:" />
-                            <TextField fx:id="txtCc65ExtraArgs" prefWidth="420" promptText="-O" />
-                            <Button fx:id="btnSaveCc65Opts" text="Guardar CC65" onAction="#onSaveCc65Opts" />
-                        </VBox>
-                        </content>
-                        </ScrollPane>
-                    </Tab>
-                    <Tab fx:id="tabCompilerMakefile" text="Makefile">
-                        <ScrollPane fitToWidth="true" fitToHeight="false" prefHeight="340" hbarPolicy="NEVER" vbarPolicy="ALWAYS">
-                        <content>
-                        <VBox spacing="12" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
-                            <Label fx:id="lblMakeExecutable" text="Ejecutable make (opcional):" />
-                            <TextField fx:id="txtMakeExecutable" prefWidth="420" promptText="mingw32-make" />
-                            <Label fx:id="lblMakeBuildTarget" text="Target para compilar (vacío = target por defecto):" />
-                            <TextField fx:id="txtMakeBuildTarget" prefWidth="420" promptText="all" />
-                            <Label fx:id="lblMakeRunTarget" text="Target para ejecutar:" />
-                            <TextField fx:id="txtMakeRunTarget" prefWidth="420" promptText="run" />
-                            <Label fx:id="lblMakeExtraArgs" text="Argumentos extra para make:" />
-                            <TextField fx:id="txtMakeExtraArgs" prefWidth="420" promptText="-j4" />
-                        </VBox>
-                        </content>
-                        </ScrollPane>
-                    </Tab>
-                </TabPane>
-                </center>
-                <bottom>
-                    <VBox spacing="8" alignment="TOP_LEFT" style="-fx-padding: 10 0 0 0;">
-                        <CheckBox fx:id="chkProjectDetectAutoApply" text="Autoaplicar perfil detectado al abrir proyecto" onAction="#onProjectDetectionAutoApplyChanged" />
+                    </bottom>
+                </BorderPane>
+            </Tab>
+            <Tab fx:id="tabEmulators" text="Emuladores">
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED">
+                    <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;">
+                        <Label fx:id="lblEmulatorsIntro" wrapText="true" text="Los emuladores vienen incluidos y se eligen según el compilador. Rellena una ruta solo para usar tu propia copia." />
+                        <Label fx:id="lblAltirraBin" text="Ruta del ejecutable de Altirra:" />
                         <HBox spacing="6" alignment="CENTER_LEFT">
-                            <Label fx:id="lblProjectDetectThreshold" text="Umbral de confianza (%):" />
-                            <Spinner fx:id="spProjectDetectThreshold" prefWidth="90" editable="true" />
+                            <TextField fx:id="txtAltirraBin" prefWidth="220" promptText="/ruta/a/altirra64.exe" />
+                            <Button fx:id="btnSeleccionarAltirraBin" text="..." onAction="#onSeleccionarAltirraBin" />
                         </HBox>
-                        <Button fx:id="btnGuardarCompilador" text="Guardar y aplicar cambios" onAction="#onSaveCompilador" prefWidth="220" />
-                        <Button fx:id="btnGuardarWorkspace" text="Guardar en Workspace (Proyecto)" onAction="#onSaveWorkspace" prefWidth="220" visible="false" managed="false" />
-                        <Label fx:id="lblError" style="-fx-text-fill: #c62828;" wrapText="true" />
-                    </VBox>
-                </bottom>
-            </BorderPane>
-            </AnchorPane>
-        </Tab>
-        <Tab fx:id="tabGitHub" text="GitHub">
-            <AnchorPane>
-                <ScrollPane fitToWidth="true" fitToHeight="false" prefHeight="340" hbarPolicy="NEVER" vbarPolicy="ALWAYS"
-                    AnchorPane.topAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.bottomAnchor="0.0">
-                    <content>
-                    <VBox spacing="12" alignment="TOP_LEFT" style="-fx-padding: 14 0 0 0;">
-                        <Label fx:id="lblGithubToken" text="Token de GitHub (PAT):" />
-                        <PasswordField fx:id="txtGithubToken" prefWidth="420" promptText="ghp_... / github_pat_..." />
-                        <Label fx:id="lblGithubTokenWarning" wrapText="true" text="El token se guarda en el fichero de configuración local con el que Samaruc ya persiste sus ajustes. Solo se envía a api.github.com; nunca se incluye en URLs remotas de git." />
-                        <HBox spacing="8" alignment="CENTER_LEFT">
-                            <Button fx:id="btnVerifyGithub" text="Verificar" onAction="#onVerifyGithub" />
-                            <Button fx:id="btnSaveGithub" text="Guardar" onAction="#onSaveGithub" prefWidth="140" />
-                            <Button fx:id="btnClearGithubToken" text="Borrar token" onAction="#onClearGithubToken" />
+                        <Label fx:id="lblViceBin" text="Ruta del ejecutable de VICE (C64):" />
+                        <HBox spacing="6" alignment="CENTER_LEFT">
+                            <TextField fx:id="txtViceBin" prefWidth="220" promptText="/ruta/a/x64sc.exe" />
+                            <Button fx:id="btnSeleccionarViceBin" text="..." onAction="#onSeleccionarViceBin" />
                         </HBox>
-                        <Label fx:id="lblGithubStatus" wrapText="true" />
-                        <ProgressIndicator fx:id="progressGithubVerify" prefWidth="18" prefHeight="18" visible="false" managed="false" />
                     </VBox>
-                    </content>
                 </ScrollPane>
-            </AnchorPane>
-        </Tab>
-        <Tab fx:id="tabPlugins" text="Plugins">
-            <AnchorPane>
-            <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;" AnchorPane.topAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0">
-                <Label fx:id="lblPluginsInstalled" text="Plugins instalados (carpeta ./plugins):" />
-                <HBox spacing="12" alignment="TOP_LEFT">
-                    <ListView fx:id="lstPlugins" prefWidth="360" prefHeight="180" />
-                    <VBox spacing="6">
-                        <Button fx:id="btnInstallPlugin" text="Instalar..." onAction="#onInstallPlugin" prefWidth="130" />
-                        <Button fx:id="btnEnable" text="Habilitar" onAction="#onEnablePlugin" prefWidth="130" />
-                        <Button fx:id="btnDisable" text="Deshabilitar" onAction="#onDisablePlugin" prefWidth="130" />
-                        <Button fx:id="btnRemovePlugin" text="Eliminar" onAction="#onRemovePlugin" prefWidth="130" />
-                        <Button fx:id="btnOpenFolder" text="Abrir carpeta" onAction="#onOpenPluginsFolder" prefWidth="130" />
-                        <Button fx:id="btnRefreshPlugins" text="Refrescar" onAction="#onRefreshPlugins" prefWidth="130" />
-                        <ProgressIndicator fx:id="progressPluginsReload" prefWidth="20" prefHeight="20" visible="false" managed="false" />
+            </Tab>
+            <Tab fx:id="tabIntegrations" text="Integraciones">
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED">
+                    <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;">
+                        <VBox fx:id="boxGithub" spacing="10">
+                            <Label fx:id="lblGithubSection" text="GitHub" style="-fx-font-weight: bold;" />
+                            <Label fx:id="lblGithubToken" text="Token de GitHub (PAT):" />
+                            <PasswordField fx:id="txtGithubToken" prefWidth="420" promptText="ghp_... / github_pat_..." />
+                            <Label fx:id="lblGithubTokenWarning" wrapText="true" text="El token se guarda en el fichero de configuración local con el que Samaruc ya persiste sus ajustes. Solo se envía a api.github.com; nunca se incluye en URLs remotas de git." />
+                            <HBox spacing="8" alignment="CENTER_LEFT">
+                                <Button fx:id="btnVerifyGithub" text="Verificar" onAction="#onVerifyGithub" />
+                                <Button fx:id="btnClearGithubToken" text="Borrar token" onAction="#onClearGithubToken" />
+                            </HBox>
+                            <Label fx:id="lblGithubStatus" wrapText="true" />
+                            <ProgressIndicator fx:id="progressGithubVerify" prefWidth="18" prefHeight="18" visible="false" managed="false" />
+                        </VBox>
+                        <Separator />
+                        <VBox fx:id="boxAi" spacing="10">
+                            <Label fx:id="lblAiSection" text="Asistente IA" style="-fx-font-weight: bold;" />
+                            <Label fx:id="lblAiIntro" wrapText="true" text="Asistente de código basado en opencode. Las credenciales se gestionan con la CLI de opencode (opencode auth), nunca con Samaruc." />
+                            <Label fx:id="lblAiCliPath" text="Ejecutable de opencode:" />
+                            <HBox spacing="6" alignment="CENTER_LEFT">
+                                <TextField fx:id="txtAiCliPath" prefWidth="360" promptText="(vacío = autodetección en el PATH)" />
+                                <Button fx:id="btnAiSeleccionarBin" text="..." onAction="#onSeleccionarAiBin" prefWidth="40" />
+                            </HBox>
+                            <Label fx:id="lblAiPort" text="Puerto del servidor opencode:" />
+                            <Spinner fx:id="spAiPort" editable="true" prefWidth="140" />
+                            <Label fx:id="lblAiWorkingDir" text="Directorio de trabajo (vacío = proyecto abierto):" />
+                            <HBox spacing="6" alignment="CENTER_LEFT">
+                                <TextField fx:id="txtAiWorkingDir" prefWidth="360" promptText="(vacío = proyecto abierto)" />
+                                <Button fx:id="btnAiSeleccionarDir" text="..." onAction="#onSeleccionarAiDir" prefWidth="40" />
+                            </HBox>
+                            <Separator />
+                            <Label fx:id="lblAiContextTitle" text="Límites del contexto enviado al asistente:" />
+                            <Label fx:id="lblAiMaxContextKb" text="Contexto máximo por fichero (KB):" />
+                            <Spinner fx:id="spAiMaxContextKb" editable="true" prefWidth="140" />
+                            <Label fx:id="lblAiMaxFiles" text="Ficheros máximos por prompt:" />
+                            <Spinner fx:id="spAiMaxFiles" editable="true" prefWidth="140" />
+                            <Label fx:id="lblAiMaxLogLines" text="Líneas de log de compilación por prompt:" />
+                            <Spinner fx:id="spAiMaxLogLines" editable="true" prefWidth="140" />
+                            <Label fx:id="lblAiStatus" wrapText="true" />
+                        </VBox>
                     </VBox>
-                </HBox>
-                <Label fx:id="lblPluginInfo" text="Selecciona un plugin para ver detalles." wrapText="true" />
-
-                <Label fx:id="lblMarketplace" text="Marketplace de plugins (repositorio remoto):" />
-                <HBox spacing="6" alignment="CENTER_LEFT">
-                    <Label fx:id="lblMarketplaceUrl" text="URL del catálogo:" />
-                    <TextField fx:id="txtMarketplaceUrl" prefWidth="360" promptText="https://raw.githubusercontent.com/.../plugins.json" />
-                    <Button fx:id="btnSaveMarketplaceUrl" text="Guardar URL" onAction="#onSaveMarketplaceUrl" />
-                </HBox>
-                <HBox spacing="12" alignment="TOP_LEFT">
-                    <ListView fx:id="lstMarketplacePlugins" prefWidth="360" prefHeight="180" />
-                    <VBox spacing="6">
-                        <Button fx:id="btnMarketplaceRefresh" text="Actualizar" onAction="#onRefreshMarketplace" prefWidth="130" />
-                        <Button fx:id="btnMarketplaceInstall" text="Instalar" onAction="#onInstallMarketplacePlugin" prefWidth="130" />
-                        <ProgressIndicator fx:id="progressMarketplace" prefWidth="20" prefHeight="20" visible="false" managed="false" />
+                </ScrollPane>
+            </Tab>
+            <Tab fx:id="tabExtensions" text="Extensiones">
+                <ScrollPane fitToWidth="true" hbarPolicy="NEVER" vbarPolicy="AS_NEEDED">
+                    <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;">
+                        <Label fx:id="lblPluginsInstalled" text="Plugins instalados (carpeta ./plugins):" />
+                        <HBox spacing="12" alignment="TOP_LEFT">
+                            <ListView fx:id="lstPlugins" prefWidth="360" prefHeight="180" />
+                            <VBox spacing="6">
+                                <Button fx:id="btnInstallPlugin" text="Instalar..." onAction="#onInstallPlugin" prefWidth="130" />
+                                <Button fx:id="btnEnable" text="Habilitar" onAction="#onEnablePlugin" prefWidth="130" />
+                                <Button fx:id="btnDisable" text="Deshabilitar" onAction="#onDisablePlugin" prefWidth="130" />
+                                <Button fx:id="btnRemovePlugin" text="Eliminar" onAction="#onRemovePlugin" prefWidth="130" />
+                                <Button fx:id="btnOpenFolder" text="Abrir carpeta" onAction="#onOpenPluginsFolder" prefWidth="130" />
+                                <Button fx:id="btnRefreshPlugins" text="Refrescar" onAction="#onRefreshPlugins" prefWidth="130" />
+                                <ProgressIndicator fx:id="progressPluginsReload" prefWidth="20" prefHeight="20" visible="false" managed="false" />
+                            </VBox>
+                        </HBox>
+                        <Label fx:id="lblPluginInfo" text="Selecciona un plugin para ver detalles." wrapText="true" />
+                        <Separator />
+                        <Label fx:id="lblMarketplace" text="Marketplace de plugins (repositorio remoto):" />
+                        <HBox spacing="6" alignment="CENTER_LEFT">
+                            <Label fx:id="lblMarketplaceUrl" text="URL del catálogo:" />
+                            <TextField fx:id="txtMarketplaceUrl" prefWidth="360" promptText="https://raw.githubusercontent.com/.../plugins.json" />
+                        </HBox>
+                        <HBox spacing="12" alignment="TOP_LEFT">
+                            <ListView fx:id="lstMarketplacePlugins" prefWidth="360" prefHeight="180" />
+                            <VBox spacing="6">
+                                <Button fx:id="btnMarketplaceRefresh" text="Actualizar" onAction="#onRefreshMarketplace" prefWidth="130" />
+                                <Button fx:id="btnMarketplaceInstall" text="Instalar" onAction="#onInstallMarketplacePlugin" prefWidth="130" />
+                                <ProgressIndicator fx:id="progressMarketplace" prefWidth="20" prefHeight="20" visible="false" managed="false" />
+                            </VBox>
+                        </HBox>
+                        <Label fx:id="lblMarketplaceInfo" text="Selecciona un plugin del marketplace para ver detalles." wrapText="true" />
+                        <Separator />
+                        <Label fx:id="lblMarketplaceIdiomas" text="Marketplace de Idiomas:" style="-fx-font-weight: bold;" />
+                        <HBox spacing="12" alignment="TOP_LEFT">
+                            <ListView fx:id="lstMarketplaceIdiomas" prefWidth="360" prefHeight="180" />
+                            <VBox spacing="6">
+                                <Button fx:id="btnRefreshIdiomas" text="Actualizar Lista" onAction="#onRefreshMarketplaceIdiomas" prefWidth="140" />
+                                <Button fx:id="btnInstallIdioma" text="Instalar Idioma" onAction="#onInstallMarketplaceIdioma" prefWidth="140" />
+                                <ProgressIndicator fx:id="progressIdiomas" prefWidth="20" prefHeight="20" visible="false" managed="false" />
+                            </VBox>
+                        </HBox>
+                        <Label fx:id="lblMarketplaceIdiomasInfo" text="Selecciona un idioma para ver detalles." wrapText="true" />
                     </VBox>
-                </HBox>
-                <Label fx:id="lblMarketplaceInfo" text="Selecciona un plugin del marketplace para ver detalles." wrapText="true" />
-            </VBox>
-            </AnchorPane>
-        </Tab>
-        <Tab fx:id="tabAi" text="Asistente IA">
-            <AnchorPane>
-            <VBox spacing="10" alignment="TOP_LEFT" style="-fx-padding: 14;" AnchorPane.topAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0">
-                <Label fx:id="lblAiIntro" wrapText="true" text="Asistente de código basado en opencode. Las credenciales se gestionan con la CLI de opencode (opencode auth), nunca con Samaruc." />
-                <Separator />
-                <Label fx:id="lblAiCliPath" text="Ejecutable de opencode:" />
-                <HBox spacing="6" alignment="CENTER_LEFT">
-                    <TextField fx:id="txtAiCliPath" prefWidth="360" promptText="(vacío = autodetección en el PATH)" />
-                    <Button fx:id="btnAiSeleccionarBin" text="..." onAction="#onSeleccionarAiBin" prefWidth="40" />
-                </HBox>
-                <Label fx:id="lblAiPort" text="Puerto del servidor opencode:" />
-                <Spinner fx:id="spAiPort" editable="true" prefWidth="140" />
-                <Label fx:id="lblAiWorkingDir" text="Directorio de trabajo (vacío = proyecto abierto):" />
-                <HBox spacing="6" alignment="CENTER_LEFT">
-                    <TextField fx:id="txtAiWorkingDir" prefWidth="360" promptText="(vacío = proyecto abierto)" />
-                    <Button fx:id="btnAiSeleccionarDir" text="..." onAction="#onSeleccionarAiDir" prefWidth="40" />
-                </HBox>
-                <Separator />
-                <Label fx:id="lblAiContextTitle" text="Límites del contexto enviado al asistente:" />
-                <Label fx:id="lblAiMaxContextKb" text="Contexto máximo por fichero (KB):" />
-                <Spinner fx:id="spAiMaxContextKb" editable="true" prefWidth="140" />
-                <Label fx:id="lblAiMaxFiles" text="Ficheros máximos por prompt:" />
-                <Spinner fx:id="spAiMaxFiles" editable="true" prefWidth="140" />
-                <Label fx:id="lblAiMaxLogLines" text="Líneas de log de compilación por prompt:" />
-                <Spinner fx:id="spAiMaxLogLines" editable="true" prefWidth="140" />
-                <HBox spacing="8" alignment="CENTER_LEFT" style="-fx-padding: 8 0 0 0;">
-                    <Button fx:id="btnSaveAi" text="Guardar" onAction="#onSaveAi" prefWidth="170" />
-                    <Label fx:id="lblAiStatus" wrapText="true" />
-                </HBox>
-            </VBox>
-            </AnchorPane>
-        </Tab>
-                    </TabPane>
-                </VBox>
-            </content>
-        </ScrollPane>
+                </ScrollPane>
+            </Tab>
+        </TabPane>
     </center>
     <bottom>
-        <HBox alignment="CENTER_RIGHT" style="-fx-padding: 10 12 0 12;">
-            <Button fx:id="btnCerrarConfig" text="Cerrar" onAction="#onCloseConfig" prefWidth="170" />
-        </HBox>
+        <VBox spacing="8" style="-fx-padding: 10 0 0 0;">
+            <Label fx:id="lblError" style="-fx-text-fill: #c62828;" wrapText="true" />
+            <HBox spacing="8" alignment="CENTER_RIGHT">
+                <Button fx:id="btnAcceptConfig" text="Aceptar" onAction="#onAcceptConfig" defaultButton="true" minWidth="110" />
+                <Button fx:id="btnCancelConfig" text="Cancelar" onAction="#onCancelConfig" cancelButton="true" minWidth="110" />
+                <Button fx:id="btnApplyConfig" text="Aplicar" onAction="#onApplyConfig" minWidth="110" />
+            </HBox>
+        </VBox>
     </bottom>
 </BorderPane>

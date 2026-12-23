@@ -32,7 +32,6 @@ public final class ToolchainLocator {
     private final Path baseDir;
     private final boolean windows;
     private final Predicate<String> pathLookup;
-    private final BuildArtifactService buildArtifactService = new BuildArtifactService();
 
     public ToolchainLocator() {
         this(Path.of(System.getProperty("user.dir")), isWindowsHost(), null);
@@ -196,20 +195,11 @@ public final class ToolchainLocator {
      */
     public String configuredZ88dkBin(ConfigModel configModel, String selectedCompiler) {
         if (isZ88dkCompiler(selectedCompiler)) {
-            String profile = buildArtifactService.normalizeZ88dkProfile(
+            Z88dkPlatform platform = Z88dkPlatform.fromProfile(
                 configModel.getConfigProperty("z88dk_profile", "spectrum"));
-            String profileBinKey = switch (profile) {
-                case "cpc" -> "cpc_bin";
-                case "sms" -> "sms_bin";
-                case "gg" -> "gg_bin";
-                case "msx" -> "msx_bin";
-                default -> null;
-            };
-            if (profileBinKey != null) {
-                String profileBin = configModel.getConfigProperty(profileBinKey, "");
-                if (profileBin != null && !profileBin.isBlank()) {
-                    return profileBin;
-                }
+            String platformBin = configModel.getConfigProperty(platform.binKey(), "");
+            if (platformBin != null && !platformBin.isBlank()) {
+                return platformBin;
             }
         }
         return configModel.getConfigProperty("spectrum_bin", "");

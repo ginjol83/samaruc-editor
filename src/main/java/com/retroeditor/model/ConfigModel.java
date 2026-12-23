@@ -61,10 +61,10 @@ public class ConfigModel {
         Z88DK_CLIB_CLANG_IY
     );
 
-    private static final String COMPILER_GBDK           = "GBDK";
-    private static final String COMPILER_Z88DK          = "z88dk";
-    private static final String COMPILER_GCC            = "gcc";
-    private static final String COMPILER_MAKEFILE       = "Makefile";
+    public static final String COMPILER_GBDK           = "GBDK";
+    public static final String COMPILER_Z88DK          = "z88dk";
+    public static final String COMPILER_GCC            = "gcc";
+    public static final String COMPILER_MAKEFILE       = "Makefile";
     private static final String LEGACY_SPECTRUM         = "Spectrum";
     public static final String Z88DK_PROFILE_SPECTRUM  = "spectrum";
     public static final String Z88DK_PROFILE_CPC       = "cpc";
@@ -1045,7 +1045,8 @@ public class ConfigModel {
         return Z88DK_CLIB_NEW;
     }
 
-    private String normalizeCompilerSelection(String compiler) {
+    /** Compilador que corresponde a un valor guardado, también con los nombres antiguos. */
+    public static String normalizeCompilerSelection(String compiler) {
         if (compiler == null) return COMPILER_GBDK;
 
         String normalized = compiler.trim();

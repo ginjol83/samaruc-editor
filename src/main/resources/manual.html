@@ -127,9 +127,9 @@
     <li>
       <a href="#configuracion-personalizacion">Configuración y personalización</a>
       <ul>
-        <li><a href="#config-idioma">Pestaña Idioma</a></li>
+        <li><a href="#config-idioma">Pestaña General</a></li>
         <li><a href="#config-compilador">Pestaña Compilador</a></li>
-        <li><a href="#config-plugins">Pestaña Plugins</a></li>
+        <li><a href="#config-plugins">Pestaña Extensiones</a></li>
       </ul>
     </li>
     <li><a href="#miscelanea">Miscelánea</a></li>
@@ -195,7 +195,7 @@ mvn javafx:run</code></pre>
   <li><strong>Omitir esta versión</strong>: no vuelve a avisar de esa versión, pero sí de las siguientes.</li>
   <li><strong>Más tarde</strong>: vuelve a avisar en otro arranque.</li>
 </ul>
-<p>La comprobación al iniciar se puede desactivar en <strong>Configuración &gt; Apariencia &gt; Buscar actualizaciones al iniciar</strong>. Al actualizar se conservan la configuración y los proyectos; los cambios hechos a mano dentro de la carpeta de instalación (por ejemplo, la configuración de un emulador incluido) pueden perderse.</p>
+<p>La comprobación al iniciar se puede desactivar en <strong>Configuración &gt; General &gt; Buscar actualizaciones al iniciar</strong>. Al actualizar se conservan la configuración y los proyectos; los cambios hechos a mano dentro de la carpeta de instalación (por ejemplo, la configuración de un emulador incluido) pueden perderse.</p>
 
 <p class="back-to-index"><a href="#indice">↑ Volver al índice</a></p>
 
@@ -464,17 +464,27 @@ mvn javafx:run</code></pre>
   <li>Desde la barra de herramientas: botón de <strong>Configuración</strong>.</li>
 </ol>
 
-<p>Al abrirse la ventana se muestran tres pestañas principales:</p>
+<p>La ventana tiene siete pestañas:</p>
 <ul>
-  <li><strong>Idioma</strong></li>
-  <li><strong>Compilador</strong></li>
-  <li><strong>Plugins</strong></li>
+  <li><strong>General:</strong> idioma, shell del terminal, página de inicio, búsqueda de actualizaciones y registro de errores.</li>
+  <li><strong>Apariencia:</strong> tema, fuente, tamaños, zoom y vista previa.</li>
+  <li><strong>Editor:</strong> números de línea, minimapa, ajuste de línea, guías, regla y lo que se hace al guardar un archivo.</li>
+  <li><strong>Compilador:</strong> compilador activo, opciones de cada uno y detección de perfil.</li>
+  <li><strong>Emuladores:</strong> rutas para usar tu propia copia de Altirra o VICE.</li>
+  <li><strong>Integraciones:</strong> GitHub y asistente IA.</li>
+  <li><strong>Extensiones:</strong> plugins e idiomas, instalados y del marketplace.</li>
 </ul>
 
-<p>En la parte inferior aparece el botón <strong>Cerrar</strong>. Además, la pestaña de compilador incorpora una zona de mensajes donde Samaruc muestra errores de validación y avisos relacionados con la configuración actual.</p>
+<p>Los botones de la parte inferior sirven para todas las pestañas a la vez:</p>
+<ul>
+  <li><strong>Aceptar</strong> (o <code>Intro</code>) guarda los cambios y cierra.</li>
+  <li><strong>Aplicar</strong> guarda los cambios sin cerrar.</li>
+  <li><strong>Cancelar</strong> (o <code>Escape</code>) cierra sin guardar. Si hay cambios, pregunta antes si quieres guardarlos.</li>
+</ul>
+<p>Si algún valor no es válido, Samaruc muestra la pestaña donde está y el mensaje de error encima de los botones.</p>
 
-<h3 id="config-idioma">Pestaña <code>Idioma</code></h3>
-<p>La pestaña <strong>Idioma</strong> agrupa las opciones relacionadas con la localización de la aplicación y la generación automática de documentación inicial para nuevos proyectos.</p>
+<h3 id="config-idioma">Pestaña <code>General</code></h3>
+<p>La pestaña <strong>General</strong> agrupa el idioma de la aplicación y los ajustes de arranque.</p>
 
 <h4>Qué puedes cambiar</h4>
 <p>Dentro de esta sección se muestran dos listas desplegables principales:</p>
@@ -490,44 +500,21 @@ mvn javafx:run</code></pre>
 <ol>
   <li>un selector superior con el compilador o flujo activo,</li>
   <li>un conjunto de subpestañas con opciones específicas,</li>
-  <li>una zona inferior con preferencias de detección automática de perfil y el botón <strong>Guardar configuración</strong>.</li>
+  <li>una zona inferior con las preferencias de detección automática de perfil.</li>
 </ol>
 
 <h4>Selector principal de compilador</h4>
-<p>En la parte superior de la pestaña aparece una lista desplegable con cuatro opciones:</p>
-<ul>
-  <li><strong>GBDK</strong></li>
-  <li><strong>Z88DK - Spectrum</strong></li>
-  <li><strong>Z88DK - Amstrad CPC</strong></li>
-  <li><strong>Makefile</strong></li>
-</ul>
+<p>La lista desplegable de la parte superior elige el compilador y la plataforma: GBDK (Game Boy), Z88DK (Spectrum, CPC, Master System, Game Gear y MSX), CC65 (Atari XE/XL, Commodore 64 y NES), gcc y Makefile.</p>
 
-<p>Este selector no solo cambia la subpestaña visible. También actualiza internamente el perfil activo que Samaruc utilizará para construir el proyecto.</p>
+<p>Al elegir uno se abre la subpestaña con sus opciones. Mirar otra subpestaña no cambia el compilador activo.</p>
 
 <h4>Qué implica cada opción</h4>
 <dl>
   <dt>GBDK</dt><dd>Perfil orientado a proyectos de <strong>Game Boy</strong>. Al seleccionarlo, Samaruc considera este flujo como el principal y asocia internamente la ejecución con el emulador usado para Game Boy.</dd>
-  <dt>Z88DK - Spectrum</dt><dd>Perfil orientado a <strong>ZX Spectrum</strong>. Activa el modo <code>z88dk</code> con perfil <code>spectrum</code>.</dd>
-  <dt>Z88DK - Amstrad CPC</dt><dd>Perfil orientado a <strong>Amstrad CPC</strong>. Activa el modo <code>z88dk</code> con perfil <code>cpc</code>.</dd>
+  <dt>Z88DK (Spectrum)</dt><dd>Perfil orientado a <strong>ZX Spectrum</strong>. Activa el modo <code>z88dk</code> con perfil <code>spectrum</code>.</dd>
+  <dt>Z88DK (CPC)</dt><dd>Perfil orientado a <strong>Amstrad CPC</strong>. Activa el modo <code>z88dk</code> con perfil <code>cpc</code>.</dd>
   <dt>Makefile</dt><dd>Perfil genérico para proyectos que ya tienen su propia automatización de construcción.</dd>
 </dl>
-
-<p>Cambiar el selector superior puede persistir inmediatamente la selección del perfil. Aun así, si has modificado rutas o campos de texto, conviene terminar siempre pulsando <strong>Guardar configuración</strong>.</p>
-
-<h4>Cómo guarda Samaruc la configuración</h4>
-<p>Desde el punto de vista del usuario, hay dos formas de guardado dentro de esta pestaña:</p>
-<ul>
-  <li><strong>guardado inmediato en controles concretos:</strong> algunos desplegables, casillas y botones secundarios guardan al interactuar con ellos.</li>
-  <li><strong>guardado global:</strong> el botón <strong>Guardar configuración</strong> valida el conjunto y deja persistido el perfil activo.</li>
-</ul>
-
-<p>En la práctica, esto significa que puedes ver cambios que ya quedan almacenados incluso antes de pulsar el botón principal. Sin embargo, para evitar inconsistencias, la mejor rutina es:</p>
-<ol>
-  <li>elegir el perfil,</li>
-  <li>completar rutas y opciones,</li>
-  <li>revisar mensajes de error si aparecen,</li>
-  <li>pulsar <strong>Guardar configuración</strong> al final.</li>
-</ol>
 
 <h3>Subpestaña <code>GBDK</code></h3>
 <p>Esta subpestaña reúne la configuración específica para proyectos de Game Boy compilados con <code>GBDK</code>.</p>
@@ -552,7 +539,7 @@ mvn javafx:run</code></pre>
   <li><strong>-Wf--opt-code-size</strong>: orientada a tamaño.</li>
 </ul>
 
-<p>Estas casillas se guardan al pulsarlas. No son excluyentes a nivel de interfaz, así que conviene activarlas con criterio.</p>
+<p>No son excluyentes a nivel de interfaz, así que conviene activarlas con criterio.</p>
 <p>Si estás empezando con un proyecto, una estrategia práctica es usar primero un nivel simple como <code>-O1</code> o <code>-O2</code> y dejar desmarcadas las optimizaciones adicionales hasta tener una compilación estable.</p>
 
 <h4>Campos de texto adicionales</h4>
@@ -562,13 +549,16 @@ mvn javafx:run</code></pre>
   <dt>Argumentos extra GBDK</dt><dd>Parámetros adicionales avanzados que quieras pasar a la toolchain.</dd>
 </dl>
 
-<h3>Subpestaña <code>Z88DK - Spectrum</code></h3>
-<p>Esta subpestaña está pensada para proyectos de <strong>ZX Spectrum</strong> compilados con <code>z88dk</code>.</p>
+<h3>Subpestaña <code>Z88DK</code></h3>
+<p>Esta subpestaña reúne las opciones de <code>z88dk</code> para ZX Spectrum, Amstrad CPC, Master System, Game Gear y MSX.</p>
 <p><strong>Z88DK se distribuye integrado con Samaruc</strong> en la carpeta <code>libs/devkits/z88dk</code>. Si dejas vacío el campo de ruta, Samaruc localiza automáticamente <code>libs/devkits/z88dk/bin</code> junto a la aplicación y compila directamente con <code>zcc</code>. Dispones de un campo de ruta por si prefieres usar una instalación externa de Z88DK: mientras la ruta indicada sea válida, tendrá prioridad sobre la copia integrada.</p>
 
 <h4>Ruta de binarios</h4>
-<p>La parte superior de esta subpestaña está definida por un campo de ruta, botón <code>...</code> y botón <strong>Guardar Z88DK</strong>.</p>
-<p>El campo de ruta es ahora opcional. Si lo dejas vacío, Samaruc usa la distribución de Z88DK integrada (<code>libs/devkits/z88dk/bin</code>). Si indicas una ruta, debe existir y apuntar a la carpeta <code>bin</code> (o a la raíz) de un Z88DK instalado; de lo contrario, el guardado global fallará.</p>
+<p>La ruta es la misma para todas las plataformas. El botón <code>...</code> permite elegir la carpeta.</p>
+<p>El campo de ruta es ahora opcional. Si lo dejas vacío, Samaruc usa la distribución de Z88DK integrada (<code>libs/devkits/z88dk/bin</code>). Si indicas una ruta, debe existir y apuntar a la carpeta <code>bin</code> (o a la raíz) de un Z88DK instalado; de lo contrario, no se podrá guardar.</p>
+
+<h4>Opciones de la plataforma</h4>
+<p>El selector <strong>Opciones de la plataforma</strong> cambia entre las opciones de cada máquina. Cada una guarda las suyas, y puedes editar varias antes de guardar.</p>
 
 <h4>Selector <code>-clib</code></h4>
 <p>La opción <strong><code>-clib</code></strong> permite elegir la variante de biblioteca o runtime que se pasará a <code>z88dk</code>. Las opciones soportadas por la configuración actual son:</p>
@@ -591,7 +581,7 @@ mvn javafx:run</code></pre>
 <p>Úsala cuando tu proyecto o tu esquema de memoria espere ese origen. Si no estás seguro, conviene mantener el valor que usa tu proyecto actualmente.</p>
 
 <h4>Campo <code>Target Z88DK</code></h4>
-<p>Este campo define el target de la plataforma y su valor habitual es <code>+zx</code>. El target debe empezar obligatoriamente por el carácter <code>+</code>. Si no empieza así, Samaruc mostrará un error y no guardará la configuración.</p>
+<p>Este campo define el target de la plataforma: <code>+zx</code> en Spectrum, <code>+cpc</code> en CPC, <code>+sms</code> en Master System y Game Gear, y <code>+msx</code> en MSX. El target debe empezar obligatoriamente por el carácter <code>+</code>. Si no empieza así, Samaruc mostrará un error y no guardará la configuración.</p>
 
 <h4>Casilla <code>-create-app</code></h4>
 <p>La opción <strong>Usar <code>-create-app</code></strong> indica a <code>z88dk</code> que genere la aplicación empaquetada. En la configuración por defecto de Spectrum esta casilla parte activada.</p>
@@ -603,32 +593,8 @@ mvn javafx:run</code></pre>
   <li><strong>Argumentos extra Z88DK</strong> para parámetros avanzados.</li>
 </ul>
 
-<h3>Subpestaña <code>Z88DK - Amstrad CPC</code></h3>
-<p>Esta subpestaña es equivalente a la anterior, pero aplicada al perfil de <strong>Amstrad CPC</strong>.</p>
-
-<h4>Opción <code>-clib</code></h4>
-<p>Usa la misma lista de opciones admitidas que en Spectrum:</p>
-<ul>
-  <li><code>none</code></li>
-  <li><code>default</code></li>
-  <li><code>noclib</code></li>
-  <li><code>ansi</code></li>
-  <li><code>new</code></li>
-  <li><code>sdcc_ix</code></li>
-  <li><code>sdcc_iy</code></li>
-  <li><code>clang_ix</code></li>
-  <li><code>clang_iy</code></li>
-</ul>
-<p>El target <code>+cpc</code> de Z88DK no define la clib <code>new</code>. Samaruc reconduce automáticamente ese valor a <code>default</code> al compilar para CPC (el valor por defecto de este perfil parte como <code>default</code>).</p>
-
-<h4>Casillas <code>CRT_ORG_CODE=32768</code> y <code>-create-app</code></h4>
-<p>En CPC estas opciones también están disponibles. En <code>CRT_ORG_CODE=32768</code> su valor por defecto no coincide con Spectrum: en CPC parte desactivada.</p>
-
-<h4>Campo <code>Target Z88DK</code></h4>
-<p>El valor habitual es <code>+cpc</code> y también aquí el campo debe empezar por <code>+</code> para que la validación sea correcta.</p>
-
-<h4>Campos avanzados</h4>
-<p>Como en Spectrum, dispones de <strong>Defines (-D)</strong>, <strong>Includes (-I)</strong> y <strong>Argumentos extra Z88DK</strong>.</p>
+<h4>Particularidades de Amstrad CPC</h4>
+<p>El target <code>+cpc</code> de Z88DK no define la clib <code>new</code>: Samaruc usa <code>default</code> en su lugar al compilar para CPC. La casilla <code>CRT_ORG_CODE=32768</code> solo existe en Spectrum y CPC, y en CPC parte desactivada.</p>
 
 <h3>Subpestaña <code>Makefile</code></h3>
 <p>La opción <strong>Makefile</strong> está pensada para proyectos con un flujo de construcción propio.</p>
@@ -672,20 +638,20 @@ mvn javafx:run</code></pre>
   <li>valor por defecto en la configuración actual: <code>75</code>.</li>
 </ul>
 
-<p>Si introduces un valor no numérico o fuera del rango permitido, Samaruc mostrará un error y no guardará esta preferencia.</p>
 
-<h3 id="config-plugins">Pestaña <code>Plugins</code></h3>
-<h4>Qué es la pestaña <code>Plugins</code></h4>
-<p>La pestaña <strong>Plugins</strong> es el lugar desde el que Samaruc permite gestionar extensiones externas. Está dividida en dos áreas principales:</p>
+<h3 id="config-plugins">Pestaña <code>Extensiones</code></h3>
+<h4>Qué es la pestaña <code>Extensiones</code></h4>
+<p>La pestaña <strong>Extensiones</strong> es el lugar desde el que Samaruc permite gestionar extensiones externas. Está dividida en tres áreas:</p>
 <ol>
   <li><strong>plugins instalados localmente</strong>,</li>
-  <li><strong>marketplace de plugins</strong> o catálogo remoto.</li>
+  <li><strong>marketplace de plugins</strong> o catálogo remoto,</li>
+  <li><strong>marketplace de idiomas</strong>, para instalar otras traducciones de la interfaz.</li>
 </ol>
 
 <p>En la primera área trabajas con plugins que ya están disponibles en la carpeta local de plugins. En la segunda, puedes consultar un catálogo remoto, ver información del plugin publicado e instalarlo directamente desde la red.</p>
 
 <h4>Vista general de la pestaña</h4>
-<p>En la siguiente tabla <a href="#tab:resumen_plugins">[ver figura]</a> se resumen las zonas principales de la pestaña <code>Plugins</code> y su función:</p>
+<p>En la siguiente tabla <a href="#tab:resumen_plugins">[ver figura]</a> se resumen las zonas principales de la pestaña <code>Extensiones</code> y su función:</p>
 <div class="table-wrapper">
   <table>
     <tr><th><strong>Zona</strong></th><th><strong>Para qué sirve</strong></th></tr>
@@ -722,9 +688,9 @@ mvn javafx:run</code></pre>
 <p>Debes tener en cuenta que solo se aceptan archivos <code>.jar</code> y que, si ya existe un archivo con el mismo nombre, la copia puede sobrescribirlo.</p>
 
 <h4>Bloque de marketplace</h4>
-<p>La parte inferior de la pestaña está dedicada al marketplace remoto de plugins.</p>
+<p>Debajo está el marketplace remoto de plugins.</p>
 <p>El marketplace funciona a partir de un <strong>catálogo JSON remoto</strong>. Ese catálogo contiene información sobre los plugins publicados y la URL desde la que puede descargarse cada uno.</p>
-<p>Samaruc usa una URL por defecto, pero permite cambiarla desde la propia interfaz modificando el valor del campo <code>URL catálogo</code> y pulsando luego el botón <strong>Guardar URL</strong>. Si el campo está vacío o solo contiene espacios, Samaruc vuelve automáticamente a la URL por defecto del marketplace.</p>
+<p>Samaruc usa una URL por defecto, pero permite cambiarla desde la propia interfaz modificando el valor del campo <code>URL catálogo</code> y pulsando luego <strong>Aplicar</strong>. Si el campo está vacío o solo contiene espacios, Samaruc vuelve automáticamente a la URL por defecto del marketplace.</p>
 <p>La lista del marketplace muestra plugins publicados en el catálogo remoto. Cada línea se construye con un formato sencillo:</p>
 <ul>
   <li>nombre del plugin,</li>

@@ -53,7 +53,7 @@ public class GitHubShareService {
             throws IOException, InterruptedException, GitOperationsException {
 
         if (token == null || token.isBlank()) {
-            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > Integraciones.");
         }
         if (params == null || params.repoName() == null || params.repoName().isBlank()) {
             throw new LocalizedIOException("github.error.repoNameEmpty", "El nombre del repositorio no puede estar vacío.");

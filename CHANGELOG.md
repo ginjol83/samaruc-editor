@@ -3,16 +3,23 @@
 ## Sin publicar
 
 ### Cambiado
-- **Configuración**: al cerrar con cambios sin guardar (botón *Cerrar*, la X o `Escape`) pregunta si guardarlos, descartarlos o seguir editando, y dice en qué pestañas están. Antes se perdían sin avisar.
-- **Configuración**: `Escape` cierra el diálogo e `Intro` guarda la pestaña visible.
+- **Configuración reorganizada** en siete pestañas: *General*, *Apariencia*, *Editor*, *Compilador*, *Emuladores*, *Integraciones* (GitHub y asistente IA) y *Extensiones* (plugins e idiomas).
+- **Configuración**: un solo grupo de botones, *Aceptar*, *Cancelar* y *Aplicar*, guarda lo cambiado en todas las pestañas, en lugar de un botón por pestaña. Si un valor no es válido, se abre su pestaña y se ve el error.
+- **Configuración**: al cerrar con cambios sin guardar (*Cancelar*, la X o `Escape`) pregunta si guardarlos, descartarlos o seguir editando, y dice en qué pestañas están. Antes se perdían sin avisar.
+- **Configuración**: `Intro` acepta y `Escape` cancela.
+- **Configuración**: Z88DK tiene una sola subpestaña, con un selector de plataforma y una única ruta para todas. Quien tuviera rutas distintas las conserva mientras no cambie esa ruta.
+- **Configuración**: abrir la subpestaña de otro compilador ya no cambia el compilador activo; se elige solo en el selector.
 - **Configuración**: el umbral de confianza de la detección de perfil es un selector de 0 a 100 en lugar de un campo de texto libre.
 
 ### Quitado
 - **Asistente IA**: el ajuste *Modo de ejecución* (`SERVE`/`RUN`) de Configuración. Elegir `RUN` no tenía efecto: el asistente siempre usa el servidor de opencode. Si estaba guardado, se ignora.
 
 ### Corregido
+- **Las rutas de Z88DK de Master System, Game Gear y MSX no se guardaban** en la configuración general: solo en la del proyecto abierto, si lo había.
+- **Asistente IA**: un directorio de trabajo con caracteres no válidos daba un error interno al guardar; ahora se avisa en el diálogo.
 - **Configuración**: las rutas de Z88DK de Master System, Game Gear y MSX, y los textos iniciales de los marketplaces de plugins e idiomas, salían en español con la interfaz en otro idioma. En italiano, «Usar -create-app» también.
 - **Configuración**: las etiquetas de rutas ya no van en MAYÚSCULAS, y se han corregido traducciones alemanas y francesas de esas rutas.
+- **Configuración**: el selector de compilador se llamaba «Ruta del compilador C», la casilla de `CRT_ORG_CODE` perdía un guion bajo y los idiomas del README salían como «Espa?ol» e «Ingl?s».
 - **Textos en español**: añadidas las tildes que faltaban (compilación, optimización, configuración, línea, número…) y el «¿» de la pregunta al detectar la plataforma de un proyecto.
 
 ## 1.3.12 - 2026-12-21

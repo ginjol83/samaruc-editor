@@ -3,15 +3,21 @@ package com.retroeditor.controller.config;
 import com.retroeditor.util.AppTheme;
 import java.awt.Desktop;
 import java.io.File;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.retroeditor.model.ConfigModel;
@@ -34,6 +40,9 @@ import com.retroeditor.service.ThemeService;
 import com.retroeditor.service.UserActionMonitor;
 import com.retroeditor.service.WorkspaceService;
 import com.retroeditor.service.build.CompileCommandService;
+import com.retroeditor.service.build.CompilerChoice;
+import com.retroeditor.service.build.Z88dkPlatform;
+import com.retroeditor.service.build.Z88dkPlatformOptions;
 import com.retroeditor.service.github.GitHubApiService;
 import com.retroeditor.service.github.GitHubAuthService;
 import com.retroeditor.service.ai.AiSettings;
@@ -73,75 +82,17 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
+import javafx.util.StringConverter;
 
 import org.fxmisc.richtext.CodeArea;
 
 public class ConfigController {
-    private static final String COMPILER_GBDK      = "GBDK";
-    private static final String COMPILER_Z88DK     = "z88dk";
-    private static final String COMPILER_GCC       = "gcc";
-    private static final String COMPILER_MAKEFILE  = "Makefile";
-    private static final String LEGACY_DISPLAY_Z88DK = "Z88DK";
-    private static final String LEGACY_SPECTRUM    = "Spectrum";
-    private static final String Z88DK_PROFILE_SPECTRUM = "spectrum";
-    private static final String Z88DK_PROFILE_CPC = "cpc";
-    private static final String Z88DK_PROFILE_SMS = "sms";
-    private static final String Z88DK_PROFILE_GAME_GEAR = "gg";
-    private static final String Z88DK_PROFILE_MSX = "msx";
-    private static final String EMULATOR_EMULICIOUS = "Emulicious";
-    private static final String EMULATOR_JSPECCY   = "JSpeccy";
-    private static final String EMULATOR_CAP32 = "Cap32";
-    private static final String EMULATOR_OPENMSX = ConfigModel.EMULATOR_OPENMSX;
-    private static final String EMULATOR_MESEN = ConfigModel.EMULATOR_MESEN;
-    private static final String EMULATOR_ALTIRRA   = ConfigModel.EMULATOR_ALTIRRA;
-    private static final String EMULATOR_VICE      = ConfigModel.EMULATOR_VICE;
-    private static final String CC65_TARGET_ATARI  = ConfigModel.CC65_TARGET_ATARI;
-    private static final String CC65_TARGET_C64    = ConfigModel.CC65_TARGET_C64;
-    private static final String CC65_TARGET_NES    = ConfigModel.CC65_TARGET_NES;
 
     @FXML private TabPane          tabPaneConfig;
     @FXML private TabPane          tabPaneCompilerOptions;
-    @FXML private TextField        txtCompilador;
-    @FXML private TextField        txtSpectrumBin;
-    @FXML private TextField        txtCpcBin;
     @FXML private TextField        txtGbdkDefines;
     @FXML private TextField        txtGbdkIncludes;
     @FXML private TextField        txtGbdkExtraArgs;
-    @FXML private TextField        txtZ88dkSpectrumTarget;
-    @FXML private CheckBox         chkZ88dkSpectrumCreateApp;
-    @FXML private TextField        txtZ88dkSpectrumDefines;
-    @FXML private TextField        txtZ88dkSpectrumIncludes;
-    @FXML private TextField        txtZ88dkSpectrumExtraArgs;
-    @FXML private ComboBox<String> comboZ88dkSpectrumClib;
-    @FXML private CheckBox         chkZ88dkSpectrumCrtOrgCode;
-    @FXML private TextField        txtZ88dkCpcTarget;
-    @FXML private CheckBox         chkZ88dkCpcCreateApp;
-    @FXML private TextField        txtZ88dkCpcDefines;
-    @FXML private TextField        txtZ88dkCpcIncludes;
-    @FXML private TextField        txtZ88dkCpcExtraArgs;
-    @FXML private ComboBox<String> comboZ88dkCpcClib;
-    @FXML private CheckBox         chkZ88dkCpcCrtOrgCode;
-    @FXML private TextField        txtSmsBin;
-    @FXML private TextField        txtZ88dkSmsTarget;
-    @FXML private CheckBox         chkZ88dkSmsCreateApp;
-    @FXML private TextField        txtZ88dkSmsDefines;
-    @FXML private TextField        txtZ88dkSmsIncludes;
-    @FXML private TextField        txtZ88dkSmsExtraArgs;
-    @FXML private ComboBox<String> comboZ88dkSmsClib;
-    @FXML private TextField        txtGgBin;
-    @FXML private TextField        txtZ88dkGgTarget;
-    @FXML private CheckBox         chkZ88dkGgCreateApp;
-    @FXML private TextField        txtZ88dkGgDefines;
-    @FXML private TextField        txtZ88dkGgIncludes;
-    @FXML private TextField        txtZ88dkGgExtraArgs;
-    @FXML private ComboBox<String> comboZ88dkGgClib;
-    @FXML private TextField        txtMsxBin;
-    @FXML private TextField        txtZ88dkMsxTarget;
-    @FXML private CheckBox         chkZ88dkMsxCreateApp;
-    @FXML private TextField        txtZ88dkMsxDefines;
-    @FXML private TextField        txtZ88dkMsxIncludes;
-    @FXML private TextField        txtZ88dkMsxExtraArgs;
-    @FXML private ComboBox<String> comboZ88dkMsxClib;
     @FXML private ComboBox<String> comboGbdkOptLevel;
     @FXML private CheckBox         chkGbdkOptSpeed;
     @FXML private CheckBox         chkGbdkUseLcc;
@@ -181,7 +132,6 @@ public class ConfigController {
     @FXML private Label            lblGccIncludes;
     @FXML private Label            lblGccExtraArgs;
     @FXML private Button           btnSeleccionarGccBin;
-    @FXML private Button           btnSaveGccOpts;
     @FXML private TextField        txtCc65Bin;
     @FXML private TextField        txtAltirraBin;
     @FXML private TextField        txtViceBin;
@@ -201,28 +151,17 @@ public class ConfigController {
     @FXML private Button           btnSeleccionarCc65Bin;
     @FXML private Button           btnSeleccionarAltirraBin;
     @FXML private Button           btnSeleccionarViceBin;
-    @FXML private Button           btnSaveCc65Opts;
-    @FXML private Tab              tabIdioma;
     @FXML private Tab              tabAppearance;
     @FXML private Tab              tabCompilador;
     @FXML private Tab              tabCompilerGbdk;
-    @FXML private Tab              tabCompilerZ88dkSpectrum;
-    @FXML private Tab              tabCompilerZ88dkCpc;
-    @FXML private Tab              tabCompilerZ88dkSms;
-    @FXML private Tab              tabCompilerZ88dkGameGear;
-    @FXML private Tab              tabCompilerZ88dkMsx;
     @FXML private Tab              tabCompilerMakefile;
-    @FXML private Tab              tabPlugins;
-    @FXML private Tab              tabGitHub;
     @FXML private PasswordField    txtGithubToken;
     @FXML private Label            lblGithubToken;
     @FXML private Label            lblGithubTokenWarning;
     @FXML private Label            lblGithubStatus;
     @FXML private ProgressIndicator progressGithubVerify;
     @FXML private Button           btnVerifyGithub;
-    @FXML private Button           btnSaveGithub;
     @FXML private Button           btnClearGithubToken;
-    @FXML private Tab              tabAi;
     @FXML private Label            lblAiIntro;
     @FXML private Label            lblAiCliPath;
     @FXML private TextField        txtAiCliPath;
@@ -239,11 +178,9 @@ public class ConfigController {
     @FXML private Spinner<Integer> spAiMaxFiles;
     @FXML private Label            lblAiMaxLogLines;
     @FXML private Spinner<Integer> spAiMaxLogLines;
-    @FXML private Button           btnSaveAi;
     @FXML private Label            lblAiStatus;
     @FXML private Label            lblError;
     @FXML private Label            lblIdioma;
-    @FXML private Label            lblEditorAppearance;
     @FXML private Label            lblThemeMode;
     @FXML private Label            lblThemeName;
     @FXML private Label            lblThemeFont;
@@ -252,42 +189,18 @@ public class ConfigController {
     @FXML private Label            lblReadmeLanguage;
     @FXML private Label            lblCompilador;
     @FXML private Label            lblGbdkBundled;
-    @FXML private Label            lblZ88dkSpectrumBundled;
-    @FXML private Label            lblZ88dkCpcBundled;
     @FXML private Label            lblGbdkOpts;
     @FXML private Label            lblGbdkOptLevel;
-    @FXML private Label            lblZ88dkSpectrumBin;
-    @FXML private Label            lblZ88dkSmsBin;
-    @FXML private Label            lblZ88dkGameGearBin;
-    @FXML private Label            lblZ88dkMsxBin;
-    @FXML private Label            lblZ88dkSpectrumOpts;
-    @FXML private Label            lblZ88dkSpectrumClib;
     @FXML private Label            lblGbdkDefines;
     @FXML private Label            lblGbdkIncludes;
     @FXML private Label            lblGbdkExtraArgs;
-    @FXML private Label            lblZ88dkSpectrumTarget;
-    @FXML private Label            lblZ88dkSpectrumDefines;
-    @FXML private Label            lblZ88dkSpectrumIncludes;
-    @FXML private Label            lblZ88dkSpectrumExtraArgs;
-    @FXML private Label            lblZ88dkCpcBin;
-    @FXML private Label            lblZ88dkCpcOpts;
-    @FXML private Label            lblZ88dkCpcClib;
-    @FXML private Label            lblZ88dkCpcTarget;
-    @FXML private Label            lblZ88dkCpcDefines;
-    @FXML private Label            lblZ88dkCpcIncludes;
-    @FXML private Label            lblZ88dkCpcExtraArgs;
     @FXML private Label            lblProjectDetectThreshold;
     @FXML private Label            lblMakeExecutable;
     @FXML private Label            lblMakeBuildTarget;
     @FXML private Label            lblMakeRunTarget;
     @FXML private Label            lblMakeExtraArgs;
     @FXML private Label            lblTituloConfig;
-    @FXML private Button           btnGuardarIdioma;
-    @FXML private Button           btnGuardarAppearance;
-    @FXML private Button           btnCerrarConfig;
-    @FXML private Button           btnGuardarCompilador;
     @FXML private Button           btnGuardarWorkspace;
-    @FXML private Button           btnSaveMakeOpts;
     @FXML private ComboBox<String> comboIdioma;
     @FXML private ComboBox<EditorTheme> comboThemeMode;
     @FXML private TextField        txtThemeName;
@@ -302,12 +215,8 @@ public class ConfigController {
     @FXML private VBox             vboxThemePreview;
     @FXML private ComboBox<String> comboTerminalShell;
     @FXML private ComboBox<String> comboReadmeLanguage;
-    @FXML private ComboBox<String> comboCompilador;
+    @FXML private ComboBox<CompilerChoice> comboCompilador;
 
-    @FXML private Button           btnSeleccionarSpectrumBin;
-    @FXML private Button           btnGuardarSpectrumBin;
-    @FXML private Button           btnSeleccionarCpcBin;
-    @FXML private Button           btnGuardarCpcBin;
 
     @FXML private javafx.scene.control.ListView<String> lstPlugins;
     @FXML private javafx.scene.control.Button btnInstallPlugin;
@@ -322,7 +231,6 @@ public class ConfigController {
     @FXML private Label lblMarketplace;
     @FXML private Label lblMarketplaceUrl;
     @FXML private TextField txtMarketplaceUrl;
-    @FXML private Button btnSaveMarketplaceUrl;
     @FXML private javafx.scene.control.ListView<String> lstMarketplacePlugins;
     @FXML private javafx.scene.control.Button btnMarketplaceRefresh;
     @FXML private javafx.scene.control.Button btnMarketplaceInstall;
@@ -337,27 +245,47 @@ public class ConfigController {
     @FXML private ProgressIndicator progressIdiomas;
     @FXML private Label lblMarketplaceIdiomas;
     @FXML private Label lblTerminalShell;
-    @FXML private Label lblZ88dkSmsBundled;
-    @FXML private Label lblZ88dkSmsOpts;
-    @FXML private Label lblZ88dkSmsClib;
-    @FXML private Label lblZ88dkSmsTarget;
-    @FXML private Label lblZ88dkSmsDefines;
-    @FXML private Label lblZ88dkSmsIncludes;
-    @FXML private Label lblZ88dkSmsExtraArgs;
-    @FXML private Label lblZ88dkGameGearBundled;
-    @FXML private Label lblZ88dkGameGearOpts;
-    @FXML private Label lblZ88dkGameGearClib;
-    @FXML private Label lblZ88dkGameGearTarget;
-    @FXML private Label lblZ88dkGameGearDefines;
-    @FXML private Label lblZ88dkGameGearIncludes;
-    @FXML private Label lblZ88dkGameGearExtraArgs;
-    @FXML private Label lblZ88dkMsxBundled;
-    @FXML private Label lblZ88dkMsxOpts;
-    @FXML private Label lblZ88dkMsxClib;
-    @FXML private Label lblZ88dkMsxTarget;
-    @FXML private Label lblZ88dkMsxDefines;
-    @FXML private Label lblZ88dkMsxIncludes;
-    @FXML private Label lblZ88dkMsxExtraArgs;
+
+    @FXML private Tab              tabGeneral;
+    @FXML private Tab              tabEditor;
+    @FXML private Tab              tabEmulators;
+    @FXML private Tab              tabIntegrations;
+    @FXML private Tab              tabExtensions;
+    @FXML private Button           btnAcceptConfig;
+    @FXML private Button           btnCancelConfig;
+    @FXML private Button           btnApplyConfig;
+    @FXML private Label            lblEmulatorsIntro;
+    @FXML private VBox             boxGithub;
+    @FXML private VBox             boxAi;
+    @FXML private Label            lblAiSection;
+    @FXML private Tab              tabCompilerZ88dk;
+    @FXML private Label            lblZ88dkBundled;
+    @FXML private Label            lblZ88dkBin;
+    @FXML private TextField        txtZ88dkBin;
+    @FXML private Label            lblZ88dkBinMixed;
+    @FXML private Label            lblZ88dkPlatform;
+    @FXML private ComboBox<Z88dkPlatform> comboZ88dkPlatform;
+    @FXML private VBox             boxZ88dkOptions;
+    @FXML private Label            lblZ88dkClib;
+    @FXML private ComboBox<String> comboZ88dkClib;
+    @FXML private CheckBox         chkZ88dkCrtOrgCode;
+    @FXML private Label            lblZ88dkTarget;
+    @FXML private TextField        txtZ88dkTarget;
+    @FXML private CheckBox         chkZ88dkCreateApp;
+    @FXML private Label            lblZ88dkDefines;
+    @FXML private TextField        txtZ88dkDefines;
+    @FXML private Label            lblZ88dkIncludes;
+    @FXML private TextField        txtZ88dkIncludes;
+    @FXML private Label            lblZ88dkExtraArgs;
+    @FXML private TextField        txtZ88dkExtraArgs;
+
+    /** Opciones de Z88DK de cada plataforma tal como están en el formulario, y las guardadas. */
+    private final Map<Z88dkPlatform, Z88dkPlatformOptions> z88dkOptions = new EnumMap<>(Z88dkPlatform.class);
+    private final Map<Z88dkPlatform, Z88dkPlatformOptions> savedZ88dkOptions = new EnumMap<>(Z88dkPlatform.class);
+    private final Map<Z88dkPlatform, String> z88dkBins = new EnumMap<>(Z88dkPlatform.class);
+    private String loadedZ88dkBin = "";
+    /** Plataforma cuyas opciones se ven ahora en el formulario. */
+    private Z88dkPlatform shownZ88dkPlatform;
 
     private Runnable onCloseCallback;
     private Runnable onLanguageChanged;
@@ -368,9 +296,10 @@ public class ConfigController {
     /** Valores guardados de los campos, para avisar de cambios sin guardar al cerrar. */
     private final FormChangeTracker formChanges = new FormChangeTracker();
 
-    /** Pestaña de primer nivel y el botón que guarda lo que contiene. */
-    private record FormSection(Tab tab, Button save) {
+    /** Parte del formulario que se guarda junta: su pestaña, su contenido y cómo se guarda. */
+    private record FormSection(Tab tab, Node root, BooleanSupplier save) {
     }
+
     private final Map<String, String> terminalShellCodeByLabel = new HashMap<>();
 
     private ThemeService themeService = new ThemeService();
@@ -517,17 +446,16 @@ public class ConfigController {
         String emulatorRaw = loadedProps.getProperty("emulador_seleccionado", "").trim();
 
         boolean legacyCompiler = "Spectrum".equalsIgnoreCase(compilerRaw)
-            || "Z88DK".equalsIgnoreCase(compilerRaw)
+            || "Z88DK".equals(compilerRaw)
             || compilerRaw.toLowerCase(Locale.ROOT).contains("z88dk (");
 
         boolean invalidProfile = !profileRaw.isEmpty()
-            && !Z88DK_PROFILE_SPECTRUM.equalsIgnoreCase(profileRaw)
-            && !Z88DK_PROFILE_CPC.equalsIgnoreCase(profileRaw);
+            && !Z88dkPlatform.isKnownProfile(profileRaw);
 
-        String normalizedCompiler = configModel.getConfigProperty("compilador_seleccionado", COMPILER_GBDK);
-        String normalizedProfile = configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM);
-        String cc65Target = resolveCurrentCc65Target();
-        String expectedEmulator = getEmulatorForCompiler(normalizedCompiler, normalizedProfile, cc65Target);
+        String expectedEmulator = CompilerChoice.fromConfig(
+            configModel.getConfigProperty("compilador_seleccionado", ConfigModel.COMPILER_GBDK),
+            configModel.getConfigProperty("z88dk_profile", ConfigModel.Z88DK_PROFILE_SPECTRUM),
+            configModel.getConfigProperty("cc65_target", ConfigModel.CC65_TARGET_ATARI)).emulator();
         boolean emulatorMismatch = !emulatorRaw.isEmpty() && !expectedEmulator.equalsIgnoreCase(emulatorRaw);
 
         List<String> migrationCauses = new ArrayList<>();
@@ -561,25 +489,6 @@ public class ConfigController {
      * Puede ser llamado después de setConfigModel(...) para refrescar el diálogo.
      */
     public void reloadFromModel() {
-        configureCompilerCombo();
-        applyCompilerSelectionFromModel();
-
-        if (txtSpectrumBin != null) {
-            txtSpectrumBin.setText(configModel.getConfigProperty("spectrum_bin", ""));
-        }
-        if (txtCpcBin != null) {
-            txtCpcBin.setText(configModel.getConfigProperty("cpc_bin", configModel.getConfigProperty("spectrum_bin", "")));
-        }
-        if (txtSmsBin != null) {
-            txtSmsBin.setText(configModel.getConfigProperty("sms_bin", configModel.getConfigProperty("spectrum_bin", "")));
-        }
-        if (txtGgBin != null) {
-            txtGgBin.setText(configModel.getConfigProperty("gg_bin", configModel.getConfigProperty("spectrum_bin", "")));
-        }
-        if (txtMsxBin != null) {
-            txtMsxBin.setText(configModel.getConfigProperty("msx_bin", configModel.getConfigProperty("spectrum_bin", "")));
-        }
-
         loadLanguageSelectionsFromConfig();
         loadThemeUiFromConfig();
         loadTerminalShellFromConfig();
@@ -617,7 +526,8 @@ public class ConfigController {
             spEditorZoom.getValueFactory().setValue(configModel.getEditorZoom());
         }
 
-        loadZ88dkFlagsFromConfig();
+        loadCompilerChoiceFromConfig();
+        loadZ88dkFromConfig();
         loadGbdkOptsFromConfig();
         loadMakeOptsFromConfig();
         loadGccOptsFromConfig();
@@ -637,16 +547,7 @@ public class ConfigController {
             btnGuardarWorkspace.setManaged(hasActiveProject);
         }
 
-        refreshTexts(
-            tabIdioma,
-            tabCompilador,
-            lblIdioma,
-            lblCompilador,
-            lblTituloConfig,
-            btnCerrarConfig,
-            btnGuardarIdioma,
-            btnGuardarCompilador
-        );
+        refreshTexts();
         markAllSaved();
         // Algunos controles terminan de rellenarse en el siguiente pulso.
         Platform.runLater(this::markAllSaved);
@@ -690,41 +591,7 @@ public class ConfigController {
             lblError.setText("");
         }
 
-        configureCompilerCombo();
-        applyCompilerSelectionFromModel();
-
-        if (txtSpectrumBin != null) {
-            txtSpectrumBin.setText(configModel.getConfigProperty("spectrum_bin", ""));
-        }
-        if (txtCpcBin != null) {
-            txtCpcBin.setText(configModel.getConfigProperty("cpc_bin", configModel.getConfigProperty("spectrum_bin", "")));
-        }
-        if (txtSmsBin != null) {
-            txtSmsBin.setText(configModel.getConfigProperty("sms_bin", configModel.getConfigProperty("spectrum_bin", "")));
-        }
-        if (txtGgBin != null) {
-            txtGgBin.setText(configModel.getConfigProperty("gg_bin", configModel.getConfigProperty("spectrum_bin", "")));
-        }
-        if (txtMsxBin != null) {
-            txtMsxBin.setText(configModel.getConfigProperty("msx_bin", configModel.getConfigProperty("spectrum_bin", "")));
-        }
-
-        loadLanguageSelectionsFromConfig();
-        loadThemeUiFromConfig();
-
-        loadZ88dkFlagsFromConfig();
-        loadGbdkOptsFromConfig();
-        loadMakeOptsFromConfig();
-        loadGccOptsFromConfig();
-        loadCc65OptsFromConfig();
-        loadProjectDetectionPrefsFromConfig();
-        if (txtMarketplaceUrl != null) {
-            txtMarketplaceUrl.setText(configModel.getConfigProperty("marketplace_catalog_url", PluginMarketplaceService.DEFAULT_MARKETPLACE_URL));
-        }
-
-        loadGithubFromConfig();
-
-        loadAiFromFile();
+        configureCompilerCombos();
 
         // Si no existe, crear carpeta de plugins
         try { pluginApplicationService.ensurePluginsDir(pluginsDir); } catch (Exception ignored) {}
@@ -744,18 +611,7 @@ public class ConfigController {
         refreshPluginsList();
         refreshMarketplaceList();
 
-        refreshTexts(
-            tabIdioma,
-            tabCompilador,
-            lblIdioma,
-            lblCompilador,
-            lblTituloConfig,
-            btnCerrarConfig,
-            btnGuardarIdioma,
-            btnGuardarCompilador
-        );
-        setupDialogKeys();
-        markAllSaved();
+        reloadFromModel();
     }
 
     /**
@@ -1067,8 +923,7 @@ public class ConfigController {
         refreshMarketplaceList();
     }
 
-    @FXML
-    public void onSaveMarketplaceUrl(ActionEvent event) {
+    private boolean saveMarketplaceUrl() {
         String current = txtMarketplaceUrl != null ? txtMarketplaceUrl.getText() : "";
         String normalized = current != null && !current.isBlank()
             ? current.trim()
@@ -1084,7 +939,7 @@ public class ConfigController {
         if (lblMarketplaceInfo != null) {
             lblMarketplaceInfo.setText(tr("config.plugins.marketplace.url.saved", "URL del marketplace guardada."));
         }
-        markSaved(tabPlugins);
+        return true;
     }
 
     private void refreshMarketplaceList() {
@@ -1380,8 +1235,10 @@ public class ConfigController {
     }
 
     private void captureCompilerSettingsToWorkspace(WorkspaceModel workspace) {
-        String selectedCompiler = comboCompilador != null ? comboCompilador.getSelectionModel().getSelectedItem() : "GBDK";
-        workspace.setSetting("compilador_seleccionado", normalizeCompiler(selectedCompiler));
+        CompilerChoice choice = comboCompilador != null ? comboCompilador.getValue() : null;
+        if (choice == null) choice = CompilerChoice.GBDK;
+        workspace.setSetting("compilador_seleccionado", choice.compiler());
+        if (choice.cc65Target() != null) workspace.setSetting("cc65_target", choice.cc65Target());
 
         // GBDK
         if (comboGbdkOptLevel != null) workspace.setSetting("gbdk_opt_level", comboGbdkOptLevel.getSelectionModel().getSelectedItem());
@@ -1392,52 +1249,10 @@ public class ConfigController {
         if (txtGbdkIncludes != null) workspace.setSetting("gbdk_includes", txtGbdkIncludes.getText());
         if (txtGbdkExtraArgs != null) workspace.setSetting("gbdk_extra_args", txtGbdkExtraArgs.getText());
 
-        // Z88DK Spectrum
-        if (txtSpectrumBin != null) workspace.setSetting("spectrum_bin", txtSpectrumBin.getText());
-        if (comboZ88dkSpectrumClib != null) workspace.setSetting("z88dk_clib_option", comboZ88dkSpectrumClib.getSelectionModel().getSelectedItem());
-        if (chkZ88dkSpectrumCrtOrgCode != null) workspace.setSetting("z88dk_use_pragma_crt_org_code_32768", String.valueOf(chkZ88dkSpectrumCrtOrgCode.isSelected()));
-        if (txtZ88dkSpectrumTarget != null) workspace.setSetting("z88dk_target", txtZ88dkSpectrumTarget.getText());
-        if (chkZ88dkSpectrumCreateApp != null) workspace.setSetting("z88dk_create_app", String.valueOf(chkZ88dkSpectrumCreateApp.isSelected()));
-        if (txtZ88dkSpectrumDefines != null) workspace.setSetting("z88dk_defines", txtZ88dkSpectrumDefines.getText());
-        if (txtZ88dkSpectrumIncludes != null) workspace.setSetting("z88dk_includes", txtZ88dkSpectrumIncludes.getText());
-        if (txtZ88dkSpectrumExtraArgs != null) workspace.setSetting("z88dk_extra_args", txtZ88dkSpectrumExtraArgs.getText());
-
-        // Z88DK CPC
-        if (txtCpcBin != null) workspace.setSetting("cpc_bin", txtCpcBin.getText());
-        if (comboZ88dkCpcClib != null) workspace.setSetting("z88dk_cpc_clib_option", comboZ88dkCpcClib.getSelectionModel().getSelectedItem());
-        if (chkZ88dkCpcCrtOrgCode != null) workspace.setSetting("z88dk_cpc_use_pragma_crt_org_code_32768", String.valueOf(chkZ88dkCpcCrtOrgCode.isSelected()));
-        if (txtZ88dkCpcTarget != null) workspace.setSetting("z88dk_cpc_target", txtZ88dkCpcTarget.getText());
-        if (chkZ88dkCpcCreateApp != null) workspace.setSetting("z88dk_cpc_create_app", String.valueOf(chkZ88dkCpcCreateApp.isSelected()));
-        if (txtZ88dkCpcDefines != null) workspace.setSetting("z88dk_cpc_defines", txtZ88dkCpcDefines.getText());
-        if (txtZ88dkCpcIncludes != null) workspace.setSetting("z88dk_cpc_includes", txtZ88dkCpcIncludes.getText());
-        if (txtZ88dkCpcExtraArgs != null) workspace.setSetting("z88dk_cpc_extra_args", txtZ88dkCpcExtraArgs.getText());
-
-        // Z88DK SMS
-        if (txtSmsBin != null) workspace.setSetting("sms_bin", txtSmsBin.getText());
-        if (comboZ88dkSmsClib != null) workspace.setSetting("z88dk_sms_clib_option", comboZ88dkSmsClib.getSelectionModel().getSelectedItem());
-        if (txtZ88dkSmsTarget != null) workspace.setSetting("z88dk_sms_target", txtZ88dkSmsTarget.getText());
-        if (chkZ88dkSmsCreateApp != null) workspace.setSetting("z88dk_sms_create_app", String.valueOf(chkZ88dkSmsCreateApp.isSelected()));
-        if (txtZ88dkSmsDefines != null) workspace.setSetting("z88dk_sms_defines", txtZ88dkSmsDefines.getText());
-        if (txtZ88dkSmsIncludes != null) workspace.setSetting("z88dk_sms_includes", txtZ88dkSmsIncludes.getText());
-        if (txtZ88dkSmsExtraArgs != null) workspace.setSetting("z88dk_sms_extra_args", txtZ88dkSmsExtraArgs.getText());
-
-        // Z88DK Game Gear
-        if (txtGgBin != null) workspace.setSetting("gg_bin", txtGgBin.getText());
-        if (comboZ88dkGgClib != null) workspace.setSetting("z88dk_gg_clib_option", comboZ88dkGgClib.getSelectionModel().getSelectedItem());
-        if (txtZ88dkGgTarget != null) workspace.setSetting("z88dk_gg_target", txtZ88dkGgTarget.getText());
-        if (chkZ88dkGgCreateApp != null) workspace.setSetting("z88dk_gg_create_app", String.valueOf(chkZ88dkGgCreateApp.isSelected()));
-        if (txtZ88dkGgDefines != null) workspace.setSetting("z88dk_gg_defines", txtZ88dkGgDefines.getText());
-        if (txtZ88dkGgIncludes != null) workspace.setSetting("z88dk_gg_includes", txtZ88dkGgIncludes.getText());
-        if (txtZ88dkGgExtraArgs != null) workspace.setSetting("z88dk_gg_extra_args", txtZ88dkGgExtraArgs.getText());
-
-        // Z88DK MSX
-        if (txtMsxBin != null) workspace.setSetting("msx_bin", txtMsxBin.getText());
-        if (comboZ88dkMsxClib != null) workspace.setSetting("z88dk_msx_clib_option", comboZ88dkMsxClib.getSelectionModel().getSelectedItem());
-        if (txtZ88dkMsxTarget != null) workspace.setSetting("z88dk_msx_target", txtZ88dkMsxTarget.getText());
-        if (chkZ88dkMsxCreateApp != null) workspace.setSetting("z88dk_msx_create_app", String.valueOf(chkZ88dkMsxCreateApp.isSelected()));
-        if (txtZ88dkMsxDefines != null) workspace.setSetting("z88dk_msx_defines", txtZ88dkMsxDefines.getText());
-        if (txtZ88dkMsxIncludes != null) workspace.setSetting("z88dk_msx_includes", txtZ88dkMsxIncludes.getText());
-        if (txtZ88dkMsxExtraArgs != null) workspace.setSetting("z88dk_msx_extra_args", txtZ88dkMsxExtraArgs.getText());
+        // Z88DK
+        rememberShownZ88dkOptions();
+        z88dkOptions.forEach((platform, options) -> options.toSettings(platform).forEach(workspace::setSetting));
+        editedZ88dkBins().forEach((platform, bin) -> workspace.setSetting(platform.binKey(), bin));
 
         // Makefile
         if (txtMakeExecutable != null) workspace.setSetting("make_executable", txtMakeExecutable.getText());
@@ -1452,12 +1267,7 @@ public class ConfigController {
         if (txtGccIncludes != null) workspace.setSetting("gcc_includes", txtGccIncludes.getText());
         if (txtGccExtraArgs != null) workspace.setSetting("gcc_extra_args", txtGccExtraArgs.getText());
 
-        // CC65 (Atari / C64)
-        String cc65ComboLabel = comboCompilador != null ? comboCompilador.getSelectionModel().getSelectedItem() : null;
-        String cc65TargetForWorkspace = comboCompilador != null
-            ? resolveCc65TargetFromSelection(cc65ComboLabel)
-            : resolveCurrentCc65Target();
-        workspace.setSetting("cc65_target", cc65TargetForWorkspace);
+        // CC65 y emuladores
         if (txtCc65Bin != null) workspace.setSetting("cc65_bin", txtCc65Bin.getText());
         if (txtAltirraBin != null) workspace.setSetting("altirra_bin", txtAltirraBin.getText());
         if (txtViceBin != null) workspace.setSetting("vice_bin", txtViceBin.getText());
@@ -1486,418 +1296,139 @@ public class ConfigController {
         workspaceService.saveWorkspace(projectRoot, workspace);
     }
 
-    /**
-     * Evento para guardar la configuración del compilador
-     * @param event
-     */
-    @FXML
-    private void onSaveCompilador(ActionEvent event) {
-        String selectedCompilerLabel = comboCompilador != null ? comboCompilador.getSelectionModel().getSelectedItem() : null;
-        String selectedCompiler = normalizeCompiler(selectedCompilerLabel);
-        String spectrumPath     = txtSpectrumBin    != null ? txtSpectrumBin.getText().trim()    : "";
-        String cpcPath          = txtCpcBin         != null ? txtCpcBin.getText().trim()         : "";
-        String z88dkProfile     = resolveZ88dkProfileFromSelection(selectedCompilerLabel, getSelectedZ88dkProfile());
-
-        if (selectedCompiler == null || selectedCompiler.isEmpty()) {
+    private boolean saveCompiler() {
+        CompilerChoice choice = comboCompilador != null ? comboCompilador.getValue() : null;
+        if (choice == null) {
             showError(tr("config.compiler.required", "Debe seleccionar un compilador."));
-            return;
+            return false;
         }
 
-        if (COMPILER_Z88DK.equals(selectedCompiler)) {
-            String requiredPath = Z88DK_PROFILE_CPC.equals(z88dkProfile) ? cpcPath : spectrumPath;
-            if (!requiredPath.isEmpty() && !(new File(requiredPath).exists())) {
-                showError(tr("config.compiler.z88dk.invalidPath", "Debe especificar una ruta válida para el bin de Z88DK del perfil activo, o dejarla vacía para usar la copia integrada en libs/devkits/z88dk."));
-                return;
+        String z88dkBin = textOf(txtZ88dkBin);
+        if (choice.isZ88dk() && !z88dkBin.isEmpty() && !new File(z88dkBin).exists()) {
+            selectOptionsTab(tabCompilerZ88dk);
+            showError(tr("config.compiler.z88dk.invalidPath", "Debe especificar una ruta válida para el bin de Z88DK, o dejarla vacía para usar la copia integrada en libs/devkits/z88dk."));
+            return false;
+        }
+
+        rememberShownZ88dkOptions();
+        for (Map.Entry<Z88dkPlatform, Z88dkPlatformOptions> entry : z88dkOptions.entrySet()) {
+            if (!entry.getValue().hasValidTarget()) {
+                selectOptionsTab(tabCompilerZ88dk);
+                selectZ88dkPlatform(entry.getKey());
+                showError(tr("config.compiler.z88dk.target.invalid", "El target de Z88DK debe empezar por '+' (ejemplo: +zx)."));
+                return false;
             }
         }
 
-        if (COMPILER_Z88DK.equals(selectedCompiler) && !validateZ88dkTargets()) {
-            return;
+        if (!storeMakeOpts()) {
+            selectOptionsTab(tabCompilerMakefile);
+            return false;
         }
+        storeGbdkOpts();
+        storeZ88dkOpts();
+        storeGccOpts();
+        storeCc65Opts();
+        storeProjectDetectionPrefs();
 
-        if (!persistMakeOpts(false)) {
-            return;
-        }
+        configModel.setConfigProperty("compilador_seleccionado", choice.compiler());
+        if (choice.isZ88dk()) configModel.setConfigProperty("z88dk_profile", choice.z88dkPlatform().profile());
+        if (choice.cc65Target() != null) configModel.setConfigProperty("cc65_target", choice.cc65Target());
+        configModel.setConfigProperty("emulador_seleccionado", choice.emulator());
 
-        if (!persistZ88dkFlags(false)) {
-            return;
-        }
-        persistGbdkOpts(false);
-        persistGccOpts(false);
-        persistCc65Opts(false);
-        if (!persistProjectDetectionPrefs(false)) {
-            return;
-        }
-
-        configModel.setConfigProperty("spectrum_bin", spectrumPath);
-        configModel.setConfigProperty("cpc_bin", cpcPath);
-
-        if (txtCompilador != null) {
-            configModel.setCompilador(txtCompilador.getText());
-        }
-
-        saveCompilerSelection(selectedCompiler, z88dkProfile, false);
         persistConfig();
         persistCompilerSettingsToActiveWorkspace();
-        UserActionMonitor.compilerChanged(selectedCompiler);
-
-        showError(""); // Limpiar error
-        markSaved(tabCompilador);
+        UserActionMonitor.compilerChanged(choice.compiler());
+        return true;
     }
 
-    private void configureCompilerCombo() {
-        if (comboCompilador != null) {
-            comboCompilador.getItems().setAll(
-                COMPILER_GBDK,
-                getZ88dkSpectrumDisplayLabel(),
-                getZ88dkCpcDisplayLabel(),
-                getZ88dkSmsDisplayLabel(),
-                getZ88dkGameGearDisplayLabel(),
-                getZ88dkMsxDisplayLabel(),
-                getCc65DisplayLabel(),
-                getCc65C64DisplayLabel(),
-                getCc65NesDisplayLabel(),
-                getGccDisplayLabel(),
-                COMPILER_MAKEFILE
-            );
-            comboCompilador.setOnAction(this::onCompilerSelectionChanged);
-        }
+    private void selectOptionsTab(Tab tab) {
+        if (tabPaneCompilerOptions != null && tab != null) tabPaneCompilerOptions.getSelectionModel().select(tab);
+    }
 
-        if (tabPaneCompilerOptions != null) {
-            tabPaneCompilerOptions.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
-                onCompilerOptionsTabChanged(newTab);
+    private static String textOf(TextField field) {
+        return field == null || field.getText() == null ? "" : field.getText().trim();
+    }
+
+    private boolean saveEmulators() {
+        configModel.setConfigProperty("altirra_bin", textOf(txtAltirraBin));
+        configModel.setConfigProperty("vice_bin", textOf(txtViceBin));
+        persistConfig();
+        persistCompilerSettingsToActiveWorkspace();
+        return true;
+    }
+
+    /** Prepara los selectores de compilador y de plataforma de Z88DK (una sola vez). */
+    private void configureCompilerCombos() {
+        if (comboCompilador != null) {
+            comboCompilador.setConverter(labels(choice -> choice.labelKey() == null
+                ? choice.defaultLabel()
+                : tr(choice.labelKey(), choice.defaultLabel())));
+            comboCompilador.valueProperty().addListener((obs, oldChoice, choice) -> {
+                if (!syncingCompilerUi) showOptionsFor(choice);
             });
         }
-    }
-
-    private void applyCompilerSelectionFromModel() {
-        String compiler = normalizeCompiler(configModel.getConfigProperty("compilador_seleccionado", COMPILER_GBDK));
-        String profile = normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
-        saveCompilerSelection(compiler, profile, false);
-    }
-
-    private Tab resolveZ88dkTabForProfile(String profile) {
-        String z = normalizeZ88dkProfile(profile);
-        if (Z88DK_PROFILE_CPC.equals(z)) return tabCompilerZ88dkCpc;
-        if (Z88DK_PROFILE_SMS.equals(z)) return tabCompilerZ88dkSms;
-        if (Z88DK_PROFILE_GAME_GEAR.equals(z)) return tabCompilerZ88dkGameGear;
-        if (Z88DK_PROFILE_MSX.equals(z)) return tabCompilerZ88dkMsx;
-        return tabCompilerZ88dkSpectrum;
-    }
-
-    @FXML
-    private void onCompilerSelectionChanged(ActionEvent event) {
-        if (syncingCompilerUi) return;
-        String selectedCompilerLabel = comboCompilador != null ? comboCompilador.getSelectionModel().getSelectedItem() : null;
-        String selectedCompiler = normalizeCompiler(selectedCompilerLabel);
-        String profile = resolveZ88dkProfileFromSelection(selectedCompilerLabel, getSelectedZ88dkProfile());
-        saveCompilerSelection(selectedCompiler, profile, false);
-        showError("");
-    }
-
-    private void onCompilerOptionsTabChanged(Tab newTab) {
-        if (syncingCompilerUi || newTab == null) return;
-        String selectedCompiler;
-        String profile = getSelectedZ88dkProfile();
-
-        if (newTab == tabCompilerZ88dkSpectrum) {
-            selectedCompiler = COMPILER_Z88DK;
-            profile = Z88DK_PROFILE_SPECTRUM;
-        } else if (newTab == tabCompilerZ88dkCpc) {
-            selectedCompiler = COMPILER_Z88DK;
-            profile = Z88DK_PROFILE_CPC;
-        } else if (newTab == tabCompilerZ88dkSms) {
-            selectedCompiler = COMPILER_Z88DK;
-            profile = Z88DK_PROFILE_SMS;
-        } else if (newTab == tabCompilerZ88dkGameGear) {
-            selectedCompiler = COMPILER_Z88DK;
-            profile = Z88DK_PROFILE_GAME_GEAR;
-        } else if (newTab == tabCompilerZ88dkMsx) {
-            selectedCompiler = COMPILER_Z88DK;
-            profile = Z88DK_PROFILE_MSX;
-        } else if (newTab == tabCompilerGcc) {
-            selectedCompiler = COMPILER_GCC;
-        } else if (newTab == tabCompilerCc65) {
-            selectedCompiler = ConfigModel.COMPILER_CC65;
-        } else if (newTab == tabCompilerMakefile) {
-            selectedCompiler = COMPILER_MAKEFILE;
-        } else {
-            selectedCompiler = COMPILER_GBDK;
+        if (comboZ88dkPlatform != null) {
+            comboZ88dkPlatform.setConverter(labels(Z88dkPlatform::displayName));
+            comboZ88dkPlatform.getItems().setAll(Z88dkPlatform.values());
+            comboZ88dkPlatform.valueProperty().addListener((obs, oldPlatform, platform) -> showZ88dkPlatform(platform));
         }
-
-        saveCompilerSelection(selectedCompiler, profile, false);
-        showError("");
+        if (comboZ88dkClib != null) comboZ88dkClib.getItems().setAll(ConfigModel.getSupportedZ88dkClibOptions());
+        // Sus valores cambian al elegir otra plataforma: los cambios sin guardar se
+        // miran en z88dkOptions, no en los campos.
+        FormChangeTracker.ignore(comboZ88dkPlatform);
+        FormChangeTracker.ignore(boxZ88dkOptions);
     }
 
-    private void saveCompilerSelection(String compiler, String z88dkProfile, boolean persist) {
-        String normalizedCompiler = normalizeCompiler(compiler);
-        String normalizedProfile = normalizeZ88dkProfile(z88dkProfile);
-
-        String cc65Target = resolveCurrentCc65Target();
-        if (ConfigModel.COMPILER_CC65.equalsIgnoreCase(normalizedCompiler) && comboCompilador != null) {
-            String comboLabel = comboCompilador.getSelectionModel().getSelectedItem();
-            if (comboLabel != null && (comboLabel.equalsIgnoreCase(getCc65DisplayLabel())
-                    || comboLabel.equalsIgnoreCase(getCc65C64DisplayLabel())
-                    || comboLabel.equalsIgnoreCase(getCc65NesDisplayLabel()))) {
-                cc65Target = resolveCc65TargetFromSelection(comboLabel);
+    private static <T> StringConverter<T> labels(Function<T, String> label) {
+        return new StringConverter<>() {
+            @Override
+            public String toString(T value) {
+                return value == null ? "" : label.apply(value);
             }
-        }
-        String normalizedEmulator = getEmulatorForCompiler(normalizedCompiler, normalizedProfile, cc65Target);
 
+            @Override
+            public T fromString(String text) {
+                throw new UnsupportedOperationException("selector no editable");
+            }
+        };
+    }
+
+    private void loadCompilerChoiceFromConfig() {
+        CompilerChoice choice = CompilerChoice.fromConfig(
+            configModel.getConfigProperty("compilador_seleccionado", ConfigModel.COMPILER_GBDK),
+            configModel.getConfigProperty("z88dk_profile", ConfigModel.Z88DK_PROFILE_SPECTRUM),
+            configModel.getConfigProperty("cc65_target", ConfigModel.CC65_TARGET_ATARI));
+        selectCompiler(choice);
+        showOptionsFor(choice);
+    }
+
+    /** Rellena el selector (sus textos dependen del idioma) y deja {@code choice} elegido. */
+    private void selectCompiler(CompilerChoice choice) {
+        if (comboCompilador == null) return;
         syncingCompilerUi = true;
         try {
-            if (tabPaneCompilerOptions != null) {
-                if (COMPILER_Z88DK.equalsIgnoreCase(normalizedCompiler) && tabCompilerZ88dkSpectrum != null && tabCompilerZ88dkCpc != null) {
-                    tabPaneCompilerOptions.getSelectionModel().select(resolveZ88dkTabForProfile(normalizedProfile));
-                } else if (COMPILER_MAKEFILE.equalsIgnoreCase(normalizedCompiler) && tabCompilerMakefile != null) {
-                    tabPaneCompilerOptions.getSelectionModel().select(tabCompilerMakefile);
-                } else if (ConfigModel.COMPILER_CC65.equalsIgnoreCase(normalizedCompiler) && tabCompilerCc65 != null) {
-                    tabPaneCompilerOptions.getSelectionModel().select(tabCompilerCc65);
-                } else if (COMPILER_GCC.equalsIgnoreCase(normalizedCompiler) && tabCompilerGcc != null) {
-                    tabPaneCompilerOptions.getSelectionModel().select(tabCompilerGcc);
-                } else if (tabCompilerGbdk != null) {
-                    tabPaneCompilerOptions.getSelectionModel().select(tabCompilerGbdk);
-                }
-            }
-
-            if (comboCompilador != null) {
-                comboCompilador.getSelectionModel().select(toCompilerDisplayLabel(normalizedCompiler, normalizedProfile));
-            }
+            comboCompilador.getItems().setAll(CompilerChoice.values());
+            comboCompilador.setValue(null);
+            comboCompilador.setValue(choice);
         } finally {
             syncingCompilerUi = false;
         }
+    }
 
-        configModel.setConfigProperty("compilador_seleccionado", normalizedCompiler);
-        configModel.setConfigProperty("z88dk_profile", normalizedProfile);
-        configModel.setConfigProperty("cc65_target", cc65Target);
-        configModel.setConfigProperty("emulador_seleccionado", normalizedEmulator);
-
-        if (persist) {
-            persistConfig();
-            persistCompilerSettingsToActiveWorkspace();
+    /** Abre la subpestaña con las opciones del compilador elegido. */
+    private void showOptionsFor(CompilerChoice choice) {
+        if (choice == null) return;
+        if (tabPaneCompilerOptions != null) {
+            tabPaneCompilerOptions.getSelectionModel().select(switch (choice) {
+                case GBDK -> tabCompilerGbdk;
+                case Z88DK_SPECTRUM, Z88DK_CPC, Z88DK_SMS, Z88DK_GAME_GEAR, Z88DK_MSX -> tabCompilerZ88dk;
+                case CC65_ATARI, CC65_C64, CC65_NES -> tabCompilerCc65;
+                case GCC -> tabCompilerGcc;
+                case MAKEFILE -> tabCompilerMakefile;
+            });
         }
-    }
-
-    private String getEmulatorForCompiler(String compiler, String z88dkProfile, String cc65Target) {
-        String norm = normalizeCompiler(compiler);
-        if (COMPILER_Z88DK.equalsIgnoreCase(norm)) {
-            String z = normalizeZ88dkProfile(z88dkProfile);
-            if (Z88DK_PROFILE_CPC.equals(z)) return EMULATOR_CAP32;
-            if (Z88DK_PROFILE_MSX.equals(z)) return EMULATOR_OPENMSX;
-            if (Z88DK_PROFILE_SMS.equals(z) || Z88DK_PROFILE_GAME_GEAR.equals(z)) return EMULATOR_EMULICIOUS;
-            return EMULATOR_JSPECCY;
-        }
-        if (ConfigModel.COMPILER_CC65.equalsIgnoreCase(norm)) {
-            if (CC65_TARGET_NES.equalsIgnoreCase(cc65Target)) return EMULATOR_MESEN;
-            return CC65_TARGET_C64.equalsIgnoreCase(cc65Target) ? EMULATOR_VICE : EMULATOR_ALTIRRA;
-        }
-        return EMULATOR_EMULICIOUS;
-    }
-
-    private String getSelectedZ88dkProfile() {
-        if (tabPaneCompilerOptions == null) {
-            return normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
-        }
-
-        Tab selected = tabPaneCompilerOptions.getSelectionModel().getSelectedItem();
-        if (selected == tabCompilerZ88dkCpc) return Z88DK_PROFILE_CPC;
-        if (selected == tabCompilerZ88dkSms) return Z88DK_PROFILE_SMS;
-        if (selected == tabCompilerZ88dkGameGear) return Z88DK_PROFILE_GAME_GEAR;
-        if (selected == tabCompilerZ88dkMsx) return Z88DK_PROFILE_MSX;
-        if (selected == tabCompilerZ88dkSpectrum) return Z88DK_PROFILE_SPECTRUM;
-        return normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
-    }
-
-    private String normalizeZ88dkProfile(String profile) {
-        if (Z88DK_PROFILE_CPC.equalsIgnoreCase(profile)) return Z88DK_PROFILE_CPC;
-        if (Z88DK_PROFILE_SMS.equalsIgnoreCase(profile)) return Z88DK_PROFILE_SMS;
-        if (Z88DK_PROFILE_GAME_GEAR.equalsIgnoreCase(profile)) return Z88DK_PROFILE_GAME_GEAR;
-        if (Z88DK_PROFILE_MSX.equalsIgnoreCase(profile)) return Z88DK_PROFILE_MSX;
-        return Z88DK_PROFILE_SPECTRUM;
-    }
-
-    private String normalizeCompiler(String compiler) {
-        if (compiler == null) return COMPILER_GBDK;
-
-        String normalized = compiler.trim();
-
-        if (COMPILER_MAKEFILE.equalsIgnoreCase(normalized)) {
-            return COMPILER_MAKEFILE;
-        }
-
-        if (COMPILER_GBDK.equalsIgnoreCase(normalized)
-            || normalized.equalsIgnoreCase(getGbdkDisplayLabel())) {
-            return COMPILER_GBDK;
-        }
-
-        if (COMPILER_Z88DK.equalsIgnoreCase(normalized)
-            || LEGACY_DISPLAY_Z88DK.equalsIgnoreCase(normalized)
-            || LEGACY_SPECTRUM.equalsIgnoreCase(normalized)
-            || normalized.equalsIgnoreCase(getZ88dkSpectrumDisplayLabel())
-            || normalized.equalsIgnoreCase(getZ88dkCpcDisplayLabel())
-            || normalized.toLowerCase(Locale.ROOT).contains("z88dk")) {
-            return COMPILER_Z88DK;
-        }
-
-        if (COMPILER_GCC.equalsIgnoreCase(normalized)
-            || normalized.equalsIgnoreCase(getGccDisplayLabel())
-            || normalized.toLowerCase(Locale.ROOT).contains("gcc")) {
-            return COMPILER_GCC;
-        }
-
-        if (ConfigModel.COMPILER_CC65.equalsIgnoreCase(normalized)
-            || normalized.equalsIgnoreCase(getCc65DisplayLabel())
-            || normalized.equalsIgnoreCase(getCc65C64DisplayLabel())
-            || normalized.equalsIgnoreCase(getCc65NesDisplayLabel())
-            || normalized.toLowerCase(Locale.ROOT).contains("cc65")
-            || normalized.toLowerCase(Locale.ROOT).contains("atari")
-            || normalized.toLowerCase(Locale.ROOT).contains("c64")
-            || normalized.toLowerCase(Locale.ROOT).contains("nes")) {
-            return ConfigModel.COMPILER_CC65;
-        }
-
-        return COMPILER_GBDK;
-    }
-
-    private String toCompilerDisplayLabel(String normalizedCompiler, String z88dkProfile) {
-        if (COMPILER_Z88DK.equalsIgnoreCase(normalizedCompiler)) {
-            String z = normalizeZ88dkProfile(z88dkProfile);
-            if (Z88DK_PROFILE_CPC.equals(z)) return getZ88dkCpcDisplayLabel();
-            if (Z88DK_PROFILE_SMS.equals(z)) return getZ88dkSmsDisplayLabel();
-            if (Z88DK_PROFILE_GAME_GEAR.equals(z)) return getZ88dkGameGearDisplayLabel();
-            if (Z88DK_PROFILE_MSX.equals(z)) return getZ88dkMsxDisplayLabel();
-            return getZ88dkSpectrumDisplayLabel();
-        }
-        if (COMPILER_GCC.equalsIgnoreCase(normalizedCompiler)) return getGccDisplayLabel();
-        if (ConfigModel.COMPILER_CC65.equalsIgnoreCase(normalizedCompiler)) {
-            String target = resolveCurrentCc65Target();
-            if (CC65_TARGET_NES.equals(target)) return getCc65NesDisplayLabel();
-            if (CC65_TARGET_C64.equals(target)) return getCc65C64DisplayLabel();
-            return getCc65DisplayLabel();
-        }
-        if (COMPILER_MAKEFILE.equalsIgnoreCase(normalizedCompiler)) return COMPILER_MAKEFILE;
-        return getGbdkDisplayLabel();
-    }
-
-    private String getGbdkDisplayLabel() {
-        ResourceBundle bundle = getCurrentBundle();
-        return bundle.containsKey("config.compiler.option.gbdk")
-            ? bundle.getString("config.compiler.option.gbdk")
-            : "GBDK (Game Boy)";
-    }
-
-    private String getCc65DisplayLabel() {
-        ResourceBundle bundle = getCurrentBundle();
-        return bundle.containsKey("config.compiler.option.cc65")
-            ? bundle.getString("config.compiler.option.cc65")
-            : "CC65 (Atari XE/XL)";
-    }
-
-    private String getCc65C64DisplayLabel() {
-        ResourceBundle bundle = getCurrentBundle();
-        return bundle.containsKey("config.compiler.option.cc65.c64")
-            ? bundle.getString("config.compiler.option.cc65.c64")
-            : "CC65 (C64)";
-    }
-
-    private String getCc65NesDisplayLabel() {
-        ResourceBundle bundle = getCurrentBundle();
-        return bundle.containsKey("config.compiler.option.cc65.nes")
-            ? bundle.getString("config.compiler.option.cc65.nes")
-            : "CC65 (NES)";
-    }
-
-    private String resolveCurrentCc65Target() {
-        String selected = configModel.getConfigProperty("cc65_target", CC65_TARGET_ATARI);
-        if (CC65_TARGET_NES.equalsIgnoreCase(selected)) return CC65_TARGET_NES;
-        if (CC65_TARGET_C64.equalsIgnoreCase(selected)) return CC65_TARGET_C64;
-        return CC65_TARGET_ATARI;
-    }
-
-    private String resolveCc65TargetFromSelection(String compilerLabel) {
-        if (compilerLabel != null && compilerLabel.equalsIgnoreCase(getCc65NesDisplayLabel())) {
-            return CC65_TARGET_NES;
-        }
-        if (compilerLabel != null && compilerLabel.equalsIgnoreCase(getCc65C64DisplayLabel())) {
-            return CC65_TARGET_C64;
-        }
-        return CC65_TARGET_ATARI;
-    }
-
-    private String resolveZ88dkProfileFromSelection(String compilerLabel, String fallbackProfile) {
-        if (compilerLabel == null) return normalizeZ88dkProfile(fallbackProfile);
-
-        if (compilerLabel.equalsIgnoreCase(getZ88dkCpcDisplayLabel())) return Z88DK_PROFILE_CPC;
-        if (compilerLabel.equalsIgnoreCase(getZ88dkSpectrumDisplayLabel())) return Z88DK_PROFILE_SPECTRUM;
-        if (compilerLabel.equalsIgnoreCase(getZ88dkSmsDisplayLabel())) return Z88DK_PROFILE_SMS;
-        if (compilerLabel.equalsIgnoreCase(getZ88dkGameGearDisplayLabel())) return Z88DK_PROFILE_GAME_GEAR;
-        if (compilerLabel.equalsIgnoreCase(getZ88dkMsxDisplayLabel())) return Z88DK_PROFILE_MSX;
-
-        return normalizeZ88dkProfile(fallbackProfile);
-    }
-
-    private String getZ88dkSpectrumDisplayLabel() {
-        ResourceBundle bundle = getCurrentBundle();
-        return bundle.containsKey("config.compiler.option.z88dk.spectrum")
-            ? bundle.getString("config.compiler.option.z88dk.spectrum")
-            : "Z88DK (Spectrum)";
-    }
-
-    private String getZ88dkCpcDisplayLabel() {
-        ResourceBundle bundle = getCurrentBundle();
-        return bundle.containsKey("config.compiler.option.z88dk.cpc")
-            ? bundle.getString("config.compiler.option.z88dk.cpc")
-            : "Z88DK (CPC)";
-    }
-
-    private String getZ88dkSmsDisplayLabel() {
-        ResourceBundle bundle = getCurrentBundle();
-        return bundle.containsKey("config.compiler.option.z88dk.sms")
-            ? bundle.getString("config.compiler.option.z88dk.sms")
-            : "Z88DK (Master System)";
-    }
-
-    private String getZ88dkGameGearDisplayLabel() {
-        ResourceBundle bundle = getCurrentBundle();
-        return bundle.containsKey("config.compiler.option.z88dk.gamegear")
-            ? bundle.getString("config.compiler.option.z88dk.gamegear")
-            : "Z88DK (Game Gear)";
-    }
-
-    private String getZ88dkMsxDisplayLabel() {
-        ResourceBundle bundle = getCurrentBundle();
-        return bundle.containsKey("config.compiler.option.z88dk.msx")
-            ? bundle.getString("config.compiler.option.z88dk.msx")
-            : "Z88DK (MSX)";
-    }
-
-    private String getGccDisplayLabel() {
-        ResourceBundle bundle = getCurrentBundle();
-        return bundle.containsKey("config.compiler.option.gcc")
-            ? bundle.getString("config.compiler.option.gcc")
-            : "C normal (gcc)";
-    }
-
-    private void refreshCompilerComboItems() {
-        if (comboCompilador == null) return;
-
-        String compiler = normalizeCompiler(configModel.getConfigProperty("compilador_seleccionado", COMPILER_GBDK));
-        String profile = normalizeZ88dkProfile(configModel.getConfigProperty("z88dk_profile", Z88DK_PROFILE_SPECTRUM));
-
-        comboCompilador.getItems().setAll(
-            getGbdkDisplayLabel(),
-            getZ88dkSpectrumDisplayLabel(),
-            getZ88dkCpcDisplayLabel(),
-            getZ88dkSmsDisplayLabel(),
-            getZ88dkGameGearDisplayLabel(),
-            getZ88dkMsxDisplayLabel(),
-            getCc65DisplayLabel(),
-            getCc65C64DisplayLabel(),
-            getCc65NesDisplayLabel(),
-            getGccDisplayLabel(),
-            COMPILER_MAKEFILE
-        );
-        comboCompilador.getSelectionModel().select(toCompilerDisplayLabel(compiler, profile));
+        if (choice.isZ88dk()) selectZ88dkPlatform(choice.z88dkPlatform());
+        showError("");
     }
 
     /**
@@ -1907,91 +1438,6 @@ public class ConfigController {
     private void showError(String message) {
         if (lblError != null) {
             lblError.setText(message);
-        }
-    }
-
-    /**
-     * guardar evento del botón bin de spectrum
-     * @param event
-     */
-    @FXML
-    public void onSaveSpectrumBin(ActionEvent event) {
-        if (txtSpectrumBin != null) {
-            String path = txtSpectrumBin.getText();
-            configModel.setConfigProperty("spectrum_bin", path);
-            persistConfig();
-            persistCompilerSettingsToActiveWorkspace();
-            UserActionMonitor.compilerPathUpdated("Z88DK-Spectrum", path);
-        }
-    }
-
-    @FXML
-    public void onSaveCpcBin(ActionEvent event) {
-        if (txtCpcBin != null) {
-            String path = txtCpcBin.getText();
-            configModel.setConfigProperty("cpc_bin", path);
-            persistConfig();
-            persistCompilerSettingsToActiveWorkspace();
-            UserActionMonitor.compilerPathUpdated("Z88DK-CPC", path);
-        }
-    }
-
-    @FXML
-    public void onSaveSmsBin(ActionEvent event) {
-        if (txtSmsBin != null) {
-            String path = txtSmsBin.getText();
-            configModel.setConfigProperty("sms_bin", path);
-            persistConfig();
-            persistCompilerSettingsToActiveWorkspace();
-            UserActionMonitor.compilerPathUpdated("Z88DK-SMS", path);
-        }
-    }
-
-    @FXML
-    public void onSaveGgBin(ActionEvent event) {
-        if (txtGgBin != null) {
-            String path = txtGgBin.getText();
-            configModel.setConfigProperty("gg_bin", path);
-            persistConfig();
-            persistCompilerSettingsToActiveWorkspace();
-            UserActionMonitor.compilerPathUpdated("Z88DK-GameGear", path);
-        }
-    }
-
-    @FXML
-    public void onSaveMsxBin(ActionEvent event) {
-        if (txtMsxBin != null) {
-            String path = txtMsxBin.getText();
-            configModel.setConfigProperty("msx_bin", path);
-            persistConfig();
-            persistCompilerSettingsToActiveWorkspace();
-            UserActionMonitor.compilerPathUpdated("Z88DK-MSX", path);
-        }
-    }
-
-    @FXML
-    public void onSaveZ88dkFlags(ActionEvent event) {
-        if (persistZ88dkFlags(true)) {
-            showError("");
-        }
-    }
-
-    @FXML
-    public void onSaveGbdkOpts(ActionEvent event) {
-        persistGbdkOpts(true);
-    }
-
-    @FXML
-    public void onSaveMakeOpts(ActionEvent event) {
-        if (persistMakeOpts(true)) {
-            showError("");
-        }
-    }
-
-    @FXML
-    public void onSaveProjectDetectionPrefs(ActionEvent event) {
-        if (persistProjectDetectionPrefs(true)) {
-            showError("");
         }
     }
 
@@ -2034,7 +1480,7 @@ public class ConfigController {
             : CompileCommandService.GBDK_DRIVER_SAMARUC;
     }
 
-    private void persistGbdkOpts(boolean persist) {
+    private void storeGbdkOpts() {
         String optLevel  = comboGbdkOptLevel != null && comboGbdkOptLevel.getValue() != null
                            ? comboGbdkOptLevel.getValue() : ConfigModel.GBDK_OPT_NONE;
         boolean optSpeed = chkGbdkOptSpeed != null && chkGbdkOptSpeed.isSelected();
@@ -2047,11 +1493,6 @@ public class ConfigController {
         configModel.setConfigProperty("gbdk_defines", txtGbdkDefines != null ? txtGbdkDefines.getText().trim() : "");
         configModel.setConfigProperty("gbdk_includes", txtGbdkIncludes != null ? txtGbdkIncludes.getText().trim() : "");
         configModel.setConfigProperty("gbdk_extra_args", txtGbdkExtraArgs != null ? txtGbdkExtraArgs.getText().trim() : "");
-
-        if (persist) {
-            persistConfig();
-            persistCompilerSettingsToActiveWorkspace();
-        }
     }
 
     private void loadGccOptsFromConfig() {
@@ -2074,7 +1515,7 @@ public class ConfigController {
         }
     }
 
-    private boolean persistGccOpts(boolean persist) {
+    private void storeGccOpts() {
         String gccBin = txtGccBin != null ? txtGccBin.getText().trim() : "";
         String optLevel = comboGccOptLevel != null && comboGccOptLevel.getValue() != null
             ? comboGccOptLevel.getValue() : ConfigModel.GCC_OPT_NONE;
@@ -2084,18 +1525,6 @@ public class ConfigController {
         configModel.setConfigProperty("gcc_defines", txtGccDefines != null ? txtGccDefines.getText().trim() : "");
         configModel.setConfigProperty("gcc_includes", txtGccIncludes != null ? txtGccIncludes.getText().trim() : "");
         configModel.setConfigProperty("gcc_extra_args", txtGccExtraArgs != null ? txtGccExtraArgs.getText().trim() : "");
-
-        if (persist) {
-            persistConfig();
-            persistCompilerSettingsToActiveWorkspace();
-        }
-        return true;
-    }
-
-    @FXML
-    public void onSaveGccOpts(ActionEvent event) {
-        if (persistGccOpts(true)) markSaved(tabCompilerGcc);
-        showError("");
     }
 
     @FXML
@@ -2138,32 +1567,16 @@ public class ConfigController {
         }
     }
 
-    private boolean persistCc65Opts(boolean persist) {
+    private void storeCc65Opts() {
         String cc65Bin = txtCc65Bin != null ? txtCc65Bin.getText().trim() : "";
-        String altirraBin = txtAltirraBin != null ? txtAltirraBin.getText().trim() : "";
-        String viceBin = txtViceBin != null ? txtViceBin.getText().trim() : "";
         String optLevel = comboCc65OptLevel != null && comboCc65OptLevel.getValue() != null
             ? comboCc65OptLevel.getValue() : ConfigModel.CC65_OPT_NONE;
 
         configModel.setConfigProperty("cc65_bin", cc65Bin);
-        configModel.setConfigProperty("altirra_bin", altirraBin);
-        configModel.setConfigProperty("vice_bin", viceBin);
         configModel.setConfigProperty("cc65_opt_level", optLevel);
         configModel.setConfigProperty("cc65_defines", txtCc65Defines != null ? txtCc65Defines.getText().trim() : "");
         configModel.setConfigProperty("cc65_includes", txtCc65Includes != null ? txtCc65Includes.getText().trim() : "");
         configModel.setConfigProperty("cc65_extra_args", txtCc65ExtraArgs != null ? txtCc65ExtraArgs.getText().trim() : "");
-
-        if (persist) {
-            persistConfig();
-            persistCompilerSettingsToActiveWorkspace();
-        }
-        return true;
-    }
-
-    @FXML
-    public void onSaveCc65Opts(ActionEvent event) {
-        if (persistCc65Opts(true)) markSaved(tabCompilerCc65);
-        showError("");
     }
 
     @FXML
@@ -2201,119 +1614,71 @@ public class ConfigController {
         }
     }
 
-    private void loadZ88dkFlagsFromConfig() {
-        if (comboZ88dkSpectrumClib != null) {
-            comboZ88dkSpectrumClib.getItems().setAll(ConfigModel.getSupportedZ88dkClibOptions());
-            String selected = configModel.getConfigProperty("z88dk_clib_option", ConfigModel.Z88DK_CLIB_NEW);
-            comboZ88dkSpectrumClib.getSelectionModel().select(selected);
+    private void loadZ88dkFromConfig() {
+        for (Z88dkPlatform platform : Z88dkPlatform.values()) {
+            z88dkOptions.put(platform, Z88dkPlatformOptions.load(platform, configModel::getConfigProperty));
+            String bin = configModel.getConfigProperty(platform.binKey(), "");
+            z88dkBins.put(platform, bin == null ? "" : bin.trim());
+        }
+        savedZ88dkOptions.clear();
+        savedZ88dkOptions.putAll(z88dkOptions);
+
+        boolean mixed = z88dkBins.values().stream().distinct().count() > 1;
+        loadedZ88dkBin = z88dkBins.values().stream().filter(bin -> !bin.isEmpty()).findFirst().orElse("");
+        if (txtZ88dkBin != null) txtZ88dkBin.setText(loadedZ88dkBin);
+        if (lblZ88dkBinMixed != null) {
+            lblZ88dkBinMixed.setVisible(mixed);
+            lblZ88dkBinMixed.setManaged(mixed);
         }
 
-        if (comboZ88dkCpcClib != null) {
-            comboZ88dkCpcClib.getItems().setAll(ConfigModel.getSupportedZ88dkClibOptions());
-            String selected = configModel.getConfigProperty("z88dk_cpc_clib_option", ConfigModel.Z88DK_CLIB_DEFAULT);
-            comboZ88dkCpcClib.getSelectionModel().select(selected);
-        }
+        shownZ88dkPlatform = null;
+        selectZ88dkPlatform(Z88dkPlatform.fromProfile(
+            configModel.getConfigProperty("z88dk_profile", ConfigModel.Z88DK_PROFILE_SPECTRUM)));
+    }
 
-        if (chkZ88dkSpectrumCrtOrgCode != null) {
-            chkZ88dkSpectrumCrtOrgCode.setSelected(Boolean.parseBoolean(configModel.getConfigProperty("z88dk_use_pragma_crt_org_code_32768", "true")));
+    private void selectZ88dkPlatform(Z88dkPlatform platform) {
+        if (comboZ88dkPlatform != null && comboZ88dkPlatform.getValue() != platform) {
+            comboZ88dkPlatform.setValue(platform);
         }
-        if (txtZ88dkSpectrumTarget != null) {
-            txtZ88dkSpectrumTarget.setText(configModel.getConfigProperty("z88dk_target", "+zx"));
-        }
-        if (chkZ88dkSpectrumCreateApp != null) {
-            chkZ88dkSpectrumCreateApp.setSelected(Boolean.parseBoolean(configModel.getConfigProperty("z88dk_create_app", "true")));
-        }
-        if (txtZ88dkSpectrumDefines != null) {
-            txtZ88dkSpectrumDefines.setText(configModel.getConfigProperty("z88dk_defines", ""));
-        }
-        if (txtZ88dkSpectrumIncludes != null) {
-            txtZ88dkSpectrumIncludes.setText(configModel.getConfigProperty("z88dk_includes", ""));
-        }
-        if (txtZ88dkSpectrumExtraArgs != null) {
-            txtZ88dkSpectrumExtraArgs.setText(configModel.getConfigProperty("z88dk_extra_args", ""));
-        }
+        showZ88dkPlatform(platform);
+    }
 
-        if (chkZ88dkCpcCrtOrgCode != null) {
-            chkZ88dkCpcCrtOrgCode.setSelected(Boolean.parseBoolean(configModel.getConfigProperty("z88dk_cpc_use_pragma_crt_org_code_32768", "false")));
-        }
-        if (txtZ88dkCpcTarget != null) {
-            txtZ88dkCpcTarget.setText(configModel.getConfigProperty("z88dk_cpc_target", "+cpc"));
-        }
-        if (chkZ88dkCpcCreateApp != null) {
-            chkZ88dkCpcCreateApp.setSelected(Boolean.parseBoolean(configModel.getConfigProperty("z88dk_cpc_create_app", "true")));
-        }
-        if (txtZ88dkCpcDefines != null) {
-            txtZ88dkCpcDefines.setText(configModel.getConfigProperty("z88dk_cpc_defines", ""));
-        }
-        if (txtZ88dkCpcIncludes != null) {
-            txtZ88dkCpcIncludes.setText(configModel.getConfigProperty("z88dk_cpc_includes", ""));
-        }
-        if (txtZ88dkCpcExtraArgs != null) {
-            txtZ88dkCpcExtraArgs.setText(configModel.getConfigProperty("z88dk_cpc_extra_args", ""));
-        }
+    /** Pasa el formulario de Z88DK a {@code platform}, sin perder lo escrito en la anterior. */
+    private void showZ88dkPlatform(Z88dkPlatform platform) {
+        if (platform == null || platform == shownZ88dkPlatform) return;
+        rememberShownZ88dkOptions();
+        Z88dkPlatformOptions options = z88dkOptions.get(platform);
+        if (options == null || boxZ88dkOptions == null) return;
+        shownZ88dkPlatform = platform;
+        comboZ88dkClib.setValue(options.clib());
+        chkZ88dkCrtOrgCode.setSelected(options.crtOrgCode());
+        chkZ88dkCrtOrgCode.setVisible(platform.crtOrgCodeSupported());
+        chkZ88dkCrtOrgCode.setManaged(platform.crtOrgCodeSupported());
+        txtZ88dkTarget.setText(options.target());
+        txtZ88dkTarget.setPromptText(platform.defaultTarget());
+        chkZ88dkCreateApp.setSelected(options.createApp());
+        txtZ88dkDefines.setText(options.defines());
+        txtZ88dkIncludes.setText(options.includes());
+        txtZ88dkExtraArgs.setText(options.extraArgs());
+    }
 
-        if (comboZ88dkSmsClib != null) {
-            comboZ88dkSmsClib.getItems().setAll(ConfigModel.getSupportedZ88dkClibOptions());
-            String selected = configModel.getConfigProperty("z88dk_sms_clib_option", ConfigModel.Z88DK_CLIB_DEFAULT);
-            comboZ88dkSmsClib.getSelectionModel().select(selected);
-        }
-        if (txtZ88dkSmsTarget != null) {
-            txtZ88dkSmsTarget.setText(configModel.getConfigProperty("z88dk_sms_target", "+sms"));
-        }
-        if (chkZ88dkSmsCreateApp != null) {
-            chkZ88dkSmsCreateApp.setSelected(Boolean.parseBoolean(configModel.getConfigProperty("z88dk_sms_create_app", "true")));
-        }
-        if (txtZ88dkSmsDefines != null) {
-            txtZ88dkSmsDefines.setText(configModel.getConfigProperty("z88dk_sms_defines", ""));
-        }
-        if (txtZ88dkSmsIncludes != null) {
-            txtZ88dkSmsIncludes.setText(configModel.getConfigProperty("z88dk_sms_includes", ""));
-        }
-        if (txtZ88dkSmsExtraArgs != null) {
-            txtZ88dkSmsExtraArgs.setText(configModel.getConfigProperty("z88dk_sms_extra_args", ""));
-        }
+    private void rememberShownZ88dkOptions() {
+        if (shownZ88dkPlatform == null) return;
+        z88dkOptions.put(shownZ88dkPlatform, new Z88dkPlatformOptions(
+            comboZ88dkClib.getValue(), chkZ88dkCrtOrgCode.isSelected(), txtZ88dkTarget.getText(),
+            chkZ88dkCreateApp.isSelected(), txtZ88dkDefines.getText(), txtZ88dkIncludes.getText(),
+            txtZ88dkExtraArgs.getText()));
+    }
 
-        if (comboZ88dkGgClib != null) {
-            comboZ88dkGgClib.getItems().setAll(ConfigModel.getSupportedZ88dkClibOptions());
-            String selected = configModel.getConfigProperty("z88dk_gg_clib_option", ConfigModel.Z88DK_CLIB_DEFAULT);
-            comboZ88dkGgClib.getSelectionModel().select(selected);
-        }
-        if (txtZ88dkGgTarget != null) {
-            txtZ88dkGgTarget.setText(configModel.getConfigProperty("z88dk_gg_target", ConfigModel.Z88DK_TARGET_GAME_GEAR_DEFAULT));
-        }
-        if (chkZ88dkGgCreateApp != null) {
-            chkZ88dkGgCreateApp.setSelected(Boolean.parseBoolean(configModel.getConfigProperty("z88dk_gg_create_app", "true")));
-        }
-        if (txtZ88dkGgDefines != null) {
-            txtZ88dkGgDefines.setText(configModel.getConfigProperty("z88dk_gg_defines", ""));
-        }
-        if (txtZ88dkGgIncludes != null) {
-            txtZ88dkGgIncludes.setText(configModel.getConfigProperty("z88dk_gg_includes", ""));
-        }
-        if (txtZ88dkGgExtraArgs != null) {
-            txtZ88dkGgExtraArgs.setText(configModel.getConfigProperty("z88dk_gg_extra_args", ""));
-        }
-
-        if (comboZ88dkMsxClib != null) {
-            comboZ88dkMsxClib.getItems().setAll(ConfigModel.getSupportedZ88dkClibOptions());
-            String selected = configModel.getConfigProperty("z88dk_msx_clib_option", ConfigModel.Z88DK_CLIB_DEFAULT);
-            comboZ88dkMsxClib.getSelectionModel().select(selected);
-        }
-        if (txtZ88dkMsxTarget != null) {
-            txtZ88dkMsxTarget.setText(configModel.getConfigProperty("z88dk_msx_target", "+msx"));
-        }
-        if (chkZ88dkMsxCreateApp != null) {
-            chkZ88dkMsxCreateApp.setSelected(Boolean.parseBoolean(configModel.getConfigProperty("z88dk_msx_create_app", "true")));
-        }
-        if (txtZ88dkMsxDefines != null) {
-            txtZ88dkMsxDefines.setText(configModel.getConfigProperty("z88dk_msx_defines", ""));
-        }
-        if (txtZ88dkMsxIncludes != null) {
-            txtZ88dkMsxIncludes.setText(configModel.getConfigProperty("z88dk_msx_includes", ""));
-        }
-        if (txtZ88dkMsxExtraArgs != null) {
-            txtZ88dkMsxExtraArgs.setText(configModel.getConfigProperty("z88dk_msx_extra_args", ""));
-        }
+    /**
+     * Rutas del bin de Z88DK por plataforma. El diálogo solo pide una: si no se ha
+     * tocado, cada plataforma conserva la que tuviera; si se ha cambiado, vale para todas.
+     */
+    private Map<Z88dkPlatform, String> editedZ88dkBins() {
+        Map<Z88dkPlatform, String> bins = new EnumMap<>(z88dkBins);
+        String typed = textOf(txtZ88dkBin);
+        if (txtZ88dkBin != null && !typed.equals(loadedZ88dkBin)) bins.replaceAll((platform, bin) -> typed);
+        return bins;
     }
 
     private void loadMakeOptsFromConfig() {
@@ -2331,7 +1696,7 @@ public class ConfigController {
         }
     }
 
-    private boolean persistMakeOpts(boolean persist) {
+    private boolean storeMakeOpts() {
         String makeExecutable = sanitizeMakeField(txtMakeExecutable != null ? txtMakeExecutable.getText() : "", true);
         String makeBuildTarget = sanitizeMakeField(txtMakeBuildTarget != null ? txtMakeBuildTarget.getText() : "", true);
         String makeRunTarget = sanitizeMakeField(txtMakeRunTarget != null ? txtMakeRunTarget.getText() : "run", false);
@@ -2351,11 +1716,6 @@ public class ConfigController {
         if (txtMakeBuildTarget != null) txtMakeBuildTarget.setText(makeBuildTarget);
         if (txtMakeRunTarget != null) txtMakeRunTarget.setText(makeRunTarget);
         if (txtMakeExtraArgs != null) txtMakeExtraArgs.setText(makeExtraArgs);
-
-        if (persist) {
-            persistConfig();
-            persistCompilerSettingsToActiveWorkspace();
-        }
 
         return true;
     }
@@ -2385,7 +1745,7 @@ public class ConfigController {
         updateProjectDetectionControlsState();
     }
 
-    private boolean persistProjectDetectionPrefs(boolean persist) {
+    private void storeProjectDetectionPrefs() {
         boolean autoApply = chkProjectDetectAutoApply != null && chkProjectDetectAutoApply.isSelected();
         commitSpinnerText(spProjectDetectThreshold);
         int threshold = spProjectDetectThreshold != null && spProjectDetectThreshold.getValue() != null
@@ -2396,12 +1756,6 @@ public class ConfigController {
         configModel.setConfigProperty("project_detect_auto_apply_threshold", Integer.toString(threshold));
 
         updateProjectDetectionControlsState();
-
-        if (persist) {
-            persistConfig();
-        }
-
-        return true;
     }
 
     private void updateProjectDetectionControlsState() {
@@ -2414,78 +1768,10 @@ public class ConfigController {
         }
     }
 
-    private boolean persistZ88dkFlags(boolean persist) {
-        if (!validateZ88dkTargets()) {
-            return false;
-        }
-
-        String spectrumClibOption = comboZ88dkSpectrumClib != null ? comboZ88dkSpectrumClib.getValue() : ConfigModel.Z88DK_CLIB_NEW;
-        String spectrumUseCrtOrg = chkZ88dkSpectrumCrtOrgCode != null ? Boolean.toString(chkZ88dkSpectrumCrtOrgCode.isSelected()) : "true";
-        String cpcClibOption = comboZ88dkCpcClib != null ? comboZ88dkCpcClib.getValue() : ConfigModel.Z88DK_CLIB_DEFAULT;
-        String cpcUseCrtOrg = chkZ88dkCpcCrtOrgCode != null ? Boolean.toString(chkZ88dkCpcCrtOrgCode.isSelected()) : "false";
-
-        configModel.setConfigProperty("z88dk_clib_option", spectrumClibOption != null ? spectrumClibOption : ConfigModel.Z88DK_CLIB_NEW);
-        configModel.setConfigProperty("z88dk_use_pragma_crt_org_code_32768", spectrumUseCrtOrg);
-        configModel.setConfigProperty("z88dk_target", txtZ88dkSpectrumTarget != null ? txtZ88dkSpectrumTarget.getText().trim() : "+zx");
-        configModel.setConfigProperty("z88dk_create_app", chkZ88dkSpectrumCreateApp != null ? Boolean.toString(chkZ88dkSpectrumCreateApp.isSelected()) : "true");
-        configModel.setConfigProperty("z88dk_defines", txtZ88dkSpectrumDefines != null ? txtZ88dkSpectrumDefines.getText().trim() : "");
-        configModel.setConfigProperty("z88dk_includes", txtZ88dkSpectrumIncludes != null ? txtZ88dkSpectrumIncludes.getText().trim() : "");
-        configModel.setConfigProperty("z88dk_extra_args", txtZ88dkSpectrumExtraArgs != null ? txtZ88dkSpectrumExtraArgs.getText().trim() : "");
-
-        configModel.setConfigProperty("z88dk_cpc_clib_option", cpcClibOption != null ? cpcClibOption : ConfigModel.Z88DK_CLIB_DEFAULT);
-        configModel.setConfigProperty("z88dk_cpc_use_pragma_crt_org_code_32768", cpcUseCrtOrg);
-        configModel.setConfigProperty("z88dk_cpc_target", txtZ88dkCpcTarget != null ? txtZ88dkCpcTarget.getText().trim() : "+cpc");
-        configModel.setConfigProperty("z88dk_cpc_create_app", chkZ88dkCpcCreateApp != null ? Boolean.toString(chkZ88dkCpcCreateApp.isSelected()) : "true");
-        configModel.setConfigProperty("z88dk_cpc_defines", txtZ88dkCpcDefines != null ? txtZ88dkCpcDefines.getText().trim() : "");
-        configModel.setConfigProperty("z88dk_cpc_includes", txtZ88dkCpcIncludes != null ? txtZ88dkCpcIncludes.getText().trim() : "");
-        configModel.setConfigProperty("z88dk_cpc_extra_args", txtZ88dkCpcExtraArgs != null ? txtZ88dkCpcExtraArgs.getText().trim() : "");
-
-        String smsClibOption = comboZ88dkSmsClib != null ? comboZ88dkSmsClib.getValue() : ConfigModel.Z88DK_CLIB_DEFAULT;
-        configModel.setConfigProperty("z88dk_sms_clib_option", smsClibOption != null ? smsClibOption : ConfigModel.Z88DK_CLIB_DEFAULT);
-        configModel.setConfigProperty("z88dk_sms_target", txtZ88dkSmsTarget != null ? txtZ88dkSmsTarget.getText().trim() : "+sms");
-        configModel.setConfigProperty("z88dk_sms_create_app", chkZ88dkSmsCreateApp != null ? Boolean.toString(chkZ88dkSmsCreateApp.isSelected()) : "true");
-        configModel.setConfigProperty("z88dk_sms_defines", txtZ88dkSmsDefines != null ? txtZ88dkSmsDefines.getText().trim() : "");
-        configModel.setConfigProperty("z88dk_sms_includes", txtZ88dkSmsIncludes != null ? txtZ88dkSmsIncludes.getText().trim() : "");
-        configModel.setConfigProperty("z88dk_sms_extra_args", txtZ88dkSmsExtraArgs != null ? txtZ88dkSmsExtraArgs.getText().trim() : "");
-
-        String ggClibOption = comboZ88dkGgClib != null ? comboZ88dkGgClib.getValue() : ConfigModel.Z88DK_CLIB_DEFAULT;
-        configModel.setConfigProperty("z88dk_gg_clib_option", ggClibOption != null ? ggClibOption : ConfigModel.Z88DK_CLIB_DEFAULT);
-        configModel.setConfigProperty("z88dk_gg_target", txtZ88dkGgTarget != null ? txtZ88dkGgTarget.getText().trim() : ConfigModel.Z88DK_TARGET_GAME_GEAR_DEFAULT);
-        configModel.setConfigProperty("z88dk_gg_create_app", chkZ88dkGgCreateApp != null ? Boolean.toString(chkZ88dkGgCreateApp.isSelected()) : "true");
-        configModel.setConfigProperty("z88dk_gg_defines", txtZ88dkGgDefines != null ? txtZ88dkGgDefines.getText().trim() : "");
-        configModel.setConfigProperty("z88dk_gg_includes", txtZ88dkGgIncludes != null ? txtZ88dkGgIncludes.getText().trim() : "");
-        configModel.setConfigProperty("z88dk_gg_extra_args", txtZ88dkGgExtraArgs != null ? txtZ88dkGgExtraArgs.getText().trim() : "");
-
-        String msxClibOption = comboZ88dkMsxClib != null ? comboZ88dkMsxClib.getValue() : ConfigModel.Z88DK_CLIB_DEFAULT;
-        configModel.setConfigProperty("z88dk_msx_clib_option", msxClibOption != null ? msxClibOption : ConfigModel.Z88DK_CLIB_DEFAULT);
-        configModel.setConfigProperty("z88dk_msx_target", txtZ88dkMsxTarget != null ? txtZ88dkMsxTarget.getText().trim() : "+msx");
-        configModel.setConfigProperty("z88dk_msx_create_app", chkZ88dkMsxCreateApp != null ? Boolean.toString(chkZ88dkMsxCreateApp.isSelected()) : "true");
-        configModel.setConfigProperty("z88dk_msx_defines", txtZ88dkMsxDefines != null ? txtZ88dkMsxDefines.getText().trim() : "");
-        configModel.setConfigProperty("z88dk_msx_includes", txtZ88dkMsxIncludes != null ? txtZ88dkMsxIncludes.getText().trim() : "");
-        configModel.setConfigProperty("z88dk_msx_extra_args", txtZ88dkMsxExtraArgs != null ? txtZ88dkMsxExtraArgs.getText().trim() : "");
-
-        if (persist) {
-            persistConfig();
-            persistCompilerSettingsToActiveWorkspace();
-        }
-
-        return true;
-    }
-
-    private boolean validateZ88dkTargets() {
-        String spectrumTarget = txtZ88dkSpectrumTarget != null ? txtZ88dkSpectrumTarget.getText().trim() : "";
-        if (spectrumTarget.isEmpty() || !spectrumTarget.startsWith("+")) {
-            showError(tr("config.compiler.z88dk.target.invalid", "El target de Z88DK debe empezar por '+' (ejemplo: +zx)."));
-            return false;
-        }
-
-        String cpcTarget = txtZ88dkCpcTarget != null ? txtZ88dkCpcTarget.getText().trim() : "";
-        if (cpcTarget.isEmpty() || !cpcTarget.startsWith("+")) {
-            showError(tr("config.compiler.z88dk.target.invalid", "El target de Z88DK debe empezar por '+' (ejemplo: +zx)."));
-            return false;
-        }
-
-        return true;
+    private void storeZ88dkOpts() {
+        rememberShownZ88dkOptions();
+        z88dkOptions.forEach((platform, options) -> options.toSettings(platform).forEach(configModel::setConfigProperty));
+        editedZ88dkBins().forEach((platform, bin) -> configModel.setConfigProperty(platform.binKey(), bin));
     }
 
     /**
@@ -2493,86 +1779,66 @@ public class ConfigController {
      * @param event
      */
     @FXML
-    public void onSeleccionarSpectrumBin(ActionEvent event) {
+    public void onSeleccionarZ88dkBin(ActionEvent event) {
         javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
 
         chooser.setTitle(trFmt("config.chooser.binFolder", "Seleccionar carpeta bin de {0}", "Z88DK"));
 
-        File selectedDir = chooser.showDialog(txtSpectrumBin.getScene().getWindow());
+        File selectedDir = chooser.showDialog(txtZ88dkBin.getScene().getWindow());
 
         if (selectedDir != null) {
-            txtSpectrumBin.setText(selectedDir.getAbsolutePath());
-            UserActionMonitor.compilerPathUpdated("Z88DK-Spectrum", selectedDir.getAbsolutePath());
+            txtZ88dkBin.setText(selectedDir.getAbsolutePath());
+            UserActionMonitor.compilerPathUpdated("Z88DK", selectedDir.getAbsolutePath());
         }
     }
 
+    /** Guarda los cambios y cierra; si algo no es válido, se queda abierto. */
     @FXML
-    public void onSeleccionarCpcBin(ActionEvent event) {
-        javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
-
-        chooser.setTitle(trFmt("config.chooser.binFolder", "Seleccionar carpeta bin de {0}", "Z88DK (CPC)"));
-
-        File selectedDir = chooser.showDialog(txtCpcBin.getScene().getWindow());
-
-        if (selectedDir != null) {
-            txtCpcBin.setText(selectedDir.getAbsolutePath());
-            UserActionMonitor.compilerPathUpdated("Z88DK-CPC", selectedDir.getAbsolutePath());
-        }
+    private void onAcceptConfig(ActionEvent event) {
+        if (saveUnsavedChanges()) closeDialog();
     }
 
+    /** Guarda los cambios sin cerrar. */
     @FXML
-    public void onSeleccionarSmsBin(ActionEvent event) {
-        javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
-
-        chooser.setTitle(trFmt("config.chooser.binFolder", "Seleccionar carpeta bin de {0}", "Z88DK (SMS)"));
-
-        File selectedDir = chooser.showDialog(txtSmsBin.getScene().getWindow());
-
-        if (selectedDir != null) {
-            txtSmsBin.setText(selectedDir.getAbsolutePath());
-            UserActionMonitor.compilerPathUpdated("Z88DK-SMS", selectedDir.getAbsolutePath());
-        }
+    private void onApplyConfig(ActionEvent event) {
+        saveUnsavedChanges();
     }
 
+    /** Cierra sin guardar, preguntando antes si hay cambios. También es la tecla Escape. */
     @FXML
-    public void onSeleccionarGgBin(ActionEvent event) {
-        javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
-
-        chooser.setTitle(trFmt("config.chooser.binFolder", "Seleccionar carpeta bin de {0}", "Z88DK (Game Gear)"));
-
-        File selectedDir = chooser.showDialog(txtGgBin.getScene().getWindow());
-
-        if (selectedDir != null) {
-            txtGgBin.setText(selectedDir.getAbsolutePath());
-            UserActionMonitor.compilerPathUpdated("Z88DK-GameGear", selectedDir.getAbsolutePath());
-        }
+    private void onCancelConfig(ActionEvent event) {
+        if (confirmClose()) closeDialog();
     }
 
-    @FXML
-    public void onSeleccionarMsxBin(ActionEvent event) {
-        javafx.stage.DirectoryChooser chooser = new javafx.stage.DirectoryChooser();
-
-        chooser.setTitle(trFmt("config.chooser.binFolder", "Seleccionar carpeta bin de {0}", "Z88DK (MSX)"));
-
-        File selectedDir = chooser.showDialog(txtMsxBin.getScene().getWindow());
-
-        if (selectedDir != null) {
-            txtMsxBin.setText(selectedDir.getAbsolutePath());
-            UserActionMonitor.compilerPathUpdated("Z88DK-MSX", selectedDir.getAbsolutePath());
+    private void closeDialog() {
+        if (tabPaneConfig != null && tabPaneConfig.getScene() != null
+            && tabPaneConfig.getScene().getWindow() instanceof Stage stage) {
+            stage.close();
         }
+        if (onCloseCallback != null) onCloseCallback.run();
     }
 
     /**
-     * Cerrar ventana de configuración
-     * @param event
+     * Guarda cada sección con cambios. Si una no es válida, muestra su pestaña con
+     * el error y no sigue con las demás.
+     *
+     * @return si se ha guardado todo
      */
-    @FXML
-    private void onCloseConfig(ActionEvent event) {
-        if (!confirmClose()) return;
-        Stage stage = (Stage) ((Node) event.getSource()).getScene().getWindow();
-        stage.close();
-
-        if (onCloseCallback != null) onCloseCallback.run();
+    boolean saveUnsavedChanges() {
+        showError("");
+        boolean reapplyEditor = false;
+        boolean saved = true;
+        for (FormSection section : dirtySections()) {
+            if (!section.save().getAsBoolean()) {
+                if (tabPaneConfig != null) tabPaneConfig.getSelectionModel().select(section.tab());
+                saved = false;
+                break;
+            }
+            reapplyEditor |= section.tab() == tabAppearance || section.tab() == tabEditor;
+            markSaved(section);
+        }
+        if (reapplyEditor && onAppearanceApplied != null) onAppearanceApplied.run();
+        return saved;
     }
 
     /**
@@ -2582,7 +1848,7 @@ public class ConfigController {
      * @return si el diálogo puede cerrarse
      */
     public boolean confirmClose() {
-        List<FormSection> dirty = dirtySections();
+        List<Tab> dirty = tabsWithUnsavedChanges();
         if (dirty.isEmpty()) return true;
 
         ButtonType save = new ButtonType(tr("config.unsaved.save", "Guardar"), ButtonBar.ButtonData.YES);
@@ -2591,7 +1857,7 @@ public class ConfigController {
         Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "", save, discard, cancel);
         alert.setTitle(tr("config.unsaved.title", "Cambios sin guardar"));
         alert.setHeaderText(tr("config.unsaved.header", "Hay cambios sin guardar en la configuración"));
-        String tabs = dirty.stream().map(section -> section.tab().getText()).collect(Collectors.joining(", "));
+        String tabs = dirty.stream().map(Tab::getText).collect(Collectors.joining(", "));
         alert.setContentText(trFmt("config.unsaved.content",
             "Pestañas con cambios: {0}.\n¿Quieres guardarlos antes de cerrar?", tabs));
         if (tabPaneConfig != null && tabPaneConfig.getScene() != null) {
@@ -2599,82 +1865,63 @@ public class ConfigController {
         }
         Optional<ButtonType> answer = alert.showAndWait();
         if (answer.isEmpty() || answer.get() == cancel) return false;
-        if (answer.get() == discard) {
-            if (dirty.stream().anyMatch(section -> section.tab() == tabCompilador)) {
-                restoreSavedCompilerSelection();
-            }
-            return true;
-        }
-        for (FormSection section : dirty) {
-            section.save().fire();
-            if (formChanges.isDirty(section.tab().getContent())) {
-                // No se pudo guardar (p. ej. un valor no valido): se queda abierto
-                // en esa pestaña para que se vea el error.
-                if (tabPaneConfig != null) tabPaneConfig.getSelectionModel().select(section.tab());
-                return false;
-            }
-        }
-        return true;
+        return answer.get() == discard || saveUnsavedChanges();
     }
 
-    /** Pestañas con cambios sin guardar, en orden. */
+    /** Pestañas con cambios sin guardar, en el orden en que se ven. */
     List<Tab> tabsWithUnsavedChanges() {
-        return dirtySections().stream().map(FormSection::tab).toList();
+        Set<Tab> dirty = dirtySections().stream().map(FormSection::tab).collect(Collectors.toSet());
+        return tabPaneConfig == null ? List.of() : tabPaneConfig.getTabs().stream().filter(dirty::contains).toList();
     }
 
     private List<FormSection> dirtySections() {
+        for (Spinner<Integer> spinner : List.of(spProjectDetectThreshold, spColumnRuler, spEditorZoom,
+                spAiPort, spAiMaxContextKb, spAiMaxFiles, spAiMaxLogLines)) {
+            commitSpinnerText(spinner);
+        }
+        rememberShownZ88dkOptions();
         return formSections().stream()
-            .filter(section -> formChanges.isDirty(section.tab().getContent()))
+            .filter(section -> formChanges.isDirty(section.root())
+                || section.tab() == tabCompilador && !z88dkOptions.equals(savedZ88dkOptions))
             .toList();
     }
 
+    /**
+     * Secciones en el orden en que se guardan. General va la última porque cambiar
+     * el idioma recarga los textos y selectores del resto.
+     */
     private List<FormSection> formSections() {
-        return java.util.stream.Stream.of(
-                new FormSection(tabIdioma, btnGuardarIdioma),
-                new FormSection(tabAppearance, btnGuardarAppearance),
-                new FormSection(tabCompilador, btnGuardarCompilador),
-                new FormSection(tabGitHub, btnSaveGithub),
-                new FormSection(tabPlugins, btnSaveMarketplaceUrl),
-                new FormSection(tabAi, btnSaveAi))
-            .filter(section -> section.tab() != null && section.tab().getContent() != null && section.save() != null)
-            .toList();
+        return List.of(
+            new FormSection(tabCompilador, tabCompilador.getContent(), this::saveCompiler),
+            new FormSection(tabEmulators, tabEmulators.getContent(), this::saveEmulators),
+            new FormSection(tabAppearance, tabAppearance.getContent(), this::saveAppearance),
+            new FormSection(tabEditor, tabEditor.getContent(), this::saveEditor),
+            new FormSection(tabIntegrations, boxGithub, this::saveGithub),
+            new FormSection(tabIntegrations, boxAi, this::saveAi),
+            new FormSection(tabExtensions, tabExtensions.getContent(), this::saveMarketplaceUrl),
+            new FormSection(tabGeneral, tabGeneral.getContent(), this::saveGeneral));
     }
 
-    private void markSaved(Tab tab) {
-        if (tab != null && tab.getContent() != null) formChanges.snapshot(tab.getContent());
+    private void markSaved(FormSection section) {
+        formChanges.snapshot(section.root());
+        if (section.tab() == tabCompilador) markZ88dkSaved();
+    }
+
+    private void markZ88dkSaved() {
+        rememberShownZ88dkOptions();
+        savedZ88dkOptions.clear();
+        savedZ88dkOptions.putAll(z88dkOptions);
+        z88dkBins.putAll(editedZ88dkBins());
+        loadedZ88dkBin = textOf(txtZ88dkBin);
+        boolean mixed = z88dkBins.values().stream().distinct().count() > 1;
+        lblZ88dkBinMixed.setVisible(mixed);
+        lblZ88dkBinMixed.setManaged(mixed);
     }
 
     private void markAllSaved() {
-        if (tabPaneConfig != null) formChanges.snapshot(tabPaneConfig);
-    }
-
-    /**
-     * Elegir compilador (o pestaña de compilador) cambia el modelo en memoria
-     * antes de guardar; al descartar se vuelve a lo que hay en disco.
-     */
-    private void restoreSavedCompilerSelection() {
-        java.util.Properties onDisk = configRepository.load(configFile);
-        for (String key : List.of("compilador_seleccionado", "z88dk_profile", "cc65_target", "emulador_seleccionado")) {
-            String value = onDisk.getProperty(key);
-            if (value != null) configModel.setConfigProperty(key, value);
-        }
-    }
-
-    /**
-     * Escape cierra (preguntando si hay cambios) e Intro guarda la pestaña
-     * visible. En Plugins Intro no hace nada: casi todo son listas.
-     */
-    private void setupDialogKeys() {
-        if (btnCerrarConfig != null) btnCerrarConfig.setCancelButton(true);
-        FormChangeTracker.ignore(txtCompilador);
-        if (tabPaneConfig == null) return;
-        tabPaneConfig.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> updateDefaultButton(newTab));
-        updateDefaultButton(tabPaneConfig.getSelectionModel().getSelectedItem());
-    }
-
-    private void updateDefaultButton(Tab selected) {
-        for (FormSection section : formSections()) {
-            section.save().setDefaultButton(section.tab() == selected && section.tab() != tabPlugins);
+        if (tabPaneConfig != null) {
+            formChanges.snapshot(tabPaneConfig);
+            markZ88dkSaved();
         }
     }
 
@@ -2700,44 +1947,34 @@ public class ConfigController {
         spinner.getEditor().setText(spinner.getValueFactory().getConverter().toString(spinner.getValue()));
     }
 
-    /**
-     * guardar evento del botón de opción de idioma
-     * @param event
-     */
-    @FXML
-    public void onSaveLanguage(ActionEvent event) {
-        String selectedDisplayName = comboIdioma.getSelectionModel().getSelectedItem();
-        String selectedLanguageCode = languageService.getLanguageCodeByName(selectedDisplayName);
-        String selectedReadmeLanguage = comboReadmeLanguage != null
-            ? comboReadmeLanguage.getSelectionModel().getSelectedItem()
-            : "English";
+    private boolean saveGeneral() {
+        String language = languageService.getLanguageCodeByName(comboIdioma.getValue());
+        String readmeLanguage = toReadmeLanguageCode(comboReadmeLanguage.getValue());
+        boolean languageChanged = !language.equals(configModel.getConfigProperty("idioma", "es"));
 
-        // Actualizar modelo y persistir - Usar código de idioma directamente
-        configModel.setConfigProperty("idioma", selectedLanguageCode);
-        configModel.setConfigProperty("project_readme_language", toReadmeLanguageCode(selectedReadmeLanguage));
-        languageService.setLanguage(selectedLanguageCode);
+        configModel.setConfigProperty("idioma", language);
+        configModel.setConfigProperty("project_readme_language", readmeLanguage);
+        configModel.setConfigProperty("terminal_shell", toTerminalShellCode(comboTerminalShell.getValue()));
+        configModel.setEnableLogs(chkEnableLogs.isSelected());
+        configModel.setShowHomeOnStartup(chkShowHomeOnStartup.isSelected());
+        UpdatePreferences.load(configModel)
+            .withCheckOnStartup(chkCheckUpdatesOnStartup.isSelected())
+            .store(configModel);
         persistConfig();
-        UserActionMonitor.languageChanged(selectedLanguageCode);
 
-        // Refrescar textos locales en el diálogo
-        refreshTexts(
-            tabIdioma,
-            tabCompilador,
-            lblIdioma,
-            lblCompilador,
-            lblTituloConfig,
-            btnCerrarConfig,
-            btnGuardarIdioma,
-            btnGuardarCompilador
-        );
-
-        // Notificar mediante el listener de propiedad en MainController (también mantener el callback opcional)
-        markSaved(tabIdioma);
-        if (onLanguageChanged != null) onLanguageChanged.run();
+        if (languageChanged) {
+            languageService.setLanguage(language);
+            UserActionMonitor.languageChanged(language);
+            refreshTexts();
+            loadTerminalShellFromConfig();
+            // Los selectores se han rellenado de nuevo con los textos del otro idioma.
+            formChanges.snapshot(tabAppearance.getContent());
+            if (onLanguageChanged != null) onLanguageChanged.run();
+        }
+        return true;
     }
 
-    @FXML
-    public void onSaveEditorAppearance(ActionEvent event) {
+    private boolean saveAppearance() {
         String appearance = ConfigModel.EDITOR_APPEARANCE_MODERN_DARK;
         if (editingTheme != null) {
             syncThemeControlsToModel();
@@ -2758,51 +1995,27 @@ public class ConfigController {
             selectThemeInUi(editingTheme.getId());
         }
         configModel.setConfigProperty("editor_appearance", appearance);
-        if (comboTerminalShell != null) {
-            String selectedShell = comboTerminalShell.getSelectionModel().getSelectedItem();
-            configModel.setConfigProperty("terminal_shell", toTerminalShellCode(selectedShell));
-        }
-        if (chkEnableLogs != null) {
-            configModel.setEnableLogs(chkEnableLogs.isSelected());
-        }
-        if (chkShowHomeOnStartup != null) {
-            configModel.setShowHomeOnStartup(chkShowHomeOnStartup.isSelected());
-        }
-        if (chkCheckUpdatesOnStartup != null) {
-            UpdatePreferences.load(configModel)
-                .withCheckOnStartup(chkCheckUpdatesOnStartup.isSelected())
-                .store(configModel);
-        }
-        if (chkSyntaxCheckOnSave != null) {
-            configModel.setSyntaxCheckOnSave(chkSyntaxCheckOnSave.isSelected());
-        }
-        if (chkShowLineNumbers != null) {
-            configModel.setShowLineNumbers(chkShowLineNumbers.isSelected());
-        }
-        if (chkShowMinimap != null) {
-            configModel.setShowMinimap(chkShowMinimap.isSelected());
-        }
-        if (chkWrapLines != null) {
-            configModel.setWordWrap(chkWrapLines.isSelected());
-        }
         if (spEditorZoom != null && spEditorZoom.getValue() != null) {
             configModel.setEditorZoom(spEditorZoom.getValue());
         }
-        if (chkIndentGuides != null) configModel.setIndentGuides(chkIndentGuides.isSelected());
-        if (chkShowWhitespace != null) configModel.setShowWhitespace(chkShowWhitespace.isSelected());
-        if (chkHighlightOccurrences != null) configModel.setHighlightOccurrences(chkHighlightOccurrences.isSelected());
-        if (spColumnRuler != null && spColumnRuler.getValue() != null) {
-            configModel.setColumnRuler(spColumnRuler.getValue());
-        }
-        if (chkTrimTrailingWhitespace != null) configModel.setTrimTrailingWhitespaceOnSave(chkTrimTrailingWhitespace.isSelected());
-        if (chkInsertFinalNewline != null) configModel.setInsertFinalNewlineOnSave(chkInsertFinalNewline.isSelected());
         persistConfig();
         applyApplicationAppearanceToCurrentScene(appearance);
-        if (onAppearanceApplied != null) {
-            onAppearanceApplied.run();
-        }
-        showError("");
-        markSaved(tabAppearance);
+        return true;
+    }
+
+    private boolean saveEditor() {
+        configModel.setShowLineNumbers(chkShowLineNumbers.isSelected());
+        configModel.setShowMinimap(chkShowMinimap.isSelected());
+        configModel.setWordWrap(chkWrapLines.isSelected());
+        configModel.setIndentGuides(chkIndentGuides.isSelected());
+        configModel.setShowWhitespace(chkShowWhitespace.isSelected());
+        configModel.setHighlightOccurrences(chkHighlightOccurrences.isSelected());
+        configModel.setColumnRuler(spColumnRuler.getValue());
+        configModel.setSyntaxCheckOnSave(chkSyntaxCheckOnSave.isSelected());
+        configModel.setTrimTrailingWhitespaceOnSave(chkTrimTrailingWhitespace.isSelected());
+        configModel.setInsertFinalNewlineOnSave(chkInsertFinalNewline.isSelected());
+        persistConfig();
+        return true;
     }
 
     /**
@@ -2817,24 +2030,19 @@ public class ConfigController {
         }
     }
 
-    /**
-     * Guardar el token de GitHub en la configuración ({@code github.token}).
-     */
-    @FXML
-    public void onSaveGithub(ActionEvent event) {
-        if (txtGithubToken == null) return;
-        String token = txtGithubToken.getText() == null ? "" : txtGithubToken.getText().trim();
-        if (token.isBlank()) {
-            showError(tr("config.github.token.empty", "Introduce un token o usa 'Borrar token'."));
-            return;
+    /** Guarda el token de GitHub ({@code github.token}); vacío, lo borra. */
+    private boolean saveGithub() {
+        String token = textOf(txtGithubToken);
+        if (token.isEmpty()) {
+            configModel.removeConfigProperty(GitHubAuthService.CONFIG_KEY);
+        } else {
+            configModel.setConfigProperty(GitHubAuthService.CONFIG_KEY, token);
         }
-        configModel.setConfigProperty(GitHubAuthService.CONFIG_KEY, token);
         persistConfig();
-        showError("");
-        if (lblGithubStatus != null) {
-            lblGithubStatus.setText(tr("config.github.saved", "Token guardado."));
-        }
-        markSaved(tabGitHub);
+        lblGithubStatus.setText(token.isEmpty()
+            ? tr("config.github.cleared", "Token eliminado.")
+            : tr("config.github.saved", "Token guardado."));
+        return true;
     }
 
     /**
@@ -2850,7 +2058,7 @@ public class ConfigController {
         if (lblGithubStatus != null) {
             lblGithubStatus.setText(tr("config.github.cleared", "Token eliminado."));
         }
-        markSaved(tabGitHub);
+        formChanges.snapshot(boxGithub);
         if (lblError != null) {
             lblError.setText("");
         }
@@ -2883,28 +2091,24 @@ public class ConfigController {
     }
 
     /**
-     * Guardar los ajustes del asistente IA en su fichero propio y refrescar el
+     * Guarda los ajustes del asistente IA en su fichero propio y refresca el
      * servicio activo en el editor principal a traves de onAiSettingsChanged.
      */
-    @FXML
-    public void onSaveAi(ActionEvent event) {
-        if (spAiPort == null) return;
-        AiSettings settings = new AiSettings(
-                txtAiCliPath != null ? txtAiCliPath.getText() : null,
-                spAiPort.getValueFactory().getValue(),
-                txtAiWorkingDir == null || txtAiWorkingDir.getText() == null || txtAiWorkingDir.getText().trim().isEmpty()
-                        ? null
-                        : java.nio.file.Path.of(txtAiWorkingDir.getText().trim()),
-                spAiMaxContextKb.getValueFactory().getValue(),
-                spAiMaxFiles.getValueFactory().getValue(),
-                spAiMaxLogLines.getValueFactory().getValue());
-        new AiSettingsRepository().save(settings);
-        if (lblAiStatus != null) {
-            lblAiStatus.setText(tr("config.ai.saved", "Ajustes guardados. Se aplican en tu siguiente consulta."));
+    private boolean saveAi() {
+        String workingDir = textOf(txtAiWorkingDir);
+        Path directory;
+        try {
+            directory = workingDir.isEmpty() ? null : Path.of(workingDir);
+        } catch (InvalidPathException ex) {
+            showError(tr("config.ai.workingDir.invalid", "El directorio de trabajo del asistente IA no es una ruta válida."));
+            return false;
         }
-        if (lblError != null) lblError.setText("");
-        markSaved(tabAi);
+        new AiSettingsRepository().save(new AiSettings(
+            txtAiCliPath.getText(), spAiPort.getValue(), directory,
+            spAiMaxContextKb.getValue(), spAiMaxFiles.getValue(), spAiMaxLogLines.getValue()));
+        lblAiStatus.setText(tr("config.ai.saved", "Ajustes guardados. Se aplican en tu siguiente consulta."));
         if (onAiSettingsChanged != null) onAiSettingsChanged.run();
+        return true;
     }
 
     @FXML
@@ -2959,6 +2163,7 @@ public class ConfigController {
         if (typed != null && !typed.isBlank()) {
             configModel.setConfigProperty(GitHubAuthService.CONFIG_KEY, typed.trim());
             persistConfig();
+            formChanges.snapshot(boxGithub);
         }
 
         btnVerifyGithub.setDisable(true);
@@ -3006,35 +2211,37 @@ public class ConfigController {
         lblGithubStatus.setText(text);
     }
 
-    /**
-     * Refrescar textos de la aplicación según el idioma seleccionado.
-     * @param tabIdioma
-     * @param tabCompilador
-     * @param lblIdioma
-     * @param lblCompilador
-     * @param lblTituloConfig
-     * @param btnCerrarConfig
-     * @param btnGuardarIdioma
-     * @param btnGuardarCompilador
-     */
-    public void refreshTexts(
-        Tab    tabIdioma,
-        Tab    tabCompilador,
-        Label  lblIdioma,
-        Label  lblCompilador,
-        Label  lblTituloConfig,
-        Button btnCerrarConfig,
-        Button btnGuardarIdioma,
-        Button btnGuardarCompilador
-    ) {
+    /** Refresca los textos del diálogo en el idioma configurado. */
+    private void refreshTexts() {
         String lang           = configModel.getConfigProperty("idioma", "es");
         Locale locale         = Locale.forLanguageTag(lang);
         ResourceBundle bundle = ResourceBundle.getBundle("i18n.MessagesBundle", locale);
 
-        if (tabIdioma            != null) tabIdioma            .setText(bundle.getString("label.languageTab"));
+        tabGeneral.setText(tr("config.tab.general", "General"));
+        tabEditor.setText(tr("config.tab.editor", "Editor"));
+        tabEmulators.setText(tr("config.tab.emulators", "Emuladores"));
+        tabIntegrations.setText(tr("config.tab.integrations", "Integraciones"));
+        tabExtensions.setText(tr("config.tab.extensions", "Extensiones"));
+        btnAcceptConfig.setText(tr("config.button.accept", "Aceptar"));
+        btnCancelConfig.setText(tr("config.button.cancel", "Cancelar"));
+        btnApplyConfig.setText(tr("config.button.apply", "Aplicar"));
+        lblEmulatorsIntro.setText(tr("config.emulators.intro", "Los emuladores vienen incluidos y se eligen según el compilador. Rellena una ruta solo para usar tu propia copia."));
+        lblAiSection.setText(tr("config.ai.tab", "Asistente IA"));
+        tabCompilerZ88dk.setText(tr("label.compiler.z88dkTab", "Z88DK"));
+        lblZ88dkBundled.setText(tr("label.compiler.z88dk.bundled", "Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)"));
+        lblZ88dkBin.setText(tr("label.compiler.z88dk.bin", "Ruta del bin de Z88DK:"));
+        lblZ88dkBinMixed.setText(tr("label.compiler.z88dk.binMixed", "Hay rutas distintas según la plataforma. Si cambias esta, se usará en todas."));
+        lblZ88dkPlatform.setText(tr("label.compiler.z88dk.platform", "Opciones de la plataforma:"));
+        lblZ88dkClib.setText(tr("label.compiler.z88dk.clib", "Opción -clib:"));
+        chkZ88dkCrtOrgCode.setText(tr("label.compiler.z88dk.crtOrgCode", "Usar -pragma-define:CRT_ORG_CODE=32768"));
+        lblZ88dkTarget.setText(tr("label.compiler.z88dk.target", "Target Z88DK:"));
+        chkZ88dkCreateApp.setText(tr("label.compiler.z88dk.createApp", "Usar -create-app"));
+        lblZ88dkDefines.setText(tr("label.compiler.z88dk.defines", "Defines (-D), separados por coma o espacio:"));
+        lblZ88dkIncludes.setText(tr("label.compiler.z88dk.includes", "Includes (-I), separados por ; o coma:"));
+        lblZ88dkExtraArgs.setText(tr("label.compiler.z88dk.extra", "Argumentos extra Z88DK:"));
+        txtZ88dkBin.setPromptText(tr("config.prompt.z88dkBin", "/ruta/a/Z88DK/bin"));
         if (tabAppearance        != null) tabAppearance        .setText(bundle.getString("label.appearanceTab"));
         if (lblIdioma            != null) lblIdioma            .setText(bundle.getString("label.language"));
-        if (lblEditorAppearance  != null) lblEditorAppearance  .setText(bundle.getString("label.editorAppearance"));
         if (lblThemeMode != null) lblThemeMode.setText(bundle.containsKey("config.theme.mode") ? bundle.getString("config.theme.mode") : "Modo:");
         if (lblThemeName != null) lblThemeName.setText(bundle.containsKey("config.theme.name") ? bundle.getString("config.theme.name") : "Nombre del modo:");
         if (lblThemeFont != null) lblThemeFont.setText(bundle.containsKey("config.theme.font.family") ? bundle.getString("config.theme.font.family") : "Fuente del editor:");
@@ -3053,17 +2260,11 @@ public class ConfigController {
         }
         if (tabCompilador        != null) tabCompilador        .setText(bundle.getString("label.compilerTab"));
         if (tabCompilerGbdk      != null) tabCompilerGbdk      .setText(bundle.getString("label.compiler.gbdkTab"));
-        if (tabCompilerZ88dkSpectrum != null) tabCompilerZ88dkSpectrum.setText(bundle.getString("label.compiler.z88dkSpectrumTab"));
-        if (tabCompilerZ88dkCpc  != null) tabCompilerZ88dkCpc  .setText(bundle.getString("label.compiler.z88dkCpcTab"));
         if (tabCompilerMakefile  != null) tabCompilerMakefile  .setText(bundle.getString("label.compiler.make.tab"));
-        if (tabPlugins           != null) tabPlugins           .setText(bundle.getString("config.plugins.tab"));
-        if (tabGitHub != null) tabGitHub.setText(bundle.containsKey("config.github.tab") ? bundle.getString("config.github.tab") : "GitHub");
         if (lblGithubToken != null) lblGithubToken.setText(bundle.containsKey("config.github.token.label") ? bundle.getString("config.github.token.label") : "Token de GitHub (PAT):");
         if (lblGithubTokenWarning != null) lblGithubTokenWarning.setText(bundle.containsKey("config.github.token.warning") ? bundle.getString("config.github.token.warning") : "El token se guarda en el fichero de configuración local de Samaruc. Solo se envía a api.github.com; nunca se incluye en URLs remotas de git.");
         if (btnVerifyGithub != null) btnVerifyGithub.setText(bundle.containsKey("config.github.verify") ? bundle.getString("config.github.verify") : "Verificar");
-        if (btnSaveGithub != null) btnSaveGithub.setText(bundle.containsKey("config.github.save") ? bundle.getString("config.github.save") : "Guardar");
         if (btnClearGithubToken != null) btnClearGithubToken.setText(bundle.containsKey("config.github.clear") ? bundle.getString("config.github.clear") : "Borrar token");
-        if (tabAi != null) tabAi.setText(bundle.containsKey("config.ai.tab") ? bundle.getString("config.ai.tab") : "Asistente IA");
         if (lblAiIntro != null) lblAiIntro.setText(bundle.containsKey("config.ai.tab.intro") ? bundle.getString("config.ai.tab.intro") : "Asistente de codigo basado en opencode. Las credenciales se gestionan con opencode auth, nunca con Samaruc.");
         if (lblAiCliPath != null) lblAiCliPath.setText(bundle.containsKey("config.ai.cliPath") ? bundle.getString("config.ai.cliPath") : "Ejecutable de opencode:");
         if (btnAiSeleccionarBin != null) btnAiSeleccionarBin.setText(bundle.containsKey("config.ai.browse") ? bundle.getString("config.ai.browse") : "...");
@@ -3074,62 +2275,14 @@ public class ConfigController {
         if (lblAiMaxContextKb != null) lblAiMaxContextKb.setText(bundle.containsKey("config.ai.maxContextKb") ? bundle.getString("config.ai.maxContextKb") : "Contexto maximo por fichero (KB):");
         if (lblAiMaxFiles != null) lblAiMaxFiles.setText(bundle.containsKey("config.ai.maxFiles") ? bundle.getString("config.ai.maxFiles") : "Ficheros maximos por prompt:");
         if (lblAiMaxLogLines != null) lblAiMaxLogLines.setText(bundle.containsKey("config.ai.maxLogLines") ? bundle.getString("config.ai.maxLogLines") : "Lineas de log de compilacion por prompt:");
-        if (btnSaveAi != null) btnSaveAi.setText(bundle.containsKey("button.saveAi") ? bundle.getString("button.saveAi") : "Guardar");
         if (lblPluginsInstalled  != null) lblPluginsInstalled  .setText(bundle.getString("config.plugins.installed"));
         if (lblCompilador        != null) lblCompilador        .setText(bundle.getString("label.compiler"));
         if (lblGbdkBundled       != null) lblGbdkBundled       .setText(bundle.getString("label.compiler.gbdk.bundled"));
-        if (lblZ88dkSpectrumBundled != null) lblZ88dkSpectrumBundled.setText(bundle.getString("label.compiler.z88dk.bundled"));
-        if (lblZ88dkCpcBundled != null) lblZ88dkCpcBundled.setText(bundle.getString("label.compiler.z88dk.bundled"));
         if (lblGbdkOpts          != null) lblGbdkOpts          .setText(bundle.getString("label.compiler.gbdk.opts"));
         if (lblGbdkOptLevel      != null) lblGbdkOptLevel      .setText(bundle.getString("label.compiler.gbdk.opt.level"));
         if (lblGbdkDefines       != null) lblGbdkDefines       .setText(bundle.getString("label.compiler.gbdk.defines"));
         if (lblGbdkIncludes      != null) lblGbdkIncludes      .setText(bundle.getString("label.compiler.gbdk.includes"));
         if (lblGbdkExtraArgs     != null) lblGbdkExtraArgs     .setText(bundle.getString("label.compiler.gbdk.extra"));
-        if (lblZ88dkSpectrumBin      != null) lblZ88dkSpectrumBin      .setText(bundle.getString("label.compiler.z88dk.spectrum.bin"));
-        if (lblZ88dkSpectrumOpts     != null) lblZ88dkSpectrumOpts     .setText(bundle.getString("label.compiler.z88dk.spectrum.opts"));
-        if (lblZ88dkSpectrumClib     != null) lblZ88dkSpectrumClib     .setText(bundle.getString("label.compiler.z88dk.clib"));
-        if (lblZ88dkSpectrumTarget   != null) lblZ88dkSpectrumTarget   .setText(bundle.getString("label.compiler.z88dk.target"));
-        if (chkZ88dkSpectrumCreateApp!= null) chkZ88dkSpectrumCreateApp.setText(bundle.getString("label.compiler.z88dk.createApp"));
-        if (lblZ88dkSpectrumDefines  != null) lblZ88dkSpectrumDefines  .setText(bundle.getString("label.compiler.z88dk.defines"));
-        if (lblZ88dkSpectrumIncludes != null) lblZ88dkSpectrumIncludes .setText(bundle.getString("label.compiler.z88dk.includes"));
-        if (lblZ88dkSpectrumExtraArgs!= null) lblZ88dkSpectrumExtraArgs.setText(bundle.getString("label.compiler.z88dk.extra"));
-        if (lblZ88dkCpcBin           != null) lblZ88dkCpcBin           .setText(bundle.getString("label.compiler.z88dk.cpc.bin"));
-        if (lblZ88dkCpcOpts          != null) lblZ88dkCpcOpts          .setText(bundle.getString("label.compiler.z88dk.cpc.opts"));
-        if (lblZ88dkCpcClib          != null) lblZ88dkCpcClib          .setText(bundle.getString("label.compiler.z88dk.clib"));
-        if (lblZ88dkCpcTarget        != null) lblZ88dkCpcTarget        .setText(bundle.getString("label.compiler.z88dk.target"));
-        if (chkZ88dkCpcCreateApp     != null) chkZ88dkCpcCreateApp     .setText(bundle.getString("label.compiler.z88dk.createApp"));
-        if (lblZ88dkCpcDefines       != null) lblZ88dkCpcDefines       .setText(bundle.getString("label.compiler.z88dk.defines"));
-        if (lblZ88dkCpcIncludes      != null) lblZ88dkCpcIncludes      .setText(bundle.getString("label.compiler.z88dk.includes"));
-        if (lblZ88dkCpcExtraArgs     != null) lblZ88dkCpcExtraArgs     .setText(bundle.getString("label.compiler.z88dk.extra"));
-        if (lblZ88dkSmsBundled != null) lblZ88dkSmsBundled.setText(tr("label.compiler.z88dk.bundled", "Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)"));
-        if (lblZ88dkSmsBin != null) lblZ88dkSmsBin.setText(tr("label.compiler.z88dk.sms.bin", "Ruta del bin de Z88DK (Master System):"));
-        if (lblZ88dkSmsOpts != null) lblZ88dkSmsOpts.setText(tr("label.compiler.z88dk.sms.opts", "Opciones de compilación Z88DK (Master System):"));
-        if (lblZ88dkSmsClib != null) lblZ88dkSmsClib.setText(tr("label.compiler.z88dk.clib", "Opción -clib:"));
-        if (lblZ88dkSmsTarget != null) lblZ88dkSmsTarget.setText(tr("label.compiler.z88dk.target", "Target Z88DK:"));
-        if (lblZ88dkSmsDefines != null) lblZ88dkSmsDefines.setText(tr("label.compiler.z88dk.defines", "Defines (-D), separados por coma o espacio:"));
-        if (lblZ88dkSmsIncludes != null) lblZ88dkSmsIncludes.setText(tr("label.compiler.z88dk.includes", "Includes (-I), separados por ; o coma:"));
-        if (lblZ88dkSmsExtraArgs != null) lblZ88dkSmsExtraArgs.setText(tr("label.compiler.z88dk.extra", "Argumentos extra Z88DK:"));
-        if (lblZ88dkGameGearBundled != null) lblZ88dkGameGearBundled.setText(tr("label.compiler.z88dk.bundled", "Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)"));
-        if (lblZ88dkGameGearBin != null) lblZ88dkGameGearBin.setText(tr("label.compiler.z88dk.gg.bin", "Ruta del bin de Z88DK (Game Gear):"));
-        if (lblZ88dkGameGearOpts != null) lblZ88dkGameGearOpts.setText(tr("label.compiler.z88dk.gg.opts", "Opciones de compilación Z88DK (Game Gear):"));
-        if (lblZ88dkGameGearClib != null) lblZ88dkGameGearClib.setText(tr("label.compiler.z88dk.clib", "Opción -clib:"));
-        if (lblZ88dkGameGearTarget != null) lblZ88dkGameGearTarget.setText(tr("label.compiler.z88dk.target", "Target Z88DK:"));
-        if (lblZ88dkGameGearDefines != null) lblZ88dkGameGearDefines.setText(tr("label.compiler.z88dk.defines", "Defines (-D), separados por coma o espacio:"));
-        if (lblZ88dkGameGearIncludes != null) lblZ88dkGameGearIncludes.setText(tr("label.compiler.z88dk.includes", "Includes (-I), separados por ; o coma:"));
-        if (lblZ88dkGameGearExtraArgs != null) lblZ88dkGameGearExtraArgs.setText(tr("label.compiler.z88dk.extra", "Argumentos extra Z88DK:"));
-        if (lblZ88dkMsxBundled != null) lblZ88dkMsxBundled.setText(tr("label.compiler.z88dk.bundled", "Z88DK se incluye con Samaruc (libs/devkits/z88dk/bin)"));
-        if (lblZ88dkMsxBin != null) lblZ88dkMsxBin.setText(tr("label.compiler.z88dk.msx.bin", "Ruta del bin de Z88DK (MSX):"));
-        if (lblZ88dkMsxOpts != null) lblZ88dkMsxOpts.setText(tr("label.compiler.z88dk.msx.opts", "Opciones de compilación Z88DK (MSX):"));
-        if (lblZ88dkMsxClib != null) lblZ88dkMsxClib.setText(tr("label.compiler.z88dk.clib", "Opción -clib:"));
-        if (lblZ88dkMsxTarget != null) lblZ88dkMsxTarget.setText(tr("label.compiler.z88dk.target", "Target Z88DK:"));
-        if (lblZ88dkMsxDefines != null) lblZ88dkMsxDefines.setText(tr("label.compiler.z88dk.defines", "Defines (-D), separados por coma o espacio:"));
-        if (lblZ88dkMsxIncludes != null) lblZ88dkMsxIncludes.setText(tr("label.compiler.z88dk.includes", "Includes (-I), separados por ; o coma:"));
-        if (lblZ88dkMsxExtraArgs != null) lblZ88dkMsxExtraArgs.setText(tr("label.compiler.z88dk.extra", "Argumentos extra Z88DK:"));
-        if (chkZ88dkSmsCreateApp != null) chkZ88dkSmsCreateApp.setText(tr("label.compiler.z88dk.createApp", "Usar -create-app"));
-        if (chkZ88dkGgCreateApp != null) chkZ88dkGgCreateApp.setText(tr("label.compiler.z88dk.createApp", "Usar -create-app"));
-        if (chkZ88dkMsxCreateApp != null) chkZ88dkMsxCreateApp.setText(tr("label.compiler.z88dk.createApp", "Usar -create-app"));
-        if (chkZ88dkSpectrumCrtOrgCode != null) chkZ88dkSpectrumCrtOrgCode.setText(tr("label.compiler.z88dk.crtOrgCode", "Usar -pragma-define:CRT_ORG_CODE=32768"));
-        if (chkZ88dkCpcCrtOrgCode != null) chkZ88dkCpcCrtOrgCode.setText(tr("label.compiler.z88dk.crtOrgCode", "Usar -pragma-define:CRT_ORG_CODE=32768"));
         if (chkGbdkOptSpeed != null) chkGbdkOptSpeed.setText(tr("label.compiler.gbdk.optSpeed", "-Wf--opt-code-speed  (optimizar para velocidad)"));
         if (chkGbdkOptSize != null) chkGbdkOptSize.setText(tr("label.compiler.gbdk.optSize", "-Wf--opt-code-size   (optimizar para tamaño)"));
         if (chkGbdkUseLcc != null) {
@@ -3142,11 +2295,6 @@ public class ConfigController {
         if (btnInstallIdioma != null) btnInstallIdioma.setText(tr("config.languages.install", "Instalar idioma"));
         if (lblTerminalShell != null) lblTerminalShell.setText(tr("config.terminal.shell", "Shell del terminal:"));
         if (btnGuardarWorkspace != null) btnGuardarWorkspace.setText(tr("config.workspace.saveButton", "Guardar en workspace (proyecto)"));
-        if (txtSpectrumBin != null) txtSpectrumBin.setPromptText(tr("config.prompt.z88dkBin", "/ruta/a/Z88DK/bin"));
-        if (txtCpcBin != null) txtCpcBin.setPromptText(tr("config.prompt.z88dkBin", "/ruta/a/Z88DK/bin"));
-        if (txtSmsBin != null) txtSmsBin.setPromptText(tr("config.prompt.z88dkBin", "/ruta/a/Z88DK/bin"));
-        if (txtGgBin != null) txtGgBin.setPromptText(tr("config.prompt.z88dkBin", "/ruta/a/Z88DK/bin"));
-        if (txtMsxBin != null) txtMsxBin.setPromptText(tr("config.prompt.z88dkBin", "/ruta/a/Z88DK/bin"));
         if (txtGccBin != null) txtGccBin.setPromptText(tr("config.prompt.gccBin", "/ruta/a/gcc/bin (vacío = usar el PATH)"));
         if (txtCc65Bin != null) txtCc65Bin.setPromptText(tr("config.prompt.cc65Bin", "/ruta/a/cc65/bin"));
         if (txtAltirraBin != null) txtAltirraBin.setPromptText(tr("config.prompt.altirraExe", "/ruta/a/altirra64.exe"));
@@ -3164,7 +2312,6 @@ public class ConfigController {
         if (lblGccDefines        != null) lblGccDefines        .setText(bundle.getString("label.compiler.gcc.defines"));
         if (lblGccIncludes       != null) lblGccIncludes       .setText(bundle.getString("label.compiler.gcc.includes"));
         if (lblGccExtraArgs      != null) lblGccExtraArgs      .setText(bundle.getString("label.compiler.gcc.extra"));
-        if (btnSaveGccOpts       != null) btnSaveGccOpts       .setText(bundle.getString("button.saveGcc"));
         if (tabCompilerCc65      != null) tabCompilerCc65      .setText(bundle.getString("label.compiler.cc65Tab"));
         if (lblCc65Bin           != null) lblCc65Bin           .setText(bundle.getString("label.compiler.cc65.bin"));
         if (lblAltirraBin        != null) lblAltirraBin        .setText(bundle.getString("label.compiler.altirra.bin"));
@@ -3174,13 +2321,9 @@ public class ConfigController {
         if (lblCc65Defines       != null) lblCc65Defines       .setText(bundle.getString("label.compiler.cc65.defines"));
         if (lblCc65Includes      != null) lblCc65Includes      .setText(bundle.getString("label.compiler.cc65.includes"));
         if (lblCc65ExtraArgs     != null) lblCc65ExtraArgs     .setText(bundle.getString("label.compiler.cc65.extra"));
-        if (btnSaveCc65Opts      != null) btnSaveCc65Opts      .setText(bundle.getString("button.saveCc65"));
         if (chkProjectDetectAutoApply != null) chkProjectDetectAutoApply.setText(bundle.getString("config.projectDetection.autoApply"));
         if (lblProjectDetectThreshold != null) lblProjectDetectThreshold.setText(bundle.getString("config.projectDetection.threshold"));
-        if (btnCerrarConfig      != null) btnCerrarConfig      .setText(bundle.getString("button.close"));
         if (lblTituloConfig      != null) lblTituloConfig      .setText(bundle.getString("label.configTitle"));
-        if (btnGuardarIdioma     != null) btnGuardarIdioma     .setText(bundle.getString("button.saveLanguage"));
-        if (btnGuardarAppearance != null) btnGuardarAppearance .setText(bundle.getString("button.saveAppearance"));
         if (chkEnableLogs != null) chkEnableLogs.setText(bundle.containsKey("config.appearance.enable_logs") ? bundle.getString("config.appearance.enable_logs") : "Habilitar guardado de logs en archivo (samaruc.log)");
         if (chkShowHomeOnStartup != null) chkShowHomeOnStartup.setText(bundle.containsKey("config.appearance.show_home_on_startup") ? bundle.getString("config.appearance.show_home_on_startup") : "Mostrar página de inicio al arrancar");
         if (chkCheckUpdatesOnStartup != null) chkCheckUpdatesOnStartup.setText(bundle.containsKey("config.appearance.check_updates_on_startup") ? bundle.getString("config.appearance.check_updates_on_startup") : "Buscar actualizaciones al iniciar");
@@ -3195,10 +2338,6 @@ public class ConfigController {
         if (chkTrimTrailingWhitespace != null) chkTrimTrailingWhitespace.setText(bundle.containsKey("config.appearance.trim_trailing_whitespace") ? bundle.getString("config.appearance.trim_trailing_whitespace") : "Al guardar, quitar los espacios del final de las l\u00edneas");
         if (chkInsertFinalNewline != null) chkInsertFinalNewline.setText(bundle.containsKey("config.appearance.insert_final_newline") ? bundle.getString("config.appearance.insert_final_newline") : "Al guardar, terminar el archivo con un salto de l\u00ednea");
         if (lblEditorZoom != null) lblEditorZoom.setText(bundle.containsKey("config.appearance.editor_zoom") ? bundle.getString("config.appearance.editor_zoom") : "Zoom del editor:");
-        if (btnGuardarCompilador != null) btnGuardarCompilador .setText(bundle.getString("button.saveConfig"));
-        if (btnSaveMakeOpts      != null) btnSaveMakeOpts      .setText(bundle.getString("button.saveMake"));
-        if (btnGuardarSpectrumBin!= null) btnGuardarSpectrumBin.setText(bundle.getString("button.saveZ88dk"));
-        if (btnGuardarCpcBin     != null) btnGuardarCpcBin     .setText(bundle.getString("button.saveZ88dk"));
         if (btnInstallPlugin     != null) btnInstallPlugin     .setText(bundle.getString("config.plugins.install"));
         if (btnEnable            != null) btnEnable            .setText(bundle.getString("config.plugins.enable"));
         if (btnDisable           != null) btnDisable           .setText(bundle.getString("config.plugins.disable"));
@@ -3207,7 +2346,6 @@ public class ConfigController {
         if (btnRefreshPlugins    != null) btnRefreshPlugins    .setText(bundle.getString("config.plugins.refresh"));
         if (lblMarketplace       != null) lblMarketplace       .setText(bundle.getString("config.plugins.marketplace.title"));
         if (lblMarketplaceUrl    != null) lblMarketplaceUrl    .setText(bundle.getString("config.plugins.marketplace.url"));
-        if (btnSaveMarketplaceUrl!= null) btnSaveMarketplaceUrl.setText(bundle.getString("config.plugins.marketplace.url.save"));
         if (btnMarketplaceRefresh!= null) btnMarketplaceRefresh.setText(bundle.getString("config.plugins.marketplace.refresh"));
         if (btnMarketplaceInstall!= null) btnMarketplaceInstall.setText(bundle.getString("config.plugins.marketplace.install"));
 
@@ -3245,7 +2383,7 @@ public class ConfigController {
 
         loadLanguageSelectionsFromConfig();
         loadThemeUiFromConfig();
-        refreshCompilerComboItems();
+        if (comboCompilador != null) selectCompiler(comboCompilador.getValue());
     }
 
     private void loadLanguageSelectionsFromConfig() {

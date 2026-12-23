@@ -66,7 +66,7 @@ public class GitHubIssueService {
             throws IOException, InterruptedException {
 
         if (token == null || token.isBlank()) {
-            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > Integraciones.");
         }
         if (owner == null || owner.isBlank() || repo == null || repo.isBlank()) {
             throw new LocalizedIOException("github.error.noRemote", "No se pudo determinar el repositorio remoto (propietario/repositorio).");
@@ -79,7 +79,7 @@ public class GitHubIssueService {
             newRequest(url, token).GET().build(), HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() == 401) {
-            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > Integraciones.");
         }
         if (response.statusCode() == 404) {
             throw new LocalizedIOException("github.error.repoNotFound", "No se encontró el repositorio {0}/{1} (HTTP 404).", owner, repo);
@@ -116,7 +116,7 @@ public class GitHubIssueService {
             throws IOException, InterruptedException {
 
         if (token == null || token.isBlank()) {
-            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > Integraciones.");
         }
         if (title == null || title.isBlank()) {
             throw new LocalizedIOException("github.error.issueTitleEmpty", "El título del issue no puede estar vacío.");
@@ -139,7 +139,7 @@ public class GitHubIssueService {
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() == 401) {
-            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > Integraciones.");
         }
         if (response.statusCode() == 403) {
             throw new LocalizedIOException("github.error.forbidden.issues", "Sin permiso para crear issues (HTTP 403).");

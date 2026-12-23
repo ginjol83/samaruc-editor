@@ -259,7 +259,7 @@ class ConfigControllerFullFxmlThemeTest {
                 EditorTheme editing = (EditorTheme) readField(controller, "editingTheme");
                 editing.setColor(EditorTheme.KEY_EDITOR_BACKGROUND, "#123456");
 
-                Button save = (Button) readField(controller, "btnGuardarAppearance");
+                Button save = (Button) readField(controller, "btnApplyConfig");
                 assertTrue(save != null, "save appearance button must exist");
                 save.fire();
 
@@ -339,7 +339,7 @@ class ConfigControllerFullFxmlThemeTest {
 
                 int[] applyCount = {0};
                 controller.setOnAppearanceApplied(() -> applyCount[0]++);
-                Button saveButton = (Button) readField(controller, "btnGuardarAppearance");
+                Button saveButton = (Button) readField(controller, "btnApplyConfig");
                 assertTrue(saveButton != null, "save button must exist");
                 saveButton.fire();
                 assertTrue(applyCount[0] == 1, "reapply callback must run after saving the hex color");

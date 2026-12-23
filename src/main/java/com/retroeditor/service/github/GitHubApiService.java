@@ -79,7 +79,7 @@ public class GitHubApiService {
         if (response.statusCode() == 403) {
             throw token == null
                 ? new RateLimitException("github.error.rateLimit.anonymous",
-                    "Límite de peticiones a GitHub alcanzado (60 por hora sin autenticación). Configura un token en Ajustes > GitHub.")
+                    "Límite de peticiones a GitHub alcanzado (60 por hora sin autenticación). Configura un token en Ajustes > Integraciones.")
                 : new RateLimitException("github.error.rateLimit",
                     "Límite de peticiones a GitHub alcanzado. Vuelve a intentarlo más tarde.");
         }
@@ -111,7 +111,7 @@ public class GitHubApiService {
      */
     public List<GitHubRepo> getUserRepos(int page, int perPage) throws IOException, InterruptedException {
         if (token == null) {
-            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > Integraciones.");
         }
         perPage = Math.max(1, Math.min(perPage, MAX_PER_PAGE));
         String url = String.format("%s/user/repos?sort=updated&page=%d&per_page=%d", API_BASE, page, perPage);
@@ -151,7 +151,7 @@ public class GitHubApiService {
      */
     public boolean starRepo(String owner, String repo) throws IOException, InterruptedException {
         if (token == null) {
-            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > Integraciones.");
         }
         HttpRequest request = HttpRequest.newBuilder(
                 URI.create(API_BASE + "/user/starred/" + enc(owner) + "/" + enc(repo)))
@@ -175,7 +175,7 @@ public class GitHubApiService {
      */
     public boolean unstarRepo(String owner, String repo) throws IOException, InterruptedException {
         if (token == null) {
-            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > Integraciones.");
         }
         HttpRequest request = HttpRequest.newBuilder(
                 URI.create(API_BASE + "/user/starred/" + enc(owner) + "/" + enc(repo)))
@@ -198,7 +198,7 @@ public class GitHubApiService {
      */
     public boolean isStarred(String owner, String repo) throws IOException, InterruptedException {
         if (token == null) {
-            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > Integraciones.");
         }
         HttpRequest request = HttpRequest.newBuilder(
                 URI.create(API_BASE + "/user/starred/" + enc(owner) + "/" + enc(repo)))

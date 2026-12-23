@@ -4755,7 +4755,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 GitHubAuthService.ResolvedToken resolved = auth.resolveToken();
                 if (!resolved.isPresent()) {
                     throw new IOException(msg("git.share.noToken",
-                        "No hay token de GitHub configurado. Configuralo en Configuracion > GitHub."));
+                        "No hay token de GitHub configurado. Configuralo en Configuracion > Integraciones."));
                 }
                 GitService.GitCredentials creds = new GitService.GitCredentials(resolved.token());
                 GitHubShareService.ShareResult result = gitHubShareService.shareProject(
@@ -4953,7 +4953,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                 GitHubAuthService.ResolvedToken resolved = auth.resolveToken();
                 if (!resolved.isPresent()) {
                     throw new IOException(msg("git.release.noToken",
-                        "No hay token de GitHub configurado. Configúralo en Configuración > GitHub."));
+                        "No hay token de GitHub configurado. Configúralo en Configuración > Integraciones."));
                 }
 
                 GitHubReleaseService.ReleaseCreated created =
@@ -5062,7 +5062,7 @@ public class MainController implements ProjectContextPort, FileOpenPort {
                     GitHubAuthService.ResolvedToken resolved = auth.resolveToken();
                     if (!resolved.isPresent()) {
                         throw new IOException(msg("git.release.noToken",
-                            "No hay token de GitHub configurado. Configúralo en Configuración > GitHub."));
+                            "No hay token de GitHub configurado. Configúralo en Configuración > Integraciones."));
                     }
                     gitHubIssueService.createIssue(resolved.token(), ownerRepo.owner(), ownerRepo.repo(),
                         title, txtBody.getText());

@@ -308,7 +308,7 @@ public class GitHubRepoBrowserController {
 
         String token = resolveGitHubToken();
         if (token == null || token.isBlank()) {
-            lblHint.setText(msg("tool.github.authRequired", "Inicia sesión en GitHub (Ajustes > GitHub) para ver tus repositorios."));
+            lblHint.setText(msg("tool.github.authRequired", "Inicia sesión en GitHub (Ajustes > Integraciones) para ver tus repositorios."));
         }
 
         myReposList = new ListView<>(myRepos);
@@ -530,7 +530,7 @@ public class GitHubRepoBrowserController {
     private void loadMyRepos() {
         String token = resolveGitHubToken();
         if (token == null || token.isBlank()) {
-            lblStatus.setText(msg("tool.github.authRequired", "Inicia sesión en GitHub (Ajustes > GitHub) para ver tus repositorios."));
+            lblStatus.setText(msg("tool.github.authRequired", "Inicia sesión en GitHub (Ajustes > Integraciones) para ver tus repositorios."));
             return;
         }
 

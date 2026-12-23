@@ -54,7 +54,7 @@ public class GitHubRepoService {
             throws IOException, InterruptedException {
 
         if (token == null || token.isBlank()) {
-            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.noToken", "No hay token de GitHub configurado. Configúralo en Ajustes > Integraciones.");
         }
         if (name == null || name.isBlank()) {
             throw new LocalizedIOException("github.error.repoNameEmpty", "El nombre del repositorio no puede estar vacío.");
@@ -78,7 +78,7 @@ public class GitHubRepoService {
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
         if (response.statusCode() == 401) {
-            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > GitHub.");
+            throw new LocalizedIOException("github.error.unauthorized", "Token de GitHub inválido o revocado (HTTP 401). Revisa Ajustes > Integraciones.");
         }
         if (response.statusCode() == 422) {
             throw new LocalizedIOException("github.error.repoRejected", "GitHub rechazó la creación: el repositorio ''{0}'' probablemente ya existe (HTTP 422).", name);
