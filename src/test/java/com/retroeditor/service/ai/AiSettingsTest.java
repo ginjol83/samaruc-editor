@@ -27,7 +27,6 @@ class AiSettingsTest {
 
         assertNull(settings.cliPath());
         assertEquals(0, settings.port());
-        assertEquals(AiSettings.Mode.SERVE, settings.mode());
         assertNull(settings.workingDirectory());
         assertEquals(AiSettings.DEFAULT_MAX_CONTEXT_KB, settings.maxContextKb());
         assertEquals(AiSettings.DEFAULT_MAX_FILES, settings.maxFilesPerPrompt());
@@ -40,7 +39,6 @@ class AiSettingsTest {
         AiSettings original = new AiSettings(
                 "C:/tools/opencode.exe",
                 41777,
-                AiSettings.Mode.RUN,
                 workspace,
                 128,
                 8,
@@ -50,7 +48,6 @@ class AiSettingsTest {
 
         assertEquals(original.cliPath(), restored.cliPath());
         assertEquals(original.port(), restored.port());
-        assertEquals(original.mode(), restored.mode());
         assertEquals(original.workingDirectory(), restored.workingDirectory());
         assertEquals(original.maxContextKb(), restored.maxContextKb());
         assertEquals(original.maxFilesPerPrompt(), restored.maxFilesPerPrompt());
@@ -69,7 +66,7 @@ class AiSettingsTest {
         props.setProperty(AiSettings.KEY_MAX_CONTEXT_KB, "999999999");
         props.setProperty(AiSettings.KEY_MAX_FILES, "-5");
         props.setProperty(AiSettings.KEY_MAX_LOG_LINES, "");
-        props.setProperty(AiSettings.KEY_MODE, "TELEPATIA");
+        props.setProperty("ai.mode", "RUN"); // ajuste retirado: se ignora
 
         AiSettings settings = AiSettings.fromProperties(props);
 
@@ -77,19 +74,18 @@ class AiSettingsTest {
         assertEquals(AiSettings.DEFAULT_MAX_CONTEXT_KB, settings.maxContextKb());
         assertEquals(AiSettings.DEFAULT_MAX_FILES, settings.maxFilesPerPrompt());
         assertEquals(AiSettings.DEFAULT_MAX_LOG_LINES, settings.maxLogLines());
-        assertEquals(AiSettings.Mode.SERVE, settings.mode());
     }
 
     @Test
     void outOfRangePortFallsBackToRandom() {
-        AiSettings settings = new AiSettings(null, 70000, AiSettings.Mode.SERVE, null, 64, 5, 40);
+        AiSettings settings = new AiSettings(null, 70000, null, 64, 5, 40);
 
         assertEquals(0, settings.port());
     }
 
     @Test
     void blankCliPathBecomesAutodetect() {
-        AiSettings settings = new AiSettings("   ", 0, AiSettings.Mode.SERVE, null, 64, 5, 40);
+        AiSettings settings = new AiSettings("   ", 0, null, 64, 5, 40);
 
         assertNull(settings.cliPath());
     }
@@ -108,7 +104,7 @@ class AiSettingsTest {
     void repositoryWritesToDedicatedFile() {
         File file = tempDir.resolve("ai.properties").toFile();
         AiSettingsRepository repository = new AiSettingsRepository(new PropertiesConfigRepository());
-        AiSettings settings = new AiSettings(null, 1234, AiSettings.Mode.SERVE, null, 32, 3, 20);
+        AiSettings settings = new AiSettings(null, 1234, null, 32, 3, 20);
 
         repository.save(file, settings);
         AiSettings restored = repository.load(file);

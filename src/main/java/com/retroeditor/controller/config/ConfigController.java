@@ -227,8 +227,6 @@ public class ConfigController {
     @FXML private Label            lblAiCliPath;
     @FXML private TextField        txtAiCliPath;
     @FXML private Button           btnAiSeleccionarBin;
-    @FXML private Label            lblAiMode;
-    @FXML private ComboBox<String> comboAiMode;
     @FXML private Label            lblAiPort;
     @FXML private Spinner<Integer> spAiPort;
     @FXML private Label            lblAiWorkingDir;
@@ -2867,10 +2865,6 @@ public class ConfigController {
         if (txtAiCliPath != null) {
             txtAiCliPath.setText(settings.cliPath() != null ? settings.cliPath() : "");
         }
-        if (comboAiMode != null) {
-            comboAiMode.getItems().setAll(AiSettings.Mode.SERVE.name(), AiSettings.Mode.RUN.name());
-            comboAiMode.getSelectionModel().select(settings.mode().name());
-        }
         if (spAiPort != null) {
             spAiPort.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 65535, settings.port(), 1));
         }
@@ -2894,18 +2888,10 @@ public class ConfigController {
      */
     @FXML
     public void onSaveAi(ActionEvent event) {
-        if (comboAiMode == null || spAiPort == null) return;
-        String modeName = comboAiMode.getSelectionModel().getSelectedItem();
-        AiSettings.Mode mode = AiSettings.Mode.SERVE;
-        try {
-            mode = AiSettings.Mode.valueOf(modeName);
-        } catch (IllegalArgumentException ignored) {
-            // valor desconocido: se queda SERVE
-        }
+        if (spAiPort == null) return;
         AiSettings settings = new AiSettings(
                 txtAiCliPath != null ? txtAiCliPath.getText() : null,
                 spAiPort.getValueFactory().getValue(),
-                mode,
                 txtAiWorkingDir == null || txtAiWorkingDir.getText() == null || txtAiWorkingDir.getText().trim().isEmpty()
                         ? null
                         : java.nio.file.Path.of(txtAiWorkingDir.getText().trim()),
@@ -3081,7 +3067,6 @@ public class ConfigController {
         if (lblAiIntro != null) lblAiIntro.setText(bundle.containsKey("config.ai.tab.intro") ? bundle.getString("config.ai.tab.intro") : "Asistente de codigo basado en opencode. Las credenciales se gestionan con opencode auth, nunca con Samaruc.");
         if (lblAiCliPath != null) lblAiCliPath.setText(bundle.containsKey("config.ai.cliPath") ? bundle.getString("config.ai.cliPath") : "Ejecutable de opencode:");
         if (btnAiSeleccionarBin != null) btnAiSeleccionarBin.setText(bundle.containsKey("config.ai.browse") ? bundle.getString("config.ai.browse") : "...");
-        if (lblAiMode != null) lblAiMode.setText(bundle.containsKey("config.ai.mode") ? bundle.getString("config.ai.mode") : "Modo de ejecucion:");
         if (lblAiPort != null) lblAiPort.setText(bundle.containsKey("config.ai.port") ? bundle.getString("config.ai.port") : "Puerto del servidor opencode:");
         if (lblAiWorkingDir != null) lblAiWorkingDir.setText(bundle.containsKey("config.ai.workingDir") ? bundle.getString("config.ai.workingDir") : "Directorio de trabajo (vacio = proyecto abierto):");
         if (btnAiSeleccionarDir != null) btnAiSeleccionarDir.setText(bundle.containsKey("config.ai.browse") ? bundle.getString("config.ai.browse") : "...");

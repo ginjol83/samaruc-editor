@@ -59,15 +59,21 @@
   - [x] Acción de "Actualizar" (pull) sobre un repositorio ya clonado.
 
 ### 4. Emulación y Depuración Avanzada (Retro Debugging)
-- [ ] **Depurador Fuente a Fuente Integrado (Source-level Debugger)**:
-  - Puntos de interrupción (Breakpoints) en código C mapeados a instrucciones Z80 / LR35902 / 6502.
-  - Inspección en vivo de registros de CPU (`A`, `B`, `C`, `D`, `E`, `H`, `L`, `IX`, `IY`, `PC`, `SP`).
-  - Visor y volcado de memoria RAM, VRAM y paletas de colores en tiempo real.
+- [ ] **Depurador Fuente a Fuente Integrado (Source-level Debugger)**: disponible para Game Boy (GBDK) con Emulicious desde la 1.3.11.
+  - [x] Game Boy: breakpoints en el margen (`F9`), ejecución paso a paso, pila de llamadas, variables locales, registros del hardware y expresiones vigiladas (`EmuliciousDebugSession`, `DebugController`).
+  - [ ] Master System, Game Gear y MSX, y después el resto de plataformas.
+  - [ ] Breakpoints condicionales y guardados con el proyecto.
+  - [ ] Visor de memoria RAM, VRAM y paletas, y desensamblado.
 - [ ] **Profiler de Ciclos de Reloj (T-States & Scanlines Analyzer)**: Herramienta de rendimiento para medir ciclos de CPU consumidos por rutinas críticas, optimizando código para pantallas de 50/60 Hz.
 
 ### 5. Herramientas Gráficas y de Audio Expandidas
-- [ ] **Optimizador y Compresor de Tilesets**: Herramientas integradas para compresión RLE, Bitpacking y Detección de Tiles Duplicados/Volteados (Flip X/Y).
-- [ ] **Visor de Atributos de ZX Spectrum (Attribute Clash Analyzer)**: Herramienta visual para detectar conflictos de color de tinta/papel en bloques de 8x8 píxeles antes de compilar.
+- [ ] **Optimizador y Compresor de Tilesets**:
+  - [x] Detección de tiles duplicados y, en Game Boy Color, espejados (Flip X/Y) en el conversor PNG → Game Boy (`TileDeduplicator`).
+  - [ ] Tiles espejados en Master System y NES.
+  - [ ] Compresión RLE y bitpacking.
+- [ ] **Visor de Atributos de ZX Spectrum (Attribute Clash Analyzer)**:
+  - [x] Conversor PNG → ZX Spectrum: cuenta, marca y corrige los bloques de 8x8 con más de dos colores (`ZxAttributeClash`).
+  - [ ] Llevarlo al editor de pantallas ZX.
 - [ ] **Tracker de Audio Multi-Canal Mejorado**: Exportación directa a formatos de driver populares (Arkos Tracker, AY/YM, Beep/PSG drivers).
 
 ### 6. Nuevas Plataformas y SDKs Retro

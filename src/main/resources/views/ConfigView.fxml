@@ -453,8 +453,6 @@
                     <TextField fx:id="txtAiCliPath" prefWidth="360" promptText="(vacío = autodetección en el PATH)" />
                     <Button fx:id="btnAiSeleccionarBin" text="..." onAction="#onSeleccionarAiBin" prefWidth="40" />
                 </HBox>
-                <Label fx:id="lblAiMode" text="Modo de ejecución:" />
-                <ComboBox fx:id="comboAiMode" prefWidth="200" />
                 <Label fx:id="lblAiPort" text="Puerto del servidor opencode:" />
                 <Spinner fx:id="spAiPort" editable="true" prefWidth="140" />
                 <Label fx:id="lblAiWorkingDir" text="Directorio de trabajo (vacío = proyecto abierto):" />

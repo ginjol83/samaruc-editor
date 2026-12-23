@@ -7,6 +7,9 @@
 - **Configuración**: `Escape` cierra el diálogo e `Intro` guarda la pestaña visible.
 - **Configuración**: el umbral de confianza de la detección de perfil es un selector de 0 a 100 en lugar de un campo de texto libre.
 
+### Quitado
+- **Asistente IA**: el ajuste *Modo de ejecución* (`SERVE`/`RUN`) de Configuración. Elegir `RUN` no tenía efecto: el asistente siempre usa el servidor de opencode. Si estaba guardado, se ignora.
+
 ### Corregido
 - **Configuración**: las rutas de Z88DK de Master System, Game Gear y MSX, y los textos iniciales de los marketplaces de plugins e idiomas, salían en español con la interfaz en otro idioma. En italiano, «Usar -create-app» también.
 - **Configuración**: las etiquetas de rutas ya no van en MAYÚSCULAS, y se han corregido traducciones alemanas y francesas de esas rutas.

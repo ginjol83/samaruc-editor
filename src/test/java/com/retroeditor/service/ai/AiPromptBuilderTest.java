@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AiPromptBuilderTest {
 
     private static AiPromptBuilder builder(int maxLogLines, int maxContextKb) {
-        return new AiPromptBuilder(new AiSettings(null, 0, AiSettings.Mode.SERVE, null,
+        return new AiPromptBuilder(new AiSettings(null, 0, null,
                 maxContextKb, 5, maxLogLines));
     }
 

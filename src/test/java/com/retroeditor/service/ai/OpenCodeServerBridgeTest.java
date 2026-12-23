@@ -93,7 +93,7 @@ class OpenCodeServerBridgeTest {
 
     @Test
     void usesTheConfiguredPort() {
-        AiSettings settings = new AiSettings(null, 4999, AiSettings.Mode.SERVE, null, 64, 5, 40);
+        AiSettings settings = new AiSettings(null, 4999, null, 64, 5, 40);
 
         assertEquals(4999, settings.port(), "el puerto configurado debe respetarse");
     }
